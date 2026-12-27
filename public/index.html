@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ru" data-theme="midnight" data-density="comfortable">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#05070a" />
+    <meta name="description" content="ByAzen — монохромный браузер: стартовая страница с поиском, вкладки, прокси-движок, закладки, история, загрузки." />
+    <title>ByAzen</title>
+    <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/assets/icons/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/styles/base.css" />
+    <link rel="stylesheet" href="/styles/shell.css" />
+    <link rel="stylesheet" href="/styles/start.css" />
+    <link rel="stylesheet" href="/styles/panels.css" />
+  </head>
+  <body>
+    <div class="app" id="app" data-surface="start">
+      <!-- ================= ХРОМ ОКНА ================= -->
+      <header class="chrome" id="chrome">
+        <div class="titlebar">
+          <div class="brand-mini" title="ByAzen">
+            <svg viewBox="0 0 100 100" class="mark" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="butt" stroke-linejoin="miter">
+                <path d="M50 9 17 81" /><path d="M50 9 66 45" /><path d="M17 81 84 33" /><path d="M66 45 84 81" />
+              </g>
+            </svg>
+            <span class="wordmark">BYAZEN</span>
+          </div>
+
+          <div class="tabstrip" id="tabstrip" role="tablist" aria-label="Вкладки"></div>
+
+          <button class="iconbtn tab-add" id="tabAdd" title="Новая вкладка (Ctrl+T)" aria-label="Новая вкладка">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+
+          <div class="grow"></div>
+
+          <div class="winchips">
+            <button class="winchip win-min" title="Свернуть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 12h14" /></svg></button>
+            <button class="winchip win-max" title="Развернуть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="14" height="14" rx="2.2" /></svg></button>
+            <button class="winchip win-close" title="Закрыть ByAzen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="navcluster">
+            <button class="iconbtn" id="navBack" title="Назад (Alt+←)"></button>
+            <button class="iconbtn" id="navFwd" title="Вперёд (Alt+→)"></button>
+            <button class="iconbtn" id="navReload" title="Обновить (Ctrl+R)"></button>
+            <button class="iconbtn" id="navHome" title="Домашняя страница (Home)"></button>
+          </div>
+
+          <div class="omnibar" id="omnibar">
+            <button class="chip mode" id="modeChip" title="Режим движка: прокси / напрямую">proxy</button>
+            <button class="iconbtn lockbtn" id="secChip" title="О странице"></button>
+            <input id="omninput" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
+                   placeholder="Search or enter address" aria-label="Адрес или поисковый запрос" />
+            <button class="iconbtn starbtn" id="omnStar" title="В закладки (Ctrl+D)"></button>
+            <button class="iconbtn" id="omnReader" title="Режим чтения (Ctrl+F)"></button>
+            <div class="suggest" id="suggest" role="listbox" aria-label="Подсказки"></div>
+          </div>
+
+          <div class="actioncluster">
+            <div class="zoomgroup" title="Масштаб">
+              <button class="iconbtn" id="btnZoomOut" title="Уменьшить (Ctrl+-)"></button>
+              <span id="zoomValue">100%</span>
+              <button class="iconbtn" id="btnZoomIn" title="Увеличить (Ctrl++)"></button>
+            </div>
+            <button class="iconbtn badge-host" id="btnDownloads" title="Загрузки"></button>
+            <button class="iconbtn" id="btnHistory" title="История (Ctrl+H)"></button>
+            <button class="iconbtn" id="btnBookmarks" title="Закладки (Ctrl+B)"></button>
+            <button class="iconbtn" id="btnMenu" data-pop title="Меню (Ctrl+J панели · F1 справка)"></button>
+          </div>
+        </div>
+
+        <div class="progress" id="progress"><i id="progressBar"></i></div>
+      </header>
+
+      <!-- ================= VIEWPORT ================= -->
+      <main class="viewport" id="viewport">
+        <div class="framehost" id="frameHost"></div>
+        <div class="veil" id="veil" hidden></div>
+      </main>
+
+      <!-- зона, которая выдвигает хром, когда стартовая во весь экран -->
+      <div class="chrome-edge" id="chromeEdge" title="Вкладки и адресная строка"></div>
+
+      <!-- ================= СТАРТОВАЯ СТРАНИЦА ================= -->
+      <section class="start" id="start" data-align="right" data-wallpaper="manga-noir">
+        <div class="start-bg">
+          <canvas id="stars" class="stars"></canvas>
+          <div class="start-img" id="startImg"></div>
+          <div class="start-shade"></div>
+        </div>
+
+        <div class="start-row start-top">
+          <div class="brand">
+            <svg viewBox="0 0 100 100" class="mark" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="butt" stroke-linejoin="miter">
+                <path d="M50 9 17 81" /><path d="M50 9 66 45" /><path d="M17 81 84 33" /><path d="M66 45 84 81" />
+              </g>
+            </svg>
+            <span class="wordmark">BYAZEN</span>
+          </div>
+
+          <div class="start-meta">
+            <div class="clock" aria-live="off">
+              <time id="clockTime">--:--</time>
+              <span id="clockDate">—</span>
+            </div>
+            <div class="winchips">
+              <button class="winchip win-min" title="Свернуть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M5 12h14" /></svg></button>
+              <button class="winchip win-max" title="Развернуть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5" y="5" width="14" height="14" rx="2.2" /></svg></button>
+              <button class="winchip win-close" title="Закрыть ByAzen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="start-row start-core" id="startCore">
+          <form class="searchpill" id="searchPill" autocomplete="off">
+            <span class="sp-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /></svg>
+            </span>
+            <input id="startInput" type="text" placeholder="Search or enter address" spellcheck="false"
+                   autocomplete="off" autocapitalize="off" aria-label="Поиск или адрес" />
+            <button type="button" class="sp-go" id="startRefresh" title="Обновить стартовую">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 6.1" /><path d="M20 5v6h-6" /></svg>
+            </button>
+            <div class="suggest suggest-start" id="startSuggest" role="listbox" aria-label="Подсказки"></div>
+          </form>
+
+          <div class="tiles" id="tiles"></div>
+
+          <textarea id="startNote" class="start-note" hidden placeholder="Заметка…"></textarea>
+        </div>
+
+        <div class="start-row start-bottom">
+          <div class="recent" id="recentRow" hidden></div>
+          <div class="start-actions">
+            <button class="textbtn" id="btnCustomize"></button>
+            <button class="textbtn" id="btnSettings"></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ПАНЕЛИ ================= -->
+      <aside class="drawer" id="drawer" aria-label="Боковая панель">
+        <header class="drawer-head">
+          <div class="drawer-tabs" id="drawerTabs"></div>
+          <button class="iconbtn" id="drawerClose" title="Закрыть (Esc)"></button>
+        </header>
+        <div class="drawer-search">
+          <input id="drawerSearch" type="search" placeholder="Фильтр…" spellcheck="false" />
+        </div>
+        <div class="drawer-body" id="drawerBody"></div>
+        <footer class="drawer-foot" id="drawerFoot"></footer>
+      </aside>
+      <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+
+      <div class="popover" id="popover" hidden></div>
+      <div class="switcher" id="switcher" hidden></div>
+      <div class="reader" id="reader" hidden></div>
+      <div class="modal-root" id="modalRoot"></div>
+      <div class="toasts" id="toasts" aria-live="polite"></div>
+
+      <button class="mini-pill" id="miniPill">
+        <svg viewBox="0 0 100 100" class="mark" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="9"><path d="M50 9 17 81" /><path d="M50 9 66 45" /><path d="M17 81 84 33" /></g></svg>
+        <span>ByAzen свёрнут — нажмите, чтобы вернуть</span>
+      </button>
+    </div>
+
+    <script>
+      // крошечный стартовый сплеш: интерфейс появляется, когда JS готов
+      window.addEventListener('load', () => setTimeout(() => document.body.classList.add('ready'), 60));
+      window.addEventListener('error', (e) => {
+        if (!document.body.classList.contains('ready')) return;
+        // ошибки фреймов не должны глушить оболочку
+      }, true);
+    </script>
+    <script type="module" src="/js/app.js"></script>
+    <noscript>
+      <div class="boot-error"><b>ByAzen нужен JavaScript</b><p>Включите скрипты — это браузерная оболочка.</p></div>
+    </noscript>
+  </body>
+</html>

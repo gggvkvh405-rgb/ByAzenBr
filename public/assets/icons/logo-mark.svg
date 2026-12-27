@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="ByAzen">
+  <g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="butt" stroke-linejoin="miter">
+    <path d="M50 9 17 81" />
+    <path d="M50 9 66 45" />
+    <path d="M17 81 84 33" />
+    <path d="M66 45 84 81" />
+  </g>
+</svg>

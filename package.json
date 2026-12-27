@@ -1,0 +1,46 @@
+{
+  "name": "byazen-browser",
+  "version": "1.0.0",
+  "description": "ByAzen — браузер с тёмной стартовой страницей: вкладки, умная строка, прокси-движок, закладки, история, загрузки, настройки и кастомизация.",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js",
+    "icons": "bash build/make-icons.sh",
+    "check": "node --check server.js && node --run test",
+    "desktop": "electron desktop/main.cjs",
+    "start:port": "PORT=8080 node server.js"
+  },
+  "files": [
+    "server.js",
+    "server/",
+    "public/",
+    "README.md"
+  ],
+  "keywords": [
+    "browser",
+    "byazen",
+    "start-page",
+    "proxy",
+    "vanilla-js"
+  ],
+  "license": "MIT",
+  "private": true,
+  "dependencies": {
+    "jsdom": "^31.3.0"
+  },
+  "devDependencies": {
+    "jsdom": "^27.0.0"
+  },
+  "optionalDependencies": {},
+  "comments": [
+    "Ядро браузера не требует зависимостей: npm install не нужен для запуска.",
+    "jsdom — только для тестов интерфейса.",
+    "Для оконного режима: npm i -D electron && npm run desktop (Electron намеренно не в зависимостях)."
+  ]
+}

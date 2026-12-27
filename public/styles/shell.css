@@ -1,0 +1,583 @@
+/* ==================================================================
+   ByAzen · shell.css — окно браузера: вкладки, тулбар, умная строка, viewport
+   ================================================================== */
+
+.app {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--bg);
+  background-image: var(--bg-grad);
+  overflow: hidden;
+}
+
+/* ------------------------------- хром ------------------------------- */
+.chrome {
+  grid-row: 1;
+  position: relative;
+  z-index: 60;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(22px) saturate(130%);
+  border-bottom: 1px solid var(--line);
+  transition: transform var(--dur) var(--ease), opacity var(--dur);
+}
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--chrome-h);
+  padding: 0 10px 0 14px;
+}
+
+.brand-mini {
+  gap: 9px;
+  padding-right: 6px;
+  border-right: 1px solid var(--line);
+  height: 22px;
+  align-items: center;
+  flex: none;
+}
+.brand-mini .mark {
+  width: 19px;
+  height: 19px;
+}
+.brand-mini .wordmark {
+  font-size: 11.5px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: var(--muted);
+}
+
+/* ------------------------------ вкладки ------------------------------ */
+.tabstrip {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 4px 2px 0;
+}
+.tabstrip::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  min-width: 92px;
+  max-width: 216px;
+  flex: 1 1 160px;
+  padding: 0 6px 0 9px;
+  border-radius: 10px 10px 3px 3px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--dur), color var(--dur), border-color var(--dur);
+  user-select: none;
+}
+.tab:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.tab.active {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--text);
+}
+.tab.active::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  bottom: -1px;
+  height: 1px;
+  background: var(--surface-2);
+}
+.tab.dragging {
+  opacity: 0.4;
+}
+.tab-fav {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex: none;
+  background: var(--surface-3);
+}
+.tab-fav-internal {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+.tab-fav-internal svg {
+  width: 14px;
+  height: 14px;
+}
+.tab-title {
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.tab-close {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  opacity: 0;
+  flex: none;
+}
+.tab:hover .tab-close,
+.tab.active .tab-close {
+  opacity: 1;
+}
+.tab-close:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.tab-close svg {
+  width: 12px;
+  height: 12px;
+}
+.tab-spin {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  border-top-color: var(--accent);
+  animation: spin 0.7s linear infinite;
+  flex: none;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.tab-add {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 2px;
+}
+.tab-add svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ------------------------- «оконные» кнопки ------------------------- */
+.winchips {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.winchip {
+  width: 30px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--dur), color var(--dur);
+}
+.winchip:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.winchip svg {
+  width: 14px;
+  height: 14px;
+}
+.win-close:hover {
+  background: color-mix(in srgb, var(--err) 22%, transparent);
+  color: var(--err);
+}
+
+/* ------------------------------ тулбар ------------------------------ */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--toolbar-h);
+  padding: 0 12px 8px;
+}
+.navcluster {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.actioncluster {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.zoomgroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 6px;
+  margin-right: 2px;
+  border-right: 1px solid var(--line);
+}
+.zoomgroup span {
+  font: 500 11px/1 var(--mono);
+  color: var(--faint);
+  min-width: 38px;
+  text-align: center;
+}
+.zoomgroup .iconbtn {
+  width: 26px;
+  height: 26px;
+}
+.zoomgroup svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------------------------- умная строка ---------------------------- */
+.omnibar {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 6px 0 8px;
+  border-radius: var(--pill);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-2) 78%, transparent);
+  transition: border-color var(--dur), box-shadow var(--dur), background var(--dur);
+}
+.omnibar:focus-within {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), 0 12px 30px rgba(0, 0, 0, 0.28);
+}
+.omnibar input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0 4px;
+  font-size: 13.5px;
+  box-shadow: none;
+}
+.omnibar .chip {
+  flex: none;
+}
+.omnibar .iconbtn {
+  width: 28px;
+  height: 28px;
+}
+.omnibar .iconbtn svg {
+  width: 15px;
+  height: 15px;
+}
+.lockbtn {
+  color: var(--muted);
+}
+.lockbtn[data-secure="true"] {
+  color: var(--ok);
+}
+.lockbtn[data-secure="false"] {
+  color: var(--warn);
+}
+.starbtn.on {
+  color: var(--accent);
+}
+.badge-host {
+  position: relative;
+}
+.badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: var(--pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 700 9.5px/15px var(--mono);
+  text-align: center;
+}
+
+/* ---------------------------- прогрессбар ---------------------------- */
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: transparent;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--dur);
+}
+.progress.on {
+  opacity: 1;
+}
+.progress i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--accent));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* ------------------------------ viewport ------------------------------ */
+.viewport {
+  grid-row: 2;
+  position: relative;
+  background: var(--surface);
+  overflow: hidden;
+}
+.framehost,
+.framehost iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.framehost {
+  background: var(--bg);
+}
+.frame {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--dur);
+}
+.frame.active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: radial-gradient(90% 90% at 50% 30%, color-mix(in srgb, var(--surface) 88%, transparent), var(--bg));
+  z-index: 10;
+  animation: fade var(--dur) var(--ease);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.veil-card {
+  max-width: 560px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.veil-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.veil-icon svg {
+  width: 26px;
+  height: 26px;
+}
+[data-tone="error"] .veil-icon {
+  color: var(--err);
+  border-color: color-mix(in srgb, var(--err) 35%, transparent);
+}
+[data-tone="warn"] .veil-icon {
+  color: var(--warn);
+}
+.veil-card h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.veil-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.veil-code {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--faint);
+  text-transform: uppercase;
+}
+.veil-url {
+  font: 400 12px/1.4 var(--mono);
+  color: var(--faint);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.veil-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+/* зона, которая выдвигает хром на стартовой */
+.chrome-edge {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 14px;
+  z-index: 55;
+}
+.chrome-edge::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  width: 120px;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: var(--line-strong);
+  opacity: 0.5;
+}
+.chrome-edge:hover::after {
+  opacity: 1;
+}
+
+/* ---------------------- стартовая ⇄ страница ---------------------- */
+.app[data-surface="start"] .chrome {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  transform: translateY(-104%);
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5);
+}
+.app[data-surface="start"].chrome-open .chrome {
+  transform: none;
+}
+.app[data-surface="start"] .viewport {
+  visibility: hidden;
+}
+.app[data-surface="start"] .chrome-edge {
+  display: block;
+}
+.app[data-surface="page"] .chrome-edge {
+  display: none;
+}
+
+html[data-density="compact"] .tab {
+  height: 28px;
+  min-width: 78px;
+}
+html[data-density="compact"] .toolbar {
+  padding-bottom: 6px;
+}
+html[data-density="compact"] .omnibar {
+  height: 34px;
+}
+
+/* --------------------------- свёрнутый режим --------------------------- */
+.app.minimized {
+  filter: blur(0.5px);
+}
+.app.minimized .chrome,
+.app.minimized .start,
+.app.minimized .viewport {
+  opacity: 0.18;
+  pointer-events: none;
+}
+.mini-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translate(-50%, 24px);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: var(--pill);
+  border: 1px solid var(--line-strong);
+  background: var(--glass-2);
+  backdrop-filter: blur(16px);
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur), transform var(--dur) var(--ease);
+  z-index: 150;
+  font-size: 13px;
+}
+.mini-pill.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.mini-pill .mark {
+  width: 16px;
+  height: 16px;
+}
+
+html.chrome-hidden .chrome {
+  transform: translateY(-104%) !important;
+}
+html.chrome-hidden .viewport {
+  height: 100%;
+}
+html.chrome-hidden .chrome-edge {
+  display: block;
+}
+
+/* --------------------------- мобильная адаптация --------------------------- */
+@media (max-width: 860px) {
+  .brand-mini .wordmark {
+    display: none;
+  }
+  .zoomgroup {
+    display: none;
+  }
+  .tab {
+    min-width: 64px;
+    flex: 1 1 120px;
+  }
+  .toolbar {
+    gap: 6px;
+    padding: 0 8px 6px;
+  }
+  .navcluster .iconbtn:nth-child(4) {
+    display: none;
+  }
+}

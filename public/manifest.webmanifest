@@ -1,0 +1,27 @@
+{
+  "name": "ByAzen Browser",
+  "short_name": "ByAzen",
+  "description": "Монохромный браузер: тёмная стартовая страница, вкладки, умная строка, прокси-движок, закладки, история, загрузки, режим чтения.",
+  "version": "1.0.0",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#05070a",
+  "theme_color": "#05070a",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Новая вкладка", "url": "/?newtab=1", "icons": [{ "src": "/assets/icons/icon-96.png", "sizes": "96x96" }] },
+    { "name": "Закладки", "url": "/?open=bookmarks", "icons": [{ "src": "/assets/icons/icon-96.png", "sizes": "96x96" }] },
+    { "name": "История", "url": "/?open=history", "icons": [{ "src": "/assets/icons/icon-96.png", "sizes": "96x96" }] }
+  ]
+}
