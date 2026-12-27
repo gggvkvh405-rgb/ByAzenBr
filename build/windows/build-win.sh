@@ -120,8 +120,11 @@ if [ -n "$NODE_DIR" ]; then
   echo "    node      -> $STAGE/node/"
 fi
 
-# --- 5. тексты для пользователя ----------------------------------------------
+# --- 5. тексты и исходники ---------------------------------------------------
 cp "build/windows/README-WINDOWS.txt" "$STAGE/README-WINDOWS.txt"
+cp README.md "$STAGE/README.md"
+mkdir -p "$STAGE/src"
+cp build/windows/launcher.c build/windows/app.manifest build/windows/build-win.sh "$STAGE/src/"
 cat > "$STAGE/Stop ByAzen.bat" <<'BAT'
 @echo off
 "%~dp0ByAzen.exe" --stop

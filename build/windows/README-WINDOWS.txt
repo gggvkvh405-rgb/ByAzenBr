@@ -5,7 +5,9 @@ ByAzen для Windows (64-bit)
 ------------
   ByAzen\ByAzen.exe              — запуск: двойной клик
   ByAzen\app\                    — сам браузер (Node.js сервер + интерфейс)
-  ByAzen\node\                   — (только в версии с Node) портативный Node.js
+  ByAzen\node\                   — (опционально) портативный Node.js
+  ByAzen\src\                    — исходники лаунчера (launcher.c, build-win.sh)
+  ByAzen\README.md               — документация проекта
   ByAzen\Stop ByAzen.bat         — остановить фоновый сервер
   ByAzen\Restart ByAzen.bat      — перезапустить сервер
 
