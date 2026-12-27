@@ -32,7 +32,10 @@ Code · Cloud) и внизу справа `Customize` / `Settings`.
 ## Готовый .exe для Windows
 
 **Скачать:** [`releases/ByAzen-windows-x64.zip`](https://raw.githubusercontent.com/gggvkvh405-rgb/ByAzenBr/win-v1.0.0/releases/ByAzen-windows-x64.zip)
-· [sha256](https://raw.githubusercontent.com/gggvkvh405-rgb/ByAzenBr/win-v1.0.0/releases/ByAzen-windows-x64.zip.sha256) · 480 КБ · Windows 10/11 x64
+· [sha256](https://raw.githubusercontent.com/gggvkvh405-rgb/ByAzenBr/win-v1.0.0/releases/ByAzen-windows-x64.zip.sha256) · 497 КБ · Windows 10/11 x64
+
+Внутри: `ByAzen\ByAzen.exe`, `ByAzen\app\` (сервер + интерфейс), `ByAzen\src\`
+(исходники лаунчера), `README-WINDOWS.txt`, `Stop/Restart ByAzen.bat`.
 
 1. распаковать **весь** архив в папку по своему выбору (например `C:\Users\You\ByAzen`);
 2. двойной клик по `ByAzen.exe`;
