@@ -25,15 +25,36 @@ import { assertSafeTarget } from './server/lib/ssrf.js';
 import { ACCENTS, DEFAULT_SETTINGS, DEFAULT_TILES, POPULAR_SITES, SEARCH_ENGINES, THEMES, WALLPAPERS } from './server/lib/defaults.js';
 import { HttpError, domainOf, json, normalizeUrl, rateLimiter, readJson, send } from './server/lib/util.js';
 
+/**
+ * Простейший разбор ключей командной строки (нужен лаунчеру ByAzen.exe,
+ * который передаёт порт и папку данных аргументами, а не переменными окружения):
+ *   node server.js --port=3000 --data="%LOCALAPPDATA%/ByAzen/store.json" --quiet
+ */
+function parseArgs(list) {
+  const out = {};
+  for (const raw of list || []) {
+    const arg = String(raw).trim();
+    if (!arg.startsWith('--')) continue;
+    const eq = arg.indexOf('=');
+    const key = (eq === -1 ? arg.slice(2) : arg.slice(2, eq)).replace(/-/g, '');
+    const value = eq === -1 ? true : arg.slice(eq + 1).replace(/^"|"$/g, '');
+    if (key) out[key] = value;
+  }
+  return out;
+}
+
 ensureSystemCa(); // системные root-сертификаты до первого сетевого запроса
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT || 3000);
-const HOST = process.env.HOST || '0.0.0.0';
+const ARGS = parseArgs(process.argv.slice(2));
+const PORT = Number(ARGS.port || process.env.PORT || 3000);
+const HOST = ARGS.host || process.env.HOST || '0.0.0.0';
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const STARTED = Date.now();
 
-const store = createStore(process.env.BYAZEN_DATA || path.join(ROOT, 'data', 'store.json'));
+const DATA_FILE = ARGS.data || process.env.BYAZEN_DATA || path.join(ROOT, 'data', 'store.json');
+if (ARGS.quiet) process.env.BYAZEN_QUIET = '1';
+const store = createStore(DATA_FILE);
 const jar = createCookieJar();
 const serveStatic = createStatic({ root: ROOT });
 const allowProxy = rateLimiter({ perMinute: Number(process.env.BYAZEN_RPM || 240) });
@@ -333,17 +354,37 @@ function notFound(p, err) {
 <p><a style="color:#9db8d8" href="/">Вернуться на стартовую</a></p></div>`;
 }
 
-server.listen(PORT, HOST, () => {
+function banner(port) {
   console.log(`
   BYAZEN ${VERSION} · браузер запущен
   ------------------------------------------------
-  Интерфейс : ${`http://localhost:${PORT}`}
-  Прокси    : ${`http://localhost:${PORT}${PROXY_PREFIX}<url>`}
-  Данные    : ${process.env.BYAZEN_DATA || path.join(ROOT, 'data', 'store.json')}
+  Интерфейс : ${`http://localhost:${port}`}
+  Прокси    : ${`http://localhost:${port}${PROXY_PREFIX}<url>`}
+  Данные    : ${DATA_FILE}
   Node      : ${process.version}
   ------------------------------------------------
   Ctrl+C — остановить.`);
-});
+}
+
+/** Порт мог быть занят (второй запуск, другое приложение) — пробуем следующий. */
+function listen(port, retries) {
+  server.once('error', (err) => {
+    if (err && err.code === 'EADDRINUSE' && retries > 0) {
+      console.log(`  порт ${port} занят — пробую ${port + 1}`);
+      listen(port + 1, retries - 1);
+      return;
+    }
+    console.error('  ByAzen не смог запуститься:', err && err.message);
+    process.exit(1);
+  });
+  server.listen(port, HOST, () => {
+    ACTIVE_PORT = port;
+    banner(port);
+  });
+}
+
+let ACTIVE_PORT = PORT;
+listen(PORT, 20);
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {

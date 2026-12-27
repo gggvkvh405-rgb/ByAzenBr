@@ -20,12 +20,48 @@ node server.js          # → http://localhost:3000
 # или
 npm start
 PORT=8080 node server.js
-npm test                # 41 тест: движок, прокси, стор, DOM-smoke, HTTP-API
+npm test                # 44 теста: движок, прокси, стор, DOM-smoke, HTTP-API, ключи запуска
 ```
 
 Откроется стартовая страница: логотип слева, часы и кнопки окна справа вверху,
 пилюля «Search or enter address», пять плиток категорий (Video · Messenger · Social ·
 Code · Cloud) и внизу справа `Customize` / `Settings`.
+
+---
+
+## Готовый .exe для Windows
+
+**Скачать:** [`releases/ByAzen-windows-x64.zip`](https://raw.githubusercontent.com/gggvkvh405-rgb/ByAzenBr/win-v1.0.0/releases/ByAzen-windows-x64.zip)
+· [sha256](https://raw.githubusercontent.com/gggvkvh405-rgb/ByAzenBr/win-v1.0.0/releases/ByAzen-windows-x64.zip.sha256) · 480 КБ · Windows 10/11 x64
+
+1. распаковать **весь** архив в папку по своему выбору (например `C:\Users\You\ByAzen`);
+2. двойной клик по `ByAzen.exe`;
+3. через несколько секунд откроется `http://localhost:3000` — это и есть браузер.
+
+Нужен Node.js 18.17+: либо установленный один раз с [nodejs.org](https://nodejs.org), либо
+портативный — распакуйте его в `ByAzen\node\` так, чтобы получилось `ByAzen\node\node.exe`.
+Лаунчер сам ищет `app\server.js`, сам находит `node.exe`, сам выбирает свободный порт,
+запускает сервер невидимо (лог — `%LOCALAPPDATA%\ByAzen\server.log`) и открывает браузер.
+
+```bat
+ByAzen.exe                 :: запустить и открыть
+ByAzen.exe --no-open       :: запустить без браузера
+ByAzen.exe --port=8080     :: фиксированный порт
+ByAzen.exe --restart       :: перезапустить сервер
+ByAzen.exe --stop          :: остановить сервер (есть и "Stop ByAzen.bat")
+```
+
+Состояние (вкладки, история, закладки, настройки) пишется в `%LOCALAPPDATA%\ByAzen\store.json`,
+поэтому в Program Files приложение писать не пытается. exe не подписан сертификатом издателя —
+SmartScreen при первом запуске попросит «Подробнее → Выполнить в любом случае».
+Подробности: `README-WINDOWS.txt` внутри архива.
+
+Собрать архив самому (Linux/macOS, нужен только [zig](https://ziglang.org)):
+
+```bash
+ZIG=/path/to/zig ./build/windows/build-win.sh          # → dist/ByAzen-windows-x64.zip
+ZIG=/path/to/zig ./build/windows/build-win.sh --node=/path/to/node-portable   # с портативным Node внутри
+```
 
 ---
 
@@ -84,8 +120,11 @@ ByAzenBr/
 │   ├── assets/{icons,wallpapers}
 │   └── manifest.webmanifest  установка как PWA
 ├── desktop/                  необязательная Electron-оболочка (main.cjs + preload.cjs)
-├── build/make-icons.sh       перегенерация иконок и обоев из .assets-gen/
-├── test/                     url · proxy/store · dom (jsdom) · api (реальный сервер)
+├── build/
+│   ├── make-icons.sh         перегенерация иконок и обоев из .assets-gen/
+│   └── windows/              launcher.c · app.manifest · README-WINDOWS.txt · build-win.sh
+├── releases/                 собранный ByAzen-windows-x64.zip (+ .sha256)
+├── test/                     url · proxy/store · dom (jsdom) · api (реальный сервер) · ключи запуска
 └── data/store.json           локальное состояние (в .gitignore)
 ```
 
@@ -180,6 +219,10 @@ npm run desktop
 `desktop/main.cjs` сам поднимает Node-сервер, открывает окно 1440×900 с логотипом ByAzen,
 вешает меню и пробрасывает кнопки окна через `preload.cjs`. Внешние ссылки уходят в системный
 браузер. В песочнице этот режим не запускался (нет дисплея) — веб-вариант работает всегда.
+
+Для Windows есть более простой путь — `releases/ByAzen-windows-x64.zip`
+(секция «Готовый .exe для Windows»): сервер стартует фоном, интерфейс открывается
+в системном браузере, без Electron и без установки.
 
 ## Лицензия
 

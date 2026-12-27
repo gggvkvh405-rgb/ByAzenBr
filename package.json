@@ -13,7 +13,9 @@
     "test": "node --test test/*.test.js",
     "icons": "bash build/make-icons.sh",
     "check": "node --check server.js && npm test",
-    "desktop": "electron desktop/main.cjs"
+    "desktop": "electron desktop/main.cjs",
+    "build:win": "bash build/windows/build-win.sh",
+    "package:win": "bash build/windows/build-win.sh && cp dist/ByAzen-windows-x64.zip releases/ && cd releases && sha256sum ByAzen-windows-x64.zip > ByAzen-windows-x64.zip.sha256"
   },
   "files": [
     "server.js",
