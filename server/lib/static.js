@@ -25,8 +25,12 @@ const MIME = {
 
 const IMMUTABLE = /^\/assets\/(icons|wallpapers|fonts)\//;
 
-/** Раздача статики из public/ с защитой от выхода за пределы каталога. */
-export function createStatic({ root }) {
+/**
+ * Раздача статики из public/ с защитой от выхода за пределы каталога.
+ * `assets` — опциональный источник файлов из снапшота единого exe
+ * (server/lib/embedded.js); без него всё читается с диска как обычно.
+ */
+export function createStatic({ root, assets = null }) {
   const publicRoot = path.resolve(root, 'public');
 
   return function serveStatic(req, res, pathname) {
@@ -37,6 +41,43 @@ export function createStatic({ root }) {
       res.writeHead(403, { 'content-type': 'text/plain' });
       return res.end('forbidden');
     }
+
+    if (assets) {
+      const key = path.relative(publicRoot, filePath).split(path.sep).join('/');
+      const data = key ? assets.read(key) : null;
+      if (!data) return false;
+      const ext = '.' + (key.includes('.') ? key.slice(key.lastIndexOf('.') + 1) : '').toLowerCase();
+      const etag = `W/"${data.length.toString(36)}-sea"`;
+      const headers = {
+        'content-type': MIME[ext] || 'application/octet-stream',
+        etag,
+        'cache-control': IMMUTABLE.test(rel) ? 'public, max-age=86400' : 'no-cache',
+      };
+      if (req.headers['if-none-match'] === etag) {
+        res.writeHead(304, { etag });
+        return res.end();
+      }
+      const range = req.headers.range;
+      if (range && /^bytes=/.test(range) && /image|video|audio/.test(headers['content-type'])) {
+        const [startStr, endStr] = range.replace('bytes=', '').split('-');
+        const start = Number(startStr) || 0;
+        const end = Math.min(data.length - 1, Number(endStr) || data.length - 1);
+        if (start < end) {
+          res.writeHead(206, {
+            ...headers,
+            'content-range': `bytes ${start}-${end}/${data.length}`,
+            'accept-ranges': 'bytes',
+            'content-length': end - start + 1,
+          });
+          return res.end(data.subarray(start, end + 1));
+        }
+      }
+      res.writeHead(200, { ...headers, 'content-length': data.length });
+      if (req.method === 'HEAD') return res.end();
+      res.end(data);
+      return true;
+    }
+
     let stat;
     try {
       stat = fs.statSync(filePath);

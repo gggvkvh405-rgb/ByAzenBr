@@ -24,6 +24,12 @@ import { readArticle } from './server/lib/reader.js';
 import { assertSafeTarget } from './server/lib/ssrf.js';
 import { ACCENTS, DEFAULT_SETTINGS, DEFAULT_TILES, POPULAR_SITES, SEARCH_ENGINES, THEMES, WALLPAPERS } from './server/lib/defaults.js';
 import { HttpError, domainOf, json, normalizeUrl, rateLimiter, readJson, send } from './server/lib/util.js';
+import { moduleRoot } from './server/lib/root.js';
+import { isSea, publicAssets, read as readEmbedded, has as hasEmbedded } from './server/lib/embedded.js';
+import {
+  isPackaged, ensureStateDir, teeConsole, runningPid, savedPort, stopRunning,
+  writeMarkers, removeMarkers, openBrowser, describePackaged,
+} from './server/lib/desktop.js';
 
 /**
  * Простейший разбор ключей командной строки (нужен лаунчеру ByAzen.exe,
@@ -36,30 +42,83 @@ function parseArgs(list) {
     const arg = String(raw).trim();
     if (!arg.startsWith('--')) continue;
     const eq = arg.indexOf('=');
-    const key = (eq === -1 ? arg.slice(2) : arg.slice(2, eq)).replace(/-/g, '');
+    const name = eq === -1 ? arg.slice(2) : arg.slice(2, eq);
+    // --no-open -> noOpen, --port=8080 -> port
+    const key = name.replace(/-+([a-z])/g, (_, c) => c.toUpperCase());
     const value = eq === -1 ? true : arg.slice(eq + 1).replace(/^"|"$/g, '');
     if (key) out[key] = value;
   }
   return out;
 }
 
+const ARGS = parseArgs(process.argv.slice(2));
+
+/* ------------------------------------------------------------------ */
+/* Режим «единый exe»: ByAzen.exe собран pkg'ом, Node уже внутри       */
+/* ------------------------------------------------------------------ */
+
+// В exe нет смысла лезть в системное хранилище сертификатов: у Node свой bundle,
+// а перезапуск себя самого (как делает ca.js) только породил бы дубликат.
+if (isPackaged()) process.env.BYAZEN_NO_CA_PROBE = '1';
+
+// --stop / --restart обрабатываются до всего остального
+if (ARGS.stop || ARGS.restart) {
+  const dir = ensureStateDir();
+  const was = stopRunning(dir);
+  console.log(was ? '  ByAzen: сервер остановлен' : '  ByAzen: работающий сервер не найден');
+  if (ARGS.stop) process.exit(0);
+}
+
+if (isPackaged()) {
+  teeConsole(ensureStateDir());
+  // уже открыто? тогда не плодим второй процесс, а просто показываем страницу
+  if (!ARGS.restart && !ARGS.new) {
+    const dir = ensureStateDir();
+    const pid = runningPid(dir);
+    const port = savedPort(dir);
+    if (pid && port) {
+      console.log(`  ByAzen уже запущен (pid ${pid}) → http://localhost:${port}`);
+      if (!ARGS.noOpen) openBrowser(`http://localhost:${port}`);
+      process.exit(0);
+    }
+  }
+}
+
 ensureSystemCa(); // системные root-сертификаты до первого сетевого запроса
 
-const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const ARGS = parseArgs(process.argv.slice(2));
+/** файл рядом с проектом: из снапшота exe, если он есть, иначе с диска */
+function readLocal(...parts) {
+  const rel = parts.join('/');
+  const embedded = readEmbedded(rel);
+  if (embedded) return embedded;
+  return fs.readFileSync(path.join(ROOT, ...parts));
+}
+
+function existsLocal(...parts) {
+  const rel = parts.join('/');
+  if (isSea) return hasEmbedded(rel);
+  return fs.existsSync(path.join(ROOT, ...parts));
+}
+
+const ROOT = moduleRoot(import.meta.url);
+const PACKAGED = isPackaged();
+const STATE_DIR = PACKAGED ? ensureStateDir() : null;
 const PORT = Number(ARGS.port || process.env.PORT || 3000);
-const HOST = ARGS.host || process.env.HOST || '0.0.0.0';
-const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+// В едином exe сервер нужен только своему браузеру: слушаем loopback, чтобы
+// Windows Firewall не поднимал вопросов, а соседи по сети не видели наш прокси.
+const HOST = ARGS.host || process.env.HOST || (PACKAGED ? '127.0.0.1' : '0.0.0.0');
+const VERSION = JSON.parse(readLocal('package.json').toString('utf8')).version;
 const STARTED = Date.now();
 
-const DATA_FILE = ARGS.data || process.env.BYAZEN_DATA || path.join(ROOT, 'data', 'store.json');
+const DATA_FILE = ARGS.data || process.env.BYAZEN_DATA
+  || (PACKAGED ? path.join(STATE_DIR, 'store.json') : path.join(ROOT, 'data', 'store.json'));
 if (ARGS.quiet) process.env.BYAZEN_QUIET = '1';
 const store = createStore(DATA_FILE);
 const jar = createCookieJar();
-const serveStatic = createStatic({ root: ROOT });
+const serveStatic = createStatic({ root: ROOT, assets: isSea ? publicAssets : null });
 const allowProxy = rateLimiter({ perMinute: Number(process.env.BYAZEN_RPM || 240) });
 
-const interceptor = fs.readFileSync(path.join(ROOT, 'public', 'inject', 'interceptor.js'), 'utf8').replace(/<\/script>/gi, '<\\/script>');
+const interceptor = readLocal('public', 'inject', 'interceptor.js').toString('utf8').replace(/<\/script>/gi, '<\\/script>');
 const handleProxy = createProxyHandler({
   settings: () => store.all().settings.browser || {},
   jar,
@@ -323,7 +382,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p.startsWith('/api/')) return await handleApi(req, res, url, origin);
 
-    if (p === '/favicon.ico' && !fs.existsSync(path.join(ROOT, 'public', 'favicon.ico'))) {
+    if (p === '/favicon.ico' && !existsLocal('public', 'favicon.ico')) {
       res.writeHead(302, { location: '/assets/icons/favicon.ico' });
       return res.end();
     }
@@ -380,6 +439,11 @@ function listen(port, retries) {
   server.listen(port, HOST, () => {
     ACTIVE_PORT = port;
     banner(port);
+    if (PACKAGED) {
+      writeMarkers(STATE_DIR, process.pid, port);
+      console.log(describePackaged(port, STATE_DIR));
+      if (!ARGS.noOpen) openBrowser(`http://localhost:${port}`);
+    }
   });
 }
 
@@ -388,6 +452,7 @@ listen(PORT, 20);
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
+    if (PACKAGED) removeMarkers(STATE_DIR);
     store.flushNow();
     console.log('\n  Данные сохранены. До встречи. (ByAzen остановлен)');
     process.exit(0);

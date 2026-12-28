@@ -31,15 +31,45 @@ Code · Cloud) и внизу справа `Customize` / `Settings`.
 
 ## Готовый .exe для Windows
 
+### Вариант 1 — один файл, без установки Node (рекомендую)
+
+**Скачать:** [`ByAzen-1.0.0-win-x64-onefile.zip`](https://raw.githubusercontent.com/gggvkvh405-rgb/ByAzenBr/win-v1.1.0/releases/ByAzen-1.0.0-win-x64-onefile.zip)
+· [sha256](https://raw.githubusercontent.com/gggvkvh405-rgb/ByAzenBr/win-v1.1.0/releases/ByAzen-1.0.0-win-x64-onefile.zip.sha256) · 34 МБ (exe внутри 92 МБ) · Windows 10/11 x64
+
+Это **Node.js 22 + сервер + весь интерфейс в одном нативном exe** (сборка через
+[Node SEA](https://nodejs.org/api/single-executable-applications.html) + postject, файлы `public/` вшиты
+внутрь как SEA-ассеты и читаются через `node:sea`). Ничего ставить не нужно:
+
+```
+распаковать → двойной клик ByAzen.exe → открылся http://localhost:3000
+```
+
+* окно консоли, которое появляется — это и есть процесс ByAzen (логи в реальном времени);
+  закрыл окно — сервер остановился;
+* состояние и лог: `%LOCALAPPDATA%\ByAzen\store.json`, `server.log`, `server.pid`;
+* сервер слушает только `127.0.0.1` — из локальной сети его не видно;
+* повторный запуск не плодит второй процесс, а открывает уже запущенный;
+* ключи: `--stop`, `--restart`, `--port=8080`, `--no-open`, `--data="D:\My\store.json"`;
+* `Create Shortcut.bat` делает ярлык на рабочем столе с нашей ч/б иконкой (сам exe
+  хранит иконку Node — перебить ресурс иконки в подписанном бинарнике нельзя);
+* `ByAzen.ico` и `Stop ByAzen.bat` — рядом.
+
+Собрать самому (Linux/macOS):
+
+```bash
+npm i -D esbuild postject
+./build/standalone/build-sea.sh            # win + linux-самопроверка
+./build/standalone/build-sea.sh --win      # только ByAzen.exe
+./build/standalone/build-sea.sh --linux    # только локальный smoke-test единого бинарника
+```
+
+Бинарник Node берётся с PyPI (`nodejs-wheel-binaries` = официальные сборки Node),
+логика — общий `byazen-bundle.cjs`, поэтому linux-самопроверка проверяет ровно тот же код.
+
+### Вариант 2 — маленький лаунчер (497 КБ), если Node.js уже стоит
+
 **Скачать:** [`releases/ByAzen-windows-x64.zip`](https://raw.githubusercontent.com/gggvkvh405-rgb/ByAzenBr/win-v1.0.0/releases/ByAzen-windows-x64.zip)
-· [sha256](https://raw.githubusercontent.com/gggvkvh405-rgb/ByAzenBr/win-v1.0.0/releases/ByAzen-windows-x64.zip.sha256) · 497 КБ · Windows 10/11 x64
-
-Внутри: `ByAzen\ByAzen.exe`, `ByAzen\app\` (сервер + интерфейс), `ByAzen\src\`
-(исходники лаунчера), `README-WINDOWS.txt`, `Stop/Restart ByAzen.bat`.
-
-1. распаковать **весь** архив в папку по своему выбору (например `C:\Users\You\ByAzen`);
-2. двойной клик по `ByAzen.exe`;
-3. через несколько секунд откроется `http://localhost:3000` — это и есть браузер.
+· [sha256](https://raw.githubusercontent.com/gggvkvh405-rgb/ByAzenBr/win-v1.0.0/releases/ByAzen-windows-x64.zip.sha256) · Windows 10/11 x64
 
 Нужен Node.js 18.17+: либо установленный один раз с [nodejs.org](https://nodejs.org), либо
 портативный — распакуйте его в `ByAzen\node\` так, чтобы получилось `ByAzen\node\node.exe`.
