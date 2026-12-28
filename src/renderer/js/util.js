@@ -62,7 +62,8 @@
   }
 
   function dateString(date) {
-    return new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(date);
+    const locale = (BZ.i18n && BZ.i18n.activeCode()) || undefined;
+    return new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }).format(date);
   }
 
   function clockTimeString(date, use24h = true) {
@@ -78,8 +79,8 @@
     const today = new Date();
     const yesterday = new Date(Date.now() - 86400000);
     const sameDay = (a, b) => a.toDateString() === b.toDateString();
-    if (sameDay(date, today)) return 'Today';
-    if (sameDay(date, yesterday)) return 'Yesterday';
+    if (sameDay(date, today)) return BZ.t('time.today');
+    if (sameDay(date, yesterday)) return BZ.t('time.yesterday');
     return new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' }).format(date);
   }
 
@@ -131,7 +132,9 @@
 
   /* -------------------------------------------------------------- modal */
 
-  function confirmDialog({ title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false }) {
+  function confirmDialog({ title, message, confirmLabel, cancelLabel, danger = false }) {
+    confirmLabel = confirmLabel || BZ.t('settings.clear');
+    cancelLabel = cancelLabel || BZ.t('common.cancel');
     return new Promise((resolve) => {
       const modal = document.getElementById('modal');
       modal.innerHTML = `

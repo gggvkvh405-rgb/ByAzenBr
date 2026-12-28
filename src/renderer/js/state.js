@@ -5,6 +5,12 @@
   const BZ = (window.BZ = window.BZ || {});
 
   BZ.SEARCH_ENGINES = {
+    byazen: {
+      name: 'ByAzen',
+      home: 'byazen://search',
+      search: 'byazen://search?q=%s',
+      internal: true,
+    },
     duckduckgo: {
       name: 'DuckDuckGo',
       home: 'https://duckduckgo.com',
@@ -43,6 +49,7 @@
     history: { title: 'History', url: 'byazen://history' },
     bookmarks: { title: 'Bookmarks', url: 'byazen://bookmarks' },
     downloads: { title: 'Downloads', url: 'byazen://downloads' },
+    search: { title: 'Search', url: 'byazen://search' },
   };
 
   BZ.DEFAULT_SHORTCUTS = [
@@ -54,7 +61,7 @@
   ];
 
   const DEFAULT_SETTINGS = {
-    searchEngine: 'duckduckgo',
+    searchEngine: 'byazen',
     homepage: 'byazen://newtab',
     restoreSession: true,
     openSearchInNewTab: false,
@@ -67,6 +74,10 @@
     showShortcuts: true,
     bookmarksBar: false,
     animations: true,
+    girl: true,
+    snow: true,
+    snowIntensity: 1,
+    language: 'auto',
   };
 
   const listeners = new Set();

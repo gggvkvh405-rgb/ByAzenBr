@@ -1,8 +1,8 @@
 {
   "name": "byazen",
   "productName": "ByAzen",
-  "version": "1.0.0",
-  "description": "ByAzen — a minimal monochrome web browser with a starry, anime-inspired new tab page.",
+  "version": "1.1.0",
+  "description": "ByAzen — a minimal monochrome web browser with a living, starry new tab page.",
   "license": "MIT",
   "author": {
     "name": "ByAzen",

@@ -1458,3 +1458,30 @@ body.no-animations *::after {
   color: #fff;
   white-space: pre-wrap;
 }
+
+/* ------------------------------------------------------- drawer additions */
+
+.wall {
+  position: relative;
+}
+
+.wall-badge {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  font-size: 11px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+.drawer-row {
+  display: flex;
+  gap: 10px;
+  padding: 4px 0 2px;
+}
+
+.drawer-row .select {
+  flex: 1 1 auto;
+}

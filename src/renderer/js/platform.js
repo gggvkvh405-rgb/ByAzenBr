@@ -103,6 +103,22 @@
       onChanged: (callback) => (isElectron ? bridge.downloads.onChanged(callback) : unsubscribe),
     },
 
+    /* ------------------------------------------------------ web search */
+    /**
+     * ByAzen Search asks the main process for results (no CORS, no tracking
+     * pixels). The static preview has no bridge, so it reports "unavailable"
+     * and the page falls back to searching this device only.
+     */
+    async webSearch(query) {
+      if (!isElectron || !bridge.search) return { ok: false, results: [], reason: 'preview' };
+      try {
+        return await bridge.search.web(query);
+      } catch (error) {
+        console.warn('ByAzen: search failed', error);
+        return { ok: false, results: [], reason: 'network' };
+      }
+    },
+
     /* ------------------------------------------------------- app events */
     onOpenUrl: (callback) => (isElectron ? bridge.tabs.onOpenUrl(callback) : unsubscribe),
     onSearch: (callback) => (isElectron ? bridge.tabs.onSearch(callback) : unsubscribe),
@@ -126,7 +142,7 @@
           /* fall through */
         }
       }
-      return { version: '1.0.0', platform: 'web', packaged: false };
+      return { version: '1.1.0', platform: 'web', packaged: false };
     },
 
     quit: () => (isElectron ? bridge.app.quit() : noop()),

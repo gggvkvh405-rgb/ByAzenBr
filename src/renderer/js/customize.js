@@ -5,13 +5,7 @@
   const BZ = (window.BZ = window.BZ || {});
   const { escapeHtml, toast } = BZ.util;
   const icon = (...args) => BZ.icon(...args);
-
-  const WALLPAPERS = [
-    { id: 'default', name: 'Starlight', style: "url('../../assets/wallpaper.jpg') left center/cover no-repeat" },
-    { id: 'ink', name: 'Ink', style: 'linear-gradient(138deg, #34343c 0%, #16161b 42%, #08080a 100%)' },
-    { id: 'midnight', name: 'Midnight', style: 'radial-gradient(125% 95% at 76% 8%, #45454f 0%, #1a1a21 42%, #06060a 100%)' },
-    { id: 'obsidian', name: 'Obsidian', style: 'radial-gradient(120% 80% at 50% 0%, #16161a 0%, #08080a 55%, #040405 100%)' },
-  ];
+  const t = (key, vars) => BZ.t(key, vars);
 
   const ICON_CHOICES = [
     'globe', 'video', 'messenger', 'code', 'cloud', 'music', 'mail', 'cart',
@@ -22,6 +16,8 @@
   const drawer = () => document.getElementById('drawer');
   const scrim = () => document.getElementById('scrim');
   const host = () => document.getElementById('drawerBody');
+
+  const presetList = () => BZ.newtab.presets;
 
   const toggleRow = (key, label, checked) => `
     <div class="drawer-toggle">
@@ -34,12 +30,12 @@
 
   function shortcutRow(shortcut) {
     return `<div class="shortcut-row" data-id="${shortcut.id}">
-      <button class="shortcut-icon-btn" data-cycle-icon title="Click to change the icon">${icon(shortcut.icon || 'globe')}</button>
+      <button class="shortcut-icon-btn" data-cycle-icon title="${escapeHtml(t('drawer.cycleIcon'))}">${icon(shortcut.icon || 'globe')}</button>
       <div class="shortcut-fields">
-        <input class="input input--sm" data-field="name" value="${escapeHtml(shortcut.name)}" placeholder="Name" spellcheck="false" />
-        <input class="input input--sm" data-field="url" value="${escapeHtml(shortcut.url)}" placeholder="https://example.com" spellcheck="false" />
+        <input class="input input--sm" data-field="name" value="${escapeHtml(shortcut.name)}" placeholder="${escapeHtml(t('drawer.name'))}" spellcheck="false" />
+        <input class="input input--sm" data-field="url" value="${escapeHtml(shortcut.url)}" placeholder="${escapeHtml(t('drawer.url'))}" spellcheck="false" />
       </div>
-      <button class="row-delete icon-btn" data-remove="${shortcut.id}" title="Remove shortcut">${icon('close')}</button>
+      <button class="row-delete icon-btn" data-remove="${shortcut.id}" title="${escapeHtml(t('drawer.removeShortcut'))}">${icon('close')}</button>
     </div>`;
   }
 
@@ -48,44 +44,67 @@
     const shortcuts = BZ.store.state.shortcuts;
     const container = host();
     if (!container) return;
+    const presets = presetList();
+    const languageOptions = BZ.i18n.languages
+      .map((lang) => `<option value="${lang.id}" ${settings.language === lang.id ? 'selected' : ''}>${escapeHtml(lang.name)}</option>`)
+      .join('');
 
     container.innerHTML = `
       <section class="drawer-section">
-        <h3>Wallpaper</h3>
+        <h3>${escapeHtml(t('drawer.wallpaper'))}</h3>
         <div class="wall-grid">
-          ${WALLPAPERS.map(
-            (preset) => `<button class="wall ${settings.wallpaper === preset.id ? 'is-active' : ''}" data-wallpaper="${preset.id}" title="${preset.name}" style="background:${preset.style}"><span>${preset.name}</span></button>`,
-          ).join('')}
-          <button class="wall wall--custom ${settings.wallpaper === 'custom' ? 'is-active' : ''}" data-wallpaper="custom" title="Your image"
+          ${Object.entries(presets)
+            .map(
+              ([id, preset]) =>
+                `<button class="wall ${settings.wallpaper === id ? 'is-active' : ''}" data-wallpaper="${id}" title="${escapeHtml(preset.name)}" style="background:${preset.background}">${
+                  preset.girl ? '<span class="wall-badge">&#10022;</span>' : ''
+                }<span>${escapeHtml(preset.name)}</span></button>`,
+            )
+            .join('')}
+          <button class="wall wall--custom ${settings.wallpaper === 'custom' ? 'is-active' : ''}" data-wallpaper="custom" title="${escapeHtml(t('drawer.wallpaperUser'))}"
             ${settings.wallpaperImage ? `style="background-image:url('${settings.wallpaperImage}');background-size:cover;background-position:center"` : ''}>
             ${settings.wallpaperImage ? '' : icon('plus')}
-            <span>${settings.wallpaperImage ? 'Your image' : 'Upload'}</span>
+            <span>${settings.wallpaperImage ? t('drawer.wallpaperUser') : t('drawer.upload')}</span>
           </button>
         </div>
         <input type="file" id="wallFile" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" hidden />
         <label class="slider-row">
-          <span>Dim</span>
+          <span>${escapeHtml(t('drawer.dim'))}</span>
           <input type="range" id="dimRange" min="0" max="85" step="1" value="${Number(settings.wallpaperDim) || 0}" />
           <b id="dimValue">${Number(settings.wallpaperDim) || 0}%</b>
         </label>
       </section>
 
       <section class="drawer-section">
-        <h3>New tab</h3>
-        ${toggleRow('showClock', 'Clock', settings.showClock)}
-        ${toggleRow('clock24h', '24-hour clock', settings.clock24h)}
-        ${toggleRow('stars', 'Starfield', settings.stars)}
-        ${toggleRow('showShortcuts', 'Shortcuts', settings.showShortcuts)}
-        ${toggleRow('animations', 'Animations', settings.animations)}
+        <h3>${escapeHtml(t('drawer.newtab'))}</h3>
+        ${toggleRow('showClock', t('drawer.clock'), settings.showClock)}
+        ${toggleRow('clock24h', t('drawer.clock24'), settings.clock24h)}
+        ${toggleRow('stars', t('drawer.stars'), settings.stars)}
+        ${toggleRow('snow', t('drawer.snow'), settings.snow)}
+        <label class="slider-row">
+          <span>${escapeHtml(t('drawer.snowIntensity'))}</span>
+          <input type="range" id="snowRange" min="0" max="3" step="1" value="${Number(settings.snowIntensity) || 0}" />
+          <b id="snowValue">${Number(settings.snowIntensity) || 0}</b>
+        </label>
+        ${toggleRow('girl', t('drawer.girl'), settings.girl)}
+        ${toggleRow('showShortcuts', t('drawer.shortcuts'), settings.showShortcuts)}
+        ${toggleRow('animations', t('drawer.animations'), settings.animations)}
+      </section>
+
+      <section class="drawer-section">
+        <h3>${escapeHtml(t('drawer.language'))}</h3>
+        <div class="drawer-row">
+          <select class="select" id="languageSelect">${languageOptions}</select>
+        </div>
       </section>
 
       <section class="drawer-section" id="shortcutSection">
-        <h3>Shortcuts <span class="count">${shortcuts.length}/12</span></h3>
+        <h3>${escapeHtml(t('drawer.shortcuts'))} <span class="count">${shortcuts.length}/12</span></h3>
         <div class="shortcut-list">${shortcuts.map(shortcutRow).join('')}</div>
-        <button class="btn btn--ghost btn--block" data-action="add-shortcut" ${shortcuts.length >= 12 ? 'disabled' : ''}>${icon('plus')} Add shortcut</button>
+        <button class="btn btn--ghost btn--block" data-action="add-shortcut" ${shortcuts.length >= 12 ? 'disabled' : ''}>${icon('plus')} ${escapeHtml(t('drawer.addShortcut'))}</button>
       </section>
 
-      <p class="drawer-hint">${BZ.platform.isElectron ? 'Everything is stored locally on this computer.' : 'Preview build — settings are saved in this browser.'}</p>
+      <p class="drawer-hint">${escapeHtml(BZ.platform.isElectron ? t('drawer.hintDesktop') : t('drawer.hintPreview'))}</p>
     `;
 
     BZ.refreshMarks && BZ.refreshMarks(container);
@@ -99,6 +118,13 @@
         const file = fileInput.files && fileInput.files[0];
         if (file) loadImage(file);
         fileInput.value = '';
+        return;
+      }
+
+      const language = event.target.closest('#languageSelect');
+      if (language) {
+        BZ.i18n.setLanguage(language.value);
+        render();
         return;
       }
 
@@ -124,11 +150,19 @@
     });
 
     container.addEventListener('input', (event) => {
-      const range = event.target.closest('#dimRange');
-      if (!range) return;
-      const label = container.querySelector('#dimValue');
-      if (label) label.textContent = `${range.value}%`;
-      BZ.store.setSetting('wallpaperDim', Number(range.value));
+      const dim = event.target.closest('#dimRange');
+      if (dim) {
+        const label = container.querySelector('#dimValue');
+        if (label) label.textContent = `${dim.value}%`;
+        BZ.store.setSetting('wallpaperDim', Number(dim.value));
+        return;
+      }
+      const snow = event.target.closest('#snowRange');
+      if (snow) {
+        const label = container.querySelector('#snowValue');
+        if (label) label.textContent = snow.value;
+        BZ.store.setSetting('snowIntensity', Number(snow.value));
+      }
     });
 
     container.addEventListener('click', (event) => {
@@ -165,7 +199,7 @@
 
       if (event.target.closest('[data-action="add-shortcut"]')) {
         if (BZ.store.state.shortcuts.length >= 12) return;
-        BZ.store.addShortcut({ name: 'New', url: 'https://example.com', icon: 'globe' });
+        BZ.store.addShortcut({ name: t('drawer.newShortcut'), url: 'https://example.com', icon: 'globe' });
         render();
       }
     });
@@ -173,7 +207,7 @@
 
   function loadImage(file) {
     if (!file.type.startsWith('image/')) {
-      toast('That file is not an image', { icon: 'info' });
+      toast(t('toast.image.bad'), { icon: 'info' });
       return;
     }
     const reader = new FileReader();
@@ -191,15 +225,15 @@
         try {
           dataUrl = canvas.toDataURL('image/jpeg', 0.86);
         } catch {
-          toast('Could not read that image', { icon: 'info' });
+          toast(t('toast.image.unreadable'), { icon: 'info' });
           return;
         }
         BZ.store.setSetting('wallpaperImage', dataUrl);
         BZ.store.setSetting('wallpaper', 'custom');
         render();
-        toast('Wallpaper updated', { icon: 'check' });
+        toast(t('toast.wallpaper.updated'), { icon: 'check' });
       };
-      image.onerror = () => toast('Could not read that image', { icon: 'info' });
+      image.onerror = () => toast(t('toast.image.unreadable'), { icon: 'info' });
       image.src = reader.result;
     };
     reader.readAsDataURL(file);

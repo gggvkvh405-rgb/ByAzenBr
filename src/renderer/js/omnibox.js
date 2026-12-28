@@ -10,17 +10,25 @@
   const IP_HOST = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/.*)?$/;
   const DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d+)?(\/.*)?$/i;
 
+  const t = (key, vars) => BZ.t(key, vars);
+
   function currentEngine() {
     const settings = BZ.store.settings();
-    return BZ.SEARCH_ENGINES[settings.searchEngine] || BZ.SEARCH_ENGINES.duckduckgo;
+    return BZ.SEARCH_ENGINES[settings.searchEngine] || BZ.SEARCH_ENGINES.byazen;
   }
 
   function searchUrl(query) {
     return currentEngine().search.replace('%s', encodeURIComponent(query));
   }
 
+  /* "ByAzen Search" is an internal page, so a query becomes byazen://search?q=… */
   function search(input) {
-    return { kind: 'search', query: input, url: searchUrl(input) };
+    const engine = currentEngine();
+    const url = searchUrl(input);
+    if (engine.internal) {
+      return { kind: 'internal', page: 'search', url, query: input, search: true };
+    }
+    return { kind: 'search', query: input, url };
   }
 
   function parse(raw) {
@@ -28,10 +36,21 @@
     if (!input) return { kind: 'internal', page: 'newtab', url: 'byazen://newtab' };
 
     if (/^byazen:\/\//i.test(input)) {
-      const page = input.replace(/^byazen:\/\//i, '').replace(/\/+$/, '').split(/[/?#]/)[0].toLowerCase();
+      const rest = input.replace(/^byazen:\/\//i, '');
+      const [pathPart, queryPart] = rest.split('?');
+      const page = pathPart.replace(/\/+$/, '').split(/[/#]/)[0].toLowerCase();
       const known = BZ.INTERNAL_PAGES[page];
-      if (known) return { kind: 'internal', page, url: known.url };
-      return { kind: 'internal', page: 'newtab', url: 'byazen://newtab' };
+      if (!known) return { kind: 'internal', page: 'newtab', url: 'byazen://newtab' };
+      if (page === 'search') {
+        const query = new URLSearchParams(queryPart || '').get('q') || '';
+        return {
+          kind: 'internal',
+          page: 'search',
+          query,
+          url: query ? `byazen://search?q=${encodeURIComponent(query)}` : 'byazen://search',
+        };
+      }
+      return { kind: 'internal', page, url: known.url };
     }
 
     if (/^about:blank$/i.test(input)) return { kind: 'internal', page: 'newtab', url: 'byazen://newtab' };
@@ -116,9 +135,17 @@
       }
 
       const route = parse(trimmed);
-      const engine = BZ.SEARCH_ENGINES[settings.searchEngine] || BZ.SEARCH_ENGINES.duckduckgo;
+      const engine = BZ.SEARCH_ENGINES[settings.searchEngine] || BZ.SEARCH_ENGINES.byazen;
 
       if (route.kind === 'search') {
+        items.push({
+          type: 'search',
+          title: trimmed,
+          url: route.url,
+          icon: 'search',
+          hint: `Search with ${engine.name}`,
+        });
+      } else if (route.kind === 'internal' && route.page === 'search') {
         items.push({
           type: 'search',
           title: trimmed,
@@ -132,7 +159,7 @@
           title: route.url,
           url: route.url,
           icon: 'globe',
-          hint: 'Open address',
+          hint: t('omni.aria'),
         });
       } else if (route.kind === 'internal') {
         items.push({
@@ -140,7 +167,7 @@
           title: `byazen://${route.page}`,
           url: route.url,
           icon: 'sparkle',
-          hint: 'ByAzen page',
+          hint: t('search.title'),
         });
       }
 
