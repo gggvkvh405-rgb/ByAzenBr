@@ -46,6 +46,21 @@ No trackers, no accounts, no telemetry. Everything is stored locally.
 
 ![Оболочка браузера](docs/chrome.jpg)
 
+## Скачать готовый .exe (Windows x64)
+
+Собранные файлы лежат в [Releases](https://github.com/gggvkvh405-rgb/ByAzenBr/releases/tag/v1.0.0):
+
+| Файл | Размер | Что это |
+| --- | --- | --- |
+| `ByAzen-1.0.0-portable.exe` | ≈106 МБ | портативный браузер одним файлом, ничего устанавливать не нужно |
+| `ByAzen.Setup.1.0.0.exe` | ≈116 МБ | обычный установщик (для пользователя, ярлык на рабочем столе) |
+
+Сборка не подписана, поэтому при первом запуске SmartScreen может показать предупреждение:
+**«Подробнее» → «Выполнить в любом случае»**.
+
+Пересобрать самому: вкладка **Actions → Build Windows → Run workflow** (или тег `v*`).
+Workflow собирает portable и NSIS-установщик на `windows-latest` и прикладывает их к релизу.
+
 ## Быстрый старт
 
 ```bash
@@ -59,7 +74,7 @@ npm run dev      # запустить с открытыми DevTools
 ### Сборка установщиков
 
 ```bash
-npm run dist:win     # Windows (NSIS)
+npm run dist:win     # Windows x64: установщик NSIS + portable .exe
 npm run dist:mac     # macOS (dmg, arm64 + x64)
 npm run dist:linux   # Linux (AppImage + deb)
 ```
