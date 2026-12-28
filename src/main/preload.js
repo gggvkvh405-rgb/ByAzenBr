@@ -60,6 +60,7 @@ contextBridge.exposeInMainWorld('byazen', {
 
   search: {
     web: (query) => ipcRenderer.invoke('search:web', query),
+    images: (query) => ipcRenderer.invoke('search:images', query),
   },
 
   app: {

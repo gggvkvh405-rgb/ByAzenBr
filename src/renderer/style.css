@@ -379,6 +379,113 @@ body.focus.focus-reveal .body-row { padding-top: 88px; }
 .suggest-text { display: flex; flex-direction: column; }
 .row-icon .fav-wrap img { width: 18px; height: 18px; }
 
+/* ============ v2.0.1: hover sidebar, motion everywhere, light CPU ============ */
+.app { position: relative; }
+.body-row { position: relative; }
+.side-badge[hidden] { display: none !important; }
+.web-fallback svg { width: 42px; height: 42px; }
+
+/* — iframe web pages (plain-browser preview only; the exe uses <webview>) — */
+.web-frame-wrap { height: 100%; display: flex; flex-direction: column; background: #050505; }
+.web-frame { flex: 1 1 auto; width: 100%; border: 0; background: #fff; min-height: 0; }
+.web-frame-hint {
+  display: flex; align-items: center; gap: 8px; padding: 7px 14px; flex: 0 0 auto;
+  font-size: 11.5px; color: var(--muted); background: #101011; border-bottom: 1px solid var(--line);
+}
+.web-frame-hint svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.web-frame-hint a { color: #fff; text-decoration: none; }
+.web-frame-hint a:hover { text-decoration: underline; }
+
+/* — smooth motion on GPU-friendly properties only (transform / opacity) — */
+.icon-btn, .side-btn, .tile, .btn, .mini-btn, .bm-chip, .nt-sliders, .win-btn, .omni-star, .side-logo {
+  transition: background-color .18s ease, color .18s ease, transform .18s ease, opacity .18s ease, border-color .18s ease;
+}
+.icon-btn:active, .side-btn:active, .tile:active, .btn:active, .mini-btn:active, .side-logo:active { transform: scale(.95); }
+.tab { transition: background-color .2s ease, color .2s ease; }
+.tab-close { transition: opacity .15s ease, background-color .15s ease, transform .15s ease; }
+.tab-close:hover { transform: scale(1.1); }
+.row { transition: background-color .2s ease, border-color .2s ease, transform .2s ease; }
+.row:hover { transform: translateX(3px); }
+.result { transition: background-color .18s ease; }
+.omni { transition: border-color .18s ease, background-color .18s ease, box-shadow .22s ease; }
+.omni:focus-within { box-shadow: 0 0 0 4px rgba(255,255,255,.05); }
+.nt-search { transition: border-color .18s ease, box-shadow .2s ease, transform .2s ease; }
+.nt-search:focus-within { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+.tile svg { transition: transform .25s cubic-bezier(.22,1,.36,1); }
+.tile:hover svg { transform: translateY(-2px) scale(1.08); }
+.header { transition: transform .25s ease, opacity .25s ease; }
+.sidebar { transition: transform .32s cubic-bezier(.22,1,.36,1), opacity .3s ease, box-shadow .3s ease; }
+.stage { isolation: isolate; }
+.page-view { contain: layout paint style; }
+
+@keyframes viewIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes popIn { from { opacity: 0; transform: scale(.96) translateY(-3px); } to { opacity: 1; transform: none; } }
+@keyframes slideDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes pulseSoft { 0%,100% { opacity: .4; } 50% { opacity: .85; } }
+
+/* fill-mode backwards: entrance plays, then hover transforms work normally */
+.tab-view.active { animation: viewIn .3s cubic-bezier(.22,1,.36,1) backwards; }
+webview.tab-view.active { animation: fadeIn .25s ease backwards; }
+.newtab .nt-center > * { animation: riseIn .55s cubic-bezier(.22,1,.36,1) backwards; }
+.newtab .nt-center > *:nth-child(2) { animation-delay: .04s; }
+.newtab .nt-center > *:nth-child(3) { animation-delay: .09s; }
+.newtab .nt-center > *:nth-child(4) { animation-delay: .14s; }
+.newtab .nt-center > *:nth-child(5) { animation-delay: .2s; }
+.menu { animation: popIn .18s cubic-bezier(.22,1,.36,1) backwards; transform-origin: top right; }
+.suggest { animation: popIn .16s cubic-bezier(.22,1,.36,1) backwards; transform-origin: top center; }
+.findbar { animation: slideDown .2s cubic-bezier(.22,1,.36,1) backwards; }
+.modal { animation: fadeIn .18s ease backwards; }
+.modal-box { animation: popIn .22s cubic-bezier(.22,1,.36,1) backwards; }
+.bookmarks-bar { animation: slideDown .22s cubic-bezier(.22,1,.36,1) backwards; }
+body.focus.focus-reveal .header { animation: slideDown .25s cubic-bezier(.22,1,.36,1) backwards; }
+
+/* — auto-hide sidebar: slides in when the pointer reaches the left edge — */
+body.auto-sidebar .sidebar {
+  position: absolute; top: 0; left: 0; bottom: 0; z-index: 70;
+  transform: translateX(-104%); will-change: transform;
+  box-shadow: 16px 0 40px rgba(0,0,0,.5);
+}
+body.auto-sidebar.sidebar-reveal .sidebar { transform: translateX(0); }
+body.focus.focus-reveal .sidebar { transform: translateX(0); }
+.sidebar-zone { display: none; position: absolute; left: 0; top: 88px; bottom: 0; width: 14px; z-index: 65; }
+body.auto-sidebar:not(.focus) .sidebar-zone { display: block; }
+@media (hover: none) {
+  body.auto-sidebar .sidebar { position: static; transform: none; box-shadow: none; will-change: auto; }
+  body.auto-sidebar .sidebar-zone { display: none !important; }
+}
+
+/* — search: All / Images segmented control + image grid — */
+.seg { display: inline-flex; gap: 4px; padding: 4px; background: var(--bg-2); border: 1px solid var(--line-2); border-radius: 11px; }
+.seg-btn {
+  padding: 6px 14px; border-radius: 8px; font-size: 12.5px; color: var(--muted);
+  display: inline-flex; gap: 7px; align-items: center;
+  transition: background-color .18s ease, color .18s ease, transform .18s ease;
+}
+.seg-btn svg { width: 14px; height: 14px; }
+.seg-btn:hover { color: #fff; }
+.seg-btn:active { transform: scale(.96); }
+.seg-btn.active { background: #eee; color: #000; font-weight: 600; }
+.image-grid { columns: 3 200px; column-gap: 12px; margin-top: 18px; }
+.image-card {
+  break-inside: avoid; margin-bottom: 12px; border-radius: 14px; overflow: hidden;
+  background: var(--bg-2); border: 1px solid var(--line); cursor: pointer;
+  transition: border-color .2s ease, transform .2s ease;
+}
+.image-card:hover { border-color: #3d3d40; }
+.image-card:active { transform: scale(.985); }
+.image-card img { width: 100%; display: block; transition: transform .35s cubic-bezier(.22,1,.36,1); }
+.image-card:hover img { transform: scale(1.045); }
+.image-meta { padding: 9px 11px; }
+.image-title { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.image-source { font-size: 11px; color: var(--muted-2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.img-skeleton { height: 170px; border-radius: 14px; background: #141415; break-inside: avoid; margin-bottom: 12px; animation: pulseSoft 1.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+}
+
 /* small screens (web preview) */
 @media (max-width: 760px) {
   .concept-tag { display: none; }

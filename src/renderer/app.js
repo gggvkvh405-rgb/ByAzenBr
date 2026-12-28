@@ -50,6 +50,7 @@ const I = {
   external: svg('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>'),
   folder: svg('<path d="M3 5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   chevD: svg('<path d="m6 9 6 6 6-6"/>'),
+  image: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/>'),
 };
 const logoSVG = () =>
   `<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M60 4 L14 96 L34 96 L60 44 Z" fill="url(#lgL)"/><path d="M60 4 L106 96 L86 96 L60 44 Z" fill="url(#lgR)"/><path d="M60 4 L106 96 L94 96 L60 28 Z" fill="#fff" opacity="0.16"/><path d="M46 64 L75 64 L81 77 L52 77 Z" fill="url(#lgB)"/></svg>`;
@@ -60,7 +61,7 @@ const PAGE_TITLES = {
   newtab: 'New Tab', history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads',
   settings: 'Settings', about: 'About ByAzen', search: 'Search',
 };
-const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, showSidebar: true };
+const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true };
 const ENGINES = ['byazen', 'duckduckgo', 'google', 'bing'];
 
 let bookmarks = [];
@@ -83,7 +84,7 @@ function sanitizeSeed(t) {
   let finalUrl = url;
   if (kind === 'web' && !/^https?:\/\//i.test(finalUrl)) finalUrl = /^[\w.-]+/.test(finalUrl) ? `https://${finalUrl}` : 'https://duckduckgo.com';
   if (kind !== 'web' && !/^byazen:\/\//i.test(finalUrl)) finalUrl = `byazen://${kind === 'newtab' ? 'newtab' : kind}${kind === 'search' ? '?q=' + encodeURIComponent(t.query || '') : ''}`;
-  return { kind, url: finalUrl, title: String(t.title || PAGE_TITLES[kind] || 'New Tab'), query: String(t.query || '') };
+  return { kind, url: finalUrl, title: String(t.title || PAGE_TITLES[kind] || 'New Tab'), query: String(t.query || ''), searchMode: t.searchMode === 'images' ? 'images' : 'all' };
 }
 
 function sanitizeState(raw) {
@@ -93,6 +94,8 @@ function sanitizeState(raw) {
   settings = { ...DEFAULT_SETTINGS, ...(r.settings && typeof r.settings === 'object' ? r.settings : {}) };
   if (!ENGINES.includes(settings.engine)) settings.engine = 'byazen';
   if (typeof settings.homepage !== 'string' || !settings.homepage.trim()) settings.homepage = 'byazen://newtab';
+  if (typeof settings.autoHideSidebar !== 'boolean') settings.autoHideSidebar = true;
+  delete settings.showSidebar; // legacy v2.0.0 key, replaced by autoHideSidebar
   closedStack = (Array.isArray(r.closedTabs) ? r.closedTabs : []).slice(0, 10).map(sanitizeSeed);
   const seeds = (Array.isArray(r.tabs) && r.tabs.length ? r.tabs : [{ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }]).map(sanitizeSeed);
   const activeIndex = Number.isInteger(r.activeIndex) && r.activeIndex >= 0 && r.activeIndex < seeds.length ? r.activeIndex : 0;
@@ -105,7 +108,7 @@ function save() {
   saveTimer = setTimeout(() => {
     const data = {
       version: 2,
-      tabs: tabs.map((t) => ({ kind: t.kind, url: t.url, title: t.title, query: t.query || '' })),
+      tabs: tabs.map((t) => ({ kind: t.kind, url: t.url, title: t.title, query: t.query || '', searchMode: t.searchMode || 'all' })),
       activeIndex: Math.max(0, tabs.findIndex((t) => t.id === activeId)),
       bookmarks, history, settings, closedTabs: closedStack,
     };
@@ -184,14 +187,32 @@ const viewsEl = $('#views');
 
 const HAS_WV = (() => { try { const el = document.createElement('webview'); return typeof el.loadURL === 'function'; } catch { return false; } })();
 
+function loadFrame(tab) {
+  if (!tab.frame || !tab.url) return;
+  try { if (tab.frame.getAttribute('src') !== tab.url) tab.frame.src = tab.url; } catch {}
+  const a = tab.frame.closest('.web-frame-wrap')?.querySelector('.web-frame-hint a');
+  if (a) a.href = tab.url;
+}
 function wvNavigate(tab, url) {
   tab.url = url;
+  if (tab.frame) { loadFrame(tab); return; }
   if (!tab.wv) return;
   try { if (tab.wv.loadURL) tab.wv.loadURL(url); else tab.wv.setAttribute('src', url); }
   catch { try { tab.wv.setAttribute('src', url); } catch {} }
 }
 function wvCall(tab, method, ...args) {
-  if (!tab || !tab.wv) return undefined;
+  if (!tab) return undefined;
+  if (tab.frame) { // plain-browser preview fallback
+    try {
+      const cw = tab.frame.contentWindow;
+      if (method === 'goBack') cw.history.back();
+      else if (method === 'goForward') cw.history.forward();
+      else if (method === 'reload') { try { cw.location.reload(); } catch { loadFrame(tab); } }
+      else if (method === 'stopFinding') { /* iframes have no find API in preview */ }
+    } catch {}
+    return undefined;
+  }
+  if (!tab.wv) return undefined;
   try {
     if (typeof tab.wv[method] === 'function') return tab.wv[method](...args);
     const wc = tab.wv.getWebContents && tab.wv.getWebContents();
@@ -255,7 +276,12 @@ function buildTabElement(tab) {
     }
     const el = document.createElement('div');
     el.className = 'tab-view';
-    el.innerHTML = `<div class="web-fallback">${I.globe}<p>Web pages open in the desktop app.</p><p><a href="${esc(tab.url)}" target="_blank" rel="noreferrer">${esc(tab.url)}</a></p></div>`;
+    el.innerHTML = `<div class="web-frame-wrap">
+      <div class="web-frame-hint">${I.globe}<span>Preview: if the site blocks embedding, <a href="${esc(tab.url)}" target="_blank" rel="noreferrer">open it externally</a> — in the desktop app every site opens in full.</span></div>
+      <iframe class="web-frame" title="${esc(tab.title || tab.url)}" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" referrerpolicy="no-referrer"></iframe>
+    </div>`;
+    tab.frame = $('iframe', el);
+    tab.frame.addEventListener('load', () => { tab.loading = false; renderTabs(); updateNavButtons(); });
     return el;
   }
   const el = document.createElement('div');
@@ -280,7 +306,7 @@ function buildTabElement(tab) {
 
 function createTab(seedInput, { activate = true } = {}) {
   const seed = seedInput && seedInput.kind ? seedInput : resolveInput(seedInput);
-  const tab = { id: uid(), kind: seed.kind, url: seed.url, title: seed.title || PAGE_TITLES[seed.kind] || 'New Tab', query: seed.query || '', loading: false, favicon: '', pageQuery: '', el: null, wv: null };
+  const tab = { id: uid(), kind: seed.kind, url: seed.url, title: seed.title || PAGE_TITLES[seed.kind] || 'New Tab', query: seed.query || '', searchMode: seed.searchMode || 'all', loading: false, favicon: '', pageQuery: '', el: null, wv: null, frame: null };
   tab.el = buildTabElement(tab);
   tabs.push(tab);
   viewsEl.appendChild(tab.el);
@@ -293,10 +319,12 @@ function convertTab(tab, seedInput) {
   const seed = seedInput && seedInput.kind ? seedInput : resolveInput(seedInput);
   if (tab.el) tab.el.remove();
   tab.kind = seed.kind; tab.url = seed.url; tab.title = seed.title || PAGE_TITLES[seed.kind] || 'New Tab';
-  tab.query = seed.query || ''; tab.favicon = ''; tab.wv = null; tab.loading = false;
+  tab.query = seed.query || ''; tab.searchMode = seed.searchMode || tab.searchMode || 'all';
+  tab.favicon = ''; tab.wv = null; tab.frame = null; tab.loading = false;
   tab.el = buildTabElement(tab);
   viewsEl.appendChild(tab.el);
   tab.el.classList.add('active');
+  loadFrame(tab); // preview iframe loads only once its tab is visible (saves CPU/network)
   renderTabs(); renderChrome(); save();
   if (seed.kind === 'web' && HAS_WV) setTimeout(() => updateNavButtons(), 50);
   return tab;
@@ -320,6 +348,7 @@ function activateTab(id, { focusNewtab = false } = {}) {
   if (!tab) return;
   activeId = id;
   tabs.forEach((t) => t.el && t.el.classList.toggle('active', t.id === id));
+  loadFrame(tab);
   if (tab.kind !== 'newtab' && tab.kind !== 'web') renderPage(tab);
   renderTabs(); renderChrome(); save();
   document.title = tab.kind === 'newtab' ? 'ByAzen' : `${tab.title} — ByAzen`;
@@ -393,7 +422,13 @@ function tabIconHTML(tab) {
   const icons = { history: I.history, bookmarks: I.bookmark, downloads: I.download, settings: I.gear, about: I.globe, search: I.search };
   return `<span class="tab-favicon">${icons[tab.kind] || I.globe}</span>`;
 }
+let tabsSig = '';
 function renderTabs() {
+  // Skip the DOM rebuild when nothing visible changed (navigation/title events
+  // fire in bursts) — fewer layout/paint cycles, less CPU.
+  const sig = tabs.map((t) => [t.id, t.title, t.loading ? 'L' : '', t.favicon || '', t.id === activeId ? 'A' : ''].join('|')).join(';;');
+  if (sig === tabsSig) return;
+  tabsSig = sig;
   tabsEl.innerHTML = tabs.map((t) => `
     <div class="tab ${t.id === activeId ? 'active' : ''} ${t.loading ? 'loading' : ''}" role="tab" data-tab="${t.id}" title="${esc(t.title)}">
       ${tabIconHTML(t)}<span class="tab-title">${esc(t.title || 'New Tab')}</span>
@@ -438,8 +473,9 @@ function renderChrome() {
 }
 function updateNavButtons() {
   const tab = activeTab();
-  const isWeb = !!(tab && tab.kind === 'web' && tab.wv);
+  const isWeb = !!(tab && tab.kind === 'web' && (tab.wv || tab.frame));
   let back = false, fwd = false;
+  if (tab && tab.frame) { back = true; fwd = false; }
   if (isWeb) {
     try { back = !!(tab.wv.canGoBack && tab.wv.canGoBack()); } catch {}
     try { fwd = !!(tab.wv.canGoForward && tab.wv.canGoForward()); } catch {}
@@ -475,7 +511,7 @@ function updateGreeting(scope = document) {
   $$('.nt-date', scope).forEach((el) => { el.textContent = dateStr; });
   $$('.nt-greet', scope).forEach((el) => { el.textContent = greetingFor(now); });
 }
-setInterval(() => updateGreeting(), 30000);
+setInterval(() => { if (!document.hidden) updateGreeting(); }, 30000);
 
 /* ------------------------------------------------------------------ internal pages */
 function fmtTime(t) {
@@ -518,9 +554,9 @@ function renderHistoryPage(tab) {
   const renderList = () => {
     const q = (tab.pageQuery || '').toLowerCase();
     const list = history.filter((h) => !q || h.title.toLowerCase().includes(q) || h.url.toLowerCase().includes(q));
-    $('#historyList', tab.el).innerHTML = list.length ? list.map((h) => {
+    $('#historyList', tab.el).innerHTML = list.length ? list.map((h, pos) => {
       const idx = history.indexOf(h);
-      return `<div class="row" data-url="${esc(h.url)}" title="${esc(h.url)}">
+      return `<div class="row" style="animation:viewIn .3s ${Math.min(pos * 30, 240)}ms backwards" data-url="${esc(h.url)}" title="${esc(h.url)}">
         <span class="row-icon">${favImg(h.url)}</span>
         <span class="row-main"><span class="row-title">${esc(h.title || h.url)}</span><span class="row-sub">${esc(h.url)}</span></span>
         <span class="row-meta">${fmtTime(h.time)}</span>
@@ -549,7 +585,7 @@ function renderBookmarksPage(tab) {
   });
   const listEl = $('#bmList', tab.el);
   listEl.innerHTML = bookmarks.length ? bookmarks.map((b, i) => `
-    <div class="row" data-url="${esc(b.url)}" title="${esc(b.url)}">
+    <div class="row" style="animation:viewIn .3s ${Math.min(i * 30, 240)}ms backwards" data-url="${esc(b.url)}" title="${esc(b.url)}">
       <span class="row-icon">${favImg(b.url)}</span>
       <span class="row-main"><span class="row-title">${esc(b.title || b.url)}</span><span class="row-sub">${esc(b.url)}</span></span>
       <span class="row-actions"><button class="mini-btn" data-del="${i}" title="Remove bookmark">${I.close}</button></span>
@@ -622,8 +658,8 @@ function renderSettingsPage(tab) {
         <button class="switch ${settings.focusMode ? 'on' : ''}" id="setFocus" aria-label="Focus mode"></button></div>
       <div class="card-row"><div><div class="label">Bookmarks bar</div><div class="hint">Show saved pages under the address bar. Shortcut: Ctrl+Shift+B.</div></div>
         <button class="switch ${settings.showBookmarksBar ? 'on' : ''}" id="setBmBar" aria-label="Bookmarks bar"></button></div>
-      <div class="card-row"><div><div class="label">Sidebar</div><div class="hint">Left icon rail with Home, Bookmarks, History and Downloads.</div></div>
-        <button class="switch ${settings.showSidebar ? 'on' : ''}" id="setSidebar" aria-label="Sidebar"></button></div>
+      <div class="card-row"><div><div class="label">Auto-hide sidebar</div><div class="hint">The left panel slides away and reappears when you move the pointer to the left edge. Turn off to pin it.</div></div>
+        <button class="switch ${settings.autoHideSidebar ? 'on' : ''}" id="setAutoSidebar" aria-label="Auto-hide sidebar"></button></div>
     </div>
     <div class="section-title">Privacy</div>
     <div class="card">
@@ -647,7 +683,7 @@ function renderSettingsPage(tab) {
   });
   bindSwitch('#setFocus', 'focusMode', applyPrefs);
   bindSwitch('#setBmBar', 'showBookmarksBar', applyPrefs);
-  bindSwitch('#setSidebar', 'showSidebar', applyPrefs);
+  bindSwitch('#setAutoSidebar', 'autoHideSidebar', applyPrefs);
   $('#setClearData', tab.el).addEventListener('click', () => confirmModal('Clear browsing data?', 'Cookies, cache and stored site data will be deleted. You may be signed out of websites.', 'Clear data', async () => {
     if (api) await api.app.clearData().catch(() => {});
     toast('Browsing data cleared');
@@ -673,13 +709,47 @@ function renderAboutPage(tab) {
   if (appInfo) $('#aboutMeta', tab.el).innerHTML = `Version ${esc(appInfo.version || '')} · Electron ${esc(appInfo.electron || '')} · Chromium ${esc(appInfo.chrome || '')}<br>Dark / Minimal / Focus — Less noise. More focus.`;
 }
 
+async function renderSearchImages(tab, q, resultsEl) {
+  resultsEl.innerHTML = `<div class="image-grid" aria-busy="true">${'<div class="img-skeleton"></div>'.repeat(6)}</div><p class="page-sub" id="imgStatus" style="margin-top:6px">Searching images…</p>`;
+  const status = $('#imgStatus', resultsEl);
+  if (!api || !api.search || !api.search.images) {
+    if (status) status.innerHTML = `Image search runs in the desktop app. <a href="#" id="ddgImagesFallback" style="color:#fff">Open this image search on DuckDuckGo →</a>`;
+    const a = $('#ddgImagesFallback', resultsEl);
+    if (a) a.addEventListener('click', (e) => { e.preventDefault(); navigateInput(`https://duckduckgo.com/?q=${encodeURIComponent(q)}&iax=images&ia=images`, tab); });
+    return;
+  }
+  try {
+    const res = await api.search.images(q);
+    if (!resultsEl.isConnected || tab.searchMode !== 'images') return;
+    const list = (res && res.results) || [];
+    resultsEl.innerHTML = list.length ? `<div class="image-grid">${list.map((r, i) => `
+      <figure class="image-card" data-url="${esc(r.image || r.url)}" title="${esc(r.title || r.image || '')}" style="animation:viewIn .35s ${Math.min(i * 35, 350)}ms backwards">
+        <img src="${esc(r.thumbnail || r.image)}" alt="${esc(r.title || '')}" loading="lazy" decoding="async">
+        <figcaption class="image-meta"><div class="image-title">${esc(r.title || '')}</div><div class="image-source">${esc(r.source || hostOf(r.url || r.image))}</div></figcaption>
+      </figure>`).join('')}</div>`
+      : `<p class="page-sub">No images found for “${esc(q)}”.</p>`;
+    $$('.image-card', resultsEl).forEach((card) => card.addEventListener('click', () => openInputInNewTab(card.dataset.url)));
+  } catch {
+    if (resultsEl.isConnected) resultsEl.innerHTML = `<p class="page-sub">Image search is unavailable right now (no connection?).</p>`;
+  }
+}
+
 async function renderSearchPage(tab) {
   const q = tab.query || '';
   pageShell(tab, {
     title: 'Search', sub: 'ByAzen Search — your history & bookmarks first, then the web. No ads, no trackers.',
+    actions: `<div class="seg" role="tablist" aria-label="Search mode">
+      <button class="seg-btn ${tab.searchMode !== 'images' ? 'active' : ''}" data-mode="all" role="tab">${I.search} All</button>
+      <button class="seg-btn ${tab.searchMode === 'images' ? 'active' : ''}" data-mode="images" role="tab">${I.image} Images</button>
+    </div>`,
     body: `<form class="search-hero-input" id="searchForm">${I.search}<input id="searchInput" type="text" value="${esc(q)}" placeholder="Search the web" spellcheck="false" autocomplete="off"></form>
     <div id="searchResults"><p class="page-sub">Type above and press Enter.</p></div>`,
   });
+  $$('.seg-btn', tab.el).forEach((b) => b.addEventListener('click', () => {
+    if (tab.searchMode === b.dataset.mode) return;
+    tab.searchMode = b.dataset.mode; save(); renderPage(tab);
+    const i = $('#searchInput', tab.el); if (i && tab.id === activeId) { i.focus(); i.select(); }
+  }));
   $('#searchForm', tab.el).addEventListener('submit', (e) => {
     e.preventDefault();
     const v = $('#searchInput', tab.el).value.trim();
@@ -687,17 +757,18 @@ async function renderSearchPage(tab) {
   });
   if (!q.trim()) { const i = $('#searchInput', tab.el); if (tab.id === activeId) i.focus(); return; }
   const resultsEl = $('#searchResults', tab.el);
+  if (tab.searchMode === 'images') { renderSearchImages(tab, q, resultsEl); return; }
   const ql = q.toLowerCase();
   const local = [
     ...bookmarks.filter((b) => b.title.toLowerCase().includes(ql) || b.url.toLowerCase().includes(ql)).map((b) => ({ ...b, tag: 'Bookmark' })),
     ...history.filter((h) => h.title.toLowerCase().includes(ql) || h.url.toLowerCase().includes(ql)).slice(0, 8).map((h) => ({ ...h, tag: 'History' })),
   ].filter((v, i, a) => a.findIndex((x) => x.url === v.url) === i).slice(0, 8);
-  const resultHTML = (r, tag) => `<div class="result" data-url="${esc(r.url)}" title="${esc(r.url)}">
+  const resultHTML = (r, tag, i = 0) => `<div class="result" style="animation:viewIn .35s ${Math.min(i * 40, 320)}ms backwards" data-url="${esc(r.url)}" title="${esc(r.url)}">
       <div class="result-title">${esc(r.title || r.url)}${tag ? `<span class="local-tag">${esc(tag)}</span>` : ''}</div>
       <div class="result-url">${esc(r.url)}</div>
       ${r.snippet ? `<div class="result-snippet">${esc(r.snippet)}</div>` : ''}</div>`;
   const bindResults = (root) => $$('.result', root).forEach((el) => el.addEventListener('click', () => navigateInput(el.dataset.url, tab)));
-  resultsEl.innerHTML = `${local.length ? `<div class="section-title">On this device</div>${local.map((h) => resultHTML(h, h.tag)).join('')}` : ''}<div id="webResults"><p class="page-sub" style="margin-top:18px">Searching the web…</p></div>`;
+  resultsEl.innerHTML = `${local.length ? `<div class="section-title">On this device</div>${local.map((h, i) => resultHTML(h, h.tag, i)).join('')}` : ''}<div id="webResults"><p class="page-sub" style="margin-top:18px">Searching the web…</p></div>`;
   bindResults(resultsEl);
   const webEl = $('#webResults', resultsEl);
   if (!api || !api.search || !api.search.web) {
@@ -712,7 +783,7 @@ async function renderSearchPage(tab) {
     if (!$('#webResults', tab.el)) return;
     const list = (res && res.results) || [];
     $('#webResults', tab.el).innerHTML = list.length
-      ? `<div class="section-title">From the web</div>${list.map((r) => resultHTML(r, '')).join('')}`
+      ? `<div class="section-title">From the web</div>${list.map((r, i) => resultHTML(r, '', i)).join('')}`
       : `<p class="page-sub" style="margin-top:18px">No web results found.</p>`;
     bindResults($('#webResults', tab.el));
   } catch {
@@ -863,6 +934,7 @@ function confirmModal(title, body, confirmLabel, onOk) {
 function reloadActive() {
   const tab = activeTab(); if (!tab) return;
   if (tab.kind === 'web' && tab.wv) { try { tab.wv.reload(); } catch {} }
+  else if (tab.kind === 'web' && tab.frame) wvCall(tab, 'reload');
   else if (tab.kind !== 'newtab') renderPage(tab);
   updateGreeting();
 }
@@ -938,7 +1010,9 @@ document.addEventListener('keydown', (e) => {
 /* ------------------------------------------------------------------ prefs */
 function applyPrefs() {
   document.body.classList.toggle('focus', !!settings.focusMode);
-  document.body.classList.toggle('no-sidebar', !settings.showSidebar);
+  document.body.classList.toggle('auto-sidebar', !!settings.autoHideSidebar);
+  document.body.classList.remove('no-sidebar');
+  if (!settings.autoHideSidebar) document.body.classList.remove('sidebar-reveal');
   if (!settings.focusMode) document.body.classList.remove('focus-reveal');
   renderChrome(); renderTabs();
 }
@@ -967,7 +1041,10 @@ function wireChrome() {
   $('#omniStar').addEventListener('click', toggleBookmark);
   $('#btnShield').addEventListener('click', () => { openPage('settings'); toast('Tracking protection is on'); });
   $('#btnExtensions').addEventListener('click', () => toast('No extensions installed'));
-  $('#btnPanel').addEventListener('click', () => { settings.showSidebar = !settings.showSidebar; save(); applyPrefs(); });
+  $('#btnPanel').addEventListener('click', () => {
+    settings.autoHideSidebar = !settings.autoHideSidebar; save(); applyPrefs();
+    toast(settings.autoHideSidebar ? 'Sidebar auto-hide on — hover the left edge' : 'Sidebar pinned');
+  });
   $('#btnAvatar').addEventListener('click', () => openPage('settings'));
   $('#btnMenu').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(); });
   $('#sideLogo').addEventListener('click', () => createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }));
@@ -986,7 +1063,18 @@ function wireChrome() {
   $('#focusZoneTop').addEventListener('mouseenter', revealOn);
   $('#focusZoneLeft').addEventListener('mouseenter', revealOn);
   $('#header').addEventListener('mouseleave', () => { if (settings.focusMode) revealOff(); });
-  $('#sidebar').addEventListener('mouseleave', () => { if (settings.focusMode) revealOff(); });
+  $('#sidebar').addEventListener('mouseleave', () => {
+    document.body.classList.remove('sidebar-reveal');
+    if (settings.focusMode) revealOff();
+  });
+  // auto-hide sidebar: hovers at the left edge slide the panel in
+  const sidebarZone = $('#sidebarZone'), sidebarEl = $('#sidebar');
+  if (sidebarZone && sidebarEl) {
+    sidebarZone.addEventListener('mouseenter', () => document.body.classList.add('sidebar-reveal'));
+    sidebarZone.addEventListener('mouseleave', (e) => {
+      if (!(e.relatedTarget instanceof Node && sidebarEl.contains(e.relatedTarget))) document.body.classList.remove('sidebar-reveal');
+    });
+  }
   // window controls
   if (api) {
     $('#winMin').addEventListener('click', () => api.window.minimize());

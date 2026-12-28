@@ -13,7 +13,7 @@ const {
   net,
 } = require('electron');
 const Store = require('./store');
-const { webSearch } = require('./search');
+const { webSearch, webImages } = require('./search');
 
 const APP_ID = 'app.byazen.browser';
 const RENDERER = path.join(__dirname, '..', 'renderer', 'index.html');
@@ -175,7 +175,9 @@ function createWindow() {
       sandbox: false,
       webviewTag: true,
       spellcheck: true,
-      backgroundThrottling: false,
+      // Throttle timers/rendering of hidden and background tabs so an idle
+      // ByAzen window costs ~0 CPU instead of repainting every tab.
+      backgroundThrottling: true,
     },
   });
 
@@ -454,6 +456,17 @@ function registerIpc() {
     try {
       const results = await webSearch(cleaned, uiLanguage());
       return { ok: true, results, engine: 'ByAzen Search' };
+    } catch (error) {
+      return { ok: false, results: [], error: String((error && error.message) || error) };
+    }
+  });
+
+  ipcMain.handle('search:images', async (_event, query) => {
+    const cleaned = String(query == null ? '' : query).trim().slice(0, 400);
+    if (!cleaned) return { ok: true, results: [] };
+    try {
+      const results = await webImages(cleaned, uiLanguage());
+      return { ok: true, results, engine: 'ByAzen Images' };
     } catch (error) {
       return { ok: false, results: [], error: String((error && error.message) || error) };
     }
