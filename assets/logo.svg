@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="leftLeg" x1="128" y1="22" x2="42" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f5f5f7"/>
+      <stop offset="55%" stop-color="#9e9ea6"/>
+      <stop offset="100%" stop-color="#3a3a40"/>
+    </linearGradient>
+    <linearGradient id="rightLeg" x1="118" y1="24" x2="212" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#d4d4d8"/>
+      <stop offset="100%" stop-color="#6e6e77"/>
+    </linearGradient>
+    <linearGradient id="crossBar" x1="66" y1="184" x2="184" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d8d8dc"/>
+      <stop offset="50%" stop-color="#8b8b93"/>
+      <stop offset="100%" stop-color="#27272b"/>
+    </linearGradient>
+  </defs>
+  <!-- Left ribbon leg -->
+  <path d="M128 24 L88 24 L26 226 L68 226 L128 24 Z" fill="url(#leftLeg)"/>
+  <!-- Diagonal ribbon bridge -->
+  <path d="M62 198 L166 130 L176 164 L82 222 Z" fill="url(#crossBar)"/>
+  <!-- Right ribbon leg -->
+  <path d="M128 24 L154 24 L230 226 L184 226 L128 74 Z" fill="url(#rightLeg)"/>
+</svg>

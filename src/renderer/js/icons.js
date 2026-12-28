@@ -1,116 +1,55 @@
-/* ByAzen — inline icon sprite (stroke icons, 24x24 grid). */
-(function () {
-  'use strict';
-
-  const BZ = (window.BZ = window.BZ || {});
-
-  const strokeIcons = {
-    search:
-      '<circle cx="10.8" cy="10.8" r="6.6"/><path d="M15.7 15.7 21 21"/>',
-    go: '<path d="M20.6 12a8.6 8.6 0 1 1-2.6-6.1"/><path d="M20.9 4v4.6h-4.6"/>',
-    back: '<path d="M14.5 5 7.5 12l7 7"/>',
-    forward: '<path d="M9.5 5l7 7-7 7"/>',
-    reload:
-      '<path d="M20.6 12a8.6 8.6 0 1 1-2.6-6.1"/><path d="M20.9 4v4.6h-4.6"/>',
-    stop: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
-    home: '<path d="M4 11.6 12 4.4l8 7.2"/><path d="M6.4 10.4V20h11.2v-9.6"/>',
-    star: '<path d="m12 3.9 2.6 5.3 5.9.85-4.3 4.15 1.05 5.85L12 17.3l-5.25 2.75L7.8 14.2 3.5 10.05l5.9-.85z"/>',
-    plus: '<path d="M12 4.6v14.8M4.6 12h14.8"/>',
-    close: '<path d="M6 6l12 12M18 6 6 18"/>',
-    min: '<path d="M5 12h14"/>',
-    max: '<rect x="5.2" y="5.2" width="13.6" height="13.6" rx="1.4"/>',
-    restore:
-      '<rect x="4.4" y="7.6" width="12" height="12" rx="1.4"/><path d="M8.4 5.2h10.2a.6.6 0 0 1 .6.6v10"/>',
-    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-    download:
-      '<path d="M12 3.8v11.4"/><path d="m7.4 10.9 4.6 4.6 4.6-4.6"/><path d="M4.6 19.4h14.8"/>',
-    history:
-      '<circle cx="12" cy="12" r="8.4"/><path d="M12 7.4V12l3.3 2"/>',
-    bookmark: '<path d="M6.4 4h11.2v16.2L12 15.9l-5.6 4.3z"/>',
-    pencil:
-      '<path d="M4 20l.9-3.7L15.6 5.6a1.6 1.6 0 0 1 2.3 0l1.6 1.6a1.6 1.6 0 0 1 0 2.3L8.8 20.2 5.1 21z"/><path d="M14.4 7.4l2.9 2.9"/>',
-    gear:
-      '<circle cx="12" cy="12" r="3.1"/><path d="M12 3.3v2.1M12 18.6v2.1M4.7 7.8l1.8 1M17.5 15.2l1.8 1M4.7 16.2l1.8-1M17.5 8.8l1.8-1M3.3 12h2.1M18.6 12h2.1"/>',
-    video:
-      '<rect x="2.8" y="7.2" width="11.2" height="9.6" rx="2.2"/><path d="M14 11.9l6.2-3.5v7.2L14 12.1z"/>',
-    messenger:
-      '<path d="M12 3.6c-4.75 0-8.6 3.42-8.6 7.64 0 2.4 1.18 4.53 3.02 5.92V21l2.94-1.62c.84.23 1.72.36 2.64.36 4.75 0 8.6-3.42 8.6-7.64S16.75 3.6 12 3.6z"/><path d="m9.1 12.9 3.7-4-1.05 3.05h3.2L11.2 16l1.02-3.1z"/>',
-    globe:
-      '<circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8"/><path d="M12 3.6c2.3 2.3 3.5 5.3 3.5 8.4s-1.2 6.1-3.5 8.4c-2.3-2.3-3.5-5.3-3.5-8.4s1.2-6.1 3.5-8.4z"/>',
-    code: '<path d="M9.2 8.2 5 12l4.2 3.8M14.8 8.2 19 12l-4.2 3.8"/>',
-    cloud:
-      '<path d="M7.2 18.4h9.9a3.85 3.85 0 0 0 .4-7.68A6.1 6.1 0 0 0 6 11.7a3.4 3.4 0 0 0 1.2 6.7z"/>',
-    trash:
-      '<path d="M4.8 6.8h14.4"/><path d="M9.2 6.8V4.6h5.6v2.2"/><path d="M6.4 6.8 7.4 20h9.2l1-13.2"/><path d="M10.4 10.6v5.6M13.6 10.6v5.6"/>',
-    external:
-      '<path d="M13.6 4.4h6v6"/><path d="m19.6 4.4-7.8 7.8"/><path d="M18 14v5.6H4.4V6h5.6"/>',
-    lock:
-      '<rect x="5.2" y="10.4" width="13.6" height="9.4" rx="2"/><path d="M8.4 10.4V7.9a3.6 3.6 0 0 1 7.2 0v2.5"/>',
-    info: '<circle cx="12" cy="12" r="8.4"/><path d="M12 11v5.4"/><path d="M12 7.9v.1"/>',
-    folder:
-      '<path d="M3.6 7.4a2 2 0 0 1 2-2h3.5l2 2.2h7.3a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2H5.6a2 2 0 0 1-2-2z"/>',
-    check: '<path d="m5 12.4 4.6 4.6L19 6.6"/>',
-    'chevron-down': '<path d="m6.5 9.5 5.5 5.4 5.5-5.4"/>',
-    'chevron-up': '<path d="m6.5 14.5 5.5-5.4 5.5 5.4"/>',
-    'chevron-left': '<path d="M14.5 6.5 9 12l5.5 5.5"/>',
-    'chevron-right': '<path d="M9.5 6.5 15 12l-5.5 5.5"/>',
-    music: '<circle cx="7" cy="17.4" r="2.8"/><circle cx="17.6" cy="15.2" r="2.8"/><path d="M9.8 17.4V7.2l10.6-2v10"/>',
-    mail: '<rect x="3.4" y="5.6" width="17.2" height="12.8" rx="2"/><path d="m4.4 7.4 7.6 5.8 7.6-5.8"/>',
-    cart: '<circle cx="9.4" cy="19" r="1.5"/><circle cx="17.4" cy="19" r="1.5"/><path d="M3.4 4.6h2.3l2.5 10.2h9.9l2.2-7.6H6.6"/>',
-    sliders:
-      '<path d="M4.6 8.2h14.8M4.6 15.8h14.8"/><circle cx="9.4" cy="8.2" r="2.1"/><circle cx="15.2" cy="15.8" r="2.1"/>',
-    keyboard:
-      '<rect x="2.8" y="6.4" width="18.4" height="11.2" rx="2.2"/><path d="M6.4 10h.1M9.8 10h.1M13.2 10h.1M16.6 10h.1M6.4 13.4h.1M9.8 13.4h.1M13.2 13.4h.1M16.6 13.4h.1M8.4 16h7.2"/>',
-    shield:
-      '<path d="M12 3.4 4.8 6v6c0 4 3 7.2 7.2 8.6 4.2-1.4 7.2-4.6 7.2-8.6V6z"/>',
-    eye: '<path d="M2.8 12S6.2 6.4 12 6.4 21.2 12 21.2 12 17.8 17.6 12 17.6 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.9"/>',
-    sparkle:
-      '<path d="M12 3.6l1.7 4.9 4.9 1.7-4.9 1.7L12 16.8l-1.7-4.9L5.4 10.2l4.9-1.7z"/><path d="M18.4 16.2l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
-  };
-
-  const fillIcons = {
-    'star-fill':
-      '<path d="m12 3.9 2.6 5.3 5.9.85-4.3 4.15 1.05 5.85L12 17.3l-5.25 2.75L7.8 14.2 3.5 10.05l5.9-.85z"/>',
-  };
-
-  function sprite() {
-    const parts = ['<svg id="bz-sprite" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">'];
-    for (const [name, body] of Object.entries(strokeIcons)) {
-      parts.push(
-        `<symbol id="i-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${body}</symbol>`,
-      );
-    }
-    for (const [name, body] of Object.entries(fillIcons)) {
-      parts.push(
-        `<symbol id="i-${name}" viewBox="0 0 24 24" fill="currentColor" stroke="none">${body}</symbol>`,
-      );
-    }
-    parts.push('</svg>');
-    return parts.join('');
-  }
-
-  BZ.icon = function icon(name, className) {
-    return `<svg class="i${className ? ' ' + className : ''}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
-  };
-
-  BZ.mountSprite = function mountSprite() {
-    const holder = document.getElementById('sprite');
-    if (holder) holder.innerHTML = sprite();
-  };
-
-  /** Replace every empty [data-mark] placeholder with the inline brand glyph. */
-  BZ.refreshMarks = function refreshMarks(root) {
-    const scope = root || document;
-    scope.querySelectorAll('[data-mark]').forEach((node) => {
-      if (node.firstElementChild) return;
-      node.innerHTML = BZ.mark('');
-    });
-  };
-
-  /** The brand glyph as inline SVG so it picks up currentColor. */
-  BZ.mark = function mark(className) {
-    return `<svg class="mark${className ? ' ' + className : ''}" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true">
-      <line x1="16" y1="14" x2="16" y2="86"/><line x1="16" y1="14" x2="84" y2="86"/><line x1="16" y1="50" x2="50" y2="50"/><line x1="84" y1="50" x2="84" y2="86"/>
-    </svg>`;
-  };
-})();
+window.ICONS = {
+  logo: (cls = '') => `
+    <svg class="${cls}" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="az-left" x1="128" y1="22" x2="42" y2="230" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#f5f5f7"/>
+          <stop offset="55%" stop-color="#9e9ea6"/>
+          <stop offset="100%" stop-color="#3a3a40"/>
+        </linearGradient>
+        <linearGradient id="az-right" x1="118" y1="24" x2="212" y2="230" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="45%" stop-color="#d4d4d8"/>
+          <stop offset="100%" stop-color="#6e6e77"/>
+        </linearGradient>
+        <linearGradient id="az-cross" x1="66" y1="184" x2="184" y2="128" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#d8d8dc"/>
+          <stop offset="50%" stop-color="#8b8b93"/>
+          <stop offset="100%" stop-color="#27272b"/>
+        </linearGradient>
+      </defs>
+      <path d="M128 24 L88 24 L26 226 L68 226 L128 24 Z" fill="url(#az-left)"/>
+      <path d="M62 198 L166 130 L176 164 L82 222 Z" fill="url(#az-cross)"/>
+      <path d="M128 24 L154 24 L230 226 L184 226 L128 74 Z" fill="url(#az-right)"/>
+    </svg>`,
+  logoSmall: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0"><path d="M12 2.5L9.4 2.5L3.8 21.5L7.4 21.5L12 6.8Z" fill="#a8a8b2"/><path d="M6.8 18.8L15.6 13L16.4 15.8L8.4 20.8Z" fill="#8e8e98"/><path d="M12 2.5L14.4 2.5L20.2 21.5L16.4 21.5L12 7.5Z" fill="#f0f0f5"/></svg>`,
+  back: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>`,
+  forward: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`,
+  reload: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>`,
+  home: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>`,
+  lock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`,
+  search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>`,
+  star: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`,
+  starFilled: `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><polygon points="12 2.8 14.9 8.7 21.4 9.6 16.7 14.2 17.8 20.6 12 17.5 6.2 20.6 7.3 14.2 2.6 9.6 9.1 8.7 12 2.8"/></svg>`,
+  shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3.2v5.8c0 4.6-3.2 8.2-8 9.5-4.8-1.3-8-4.9-8-9.5V6.2L12 3z"/><path d="m9.2 12 1.9 1.9 3.7-3.8"/></svg>`,
+  puzzle: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5a2 2 0 1 0-4 0H6.5v4a2 2 0 1 1 0 4v4.5h4a2 2 0 1 1 4 0h4v-4.5a2 2 0 1 0 0-4V5h-4z"/></svg>`,
+  sidebar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M9 4.5v15"/></svg>`,
+  profile: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9.5" r="2.8"/><path d="M6.8 18.2a6 6 0 0 1 10.4 0"/></svg>`,
+  more: `<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></svg>`,
+  plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+  close: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>`,
+  min: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M5 12h14"/></svg>`,
+  max: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>`,
+  grid: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.4"/></svg>`,
+  gridFilled: `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>`,
+  bookmark: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5h12a1 1 0 0 1 1 1V20l-7-4-7 4V5.5a1 1 0 0 1 1-1z"/></svg>`,
+  history: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`,
+  download: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 11l4.5 4.5L16.5 11"/><path d="M5 19.5h14"/></svg>`,
+  focus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5" stroke-dasharray="2.5 2.5"/><path d="M12 8.2v7.6M8.2 12h7.6"/></svg>`,
+  settings: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+  globe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.5 9h17M3.5 15h17"/><path d="M12 3a13.5 13.5 0 0 0 0 18M12 3a13.5 13.5 0 0 1 0 18"/></svg>`,
+  doc: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l4.5 4.5V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M14 3.5V8h4.5M9 12.5h6M9 16h4"/></svg>`,
+  play: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="10.2 8.7 15.8 12 10.2 15.3 10.2 8.7" fill="none"/></svg>`,
+  sliders: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h4M12 17h8"/><circle cx="15" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>`,
+  trash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7"/></svg>`,
+};
