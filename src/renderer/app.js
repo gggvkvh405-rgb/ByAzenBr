@@ -51,15 +51,17 @@ const I = {
   folder: svg('<path d="M3 5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   chevD: svg('<path d="m6 9 6 6 6-6"/>'),
   image: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/>'),
+  expand: svg('<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 1 2-2v-3"/><path d="M8 21H5a2 2 0 0 0-2-2v-3"/>'),
+  link: svg('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
 };
 const logoSVG = () =>
   `<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M60 4 L14 96 L34 96 L60 44 Z" fill="url(#lgL)"/><path d="M60 4 L106 96 L86 96 L60 44 Z" fill="url(#lgR)"/><path d="M60 4 L106 96 L94 96 L60 28 Z" fill="#fff" opacity="0.16"/><path d="M46 64 L75 64 L81 77 L52 77 Z" fill="url(#lgB)"/></svg>`;
 
 /* ------------------------------------------------------------------ state */
-const KINDS = ['newtab', 'web', 'history', 'bookmarks', 'downloads', 'settings', 'about', 'search'];
+const KINDS = ['newtab', 'web', 'image', 'history', 'bookmarks', 'downloads', 'settings', 'about', 'search'];
 const PAGE_TITLES = {
   newtab: 'New Tab', history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads',
-  settings: 'Settings', about: 'About ByAzen', search: 'Search',
+  settings: 'Settings', about: 'About ByAzen', search: 'Search', image: 'Image',
 };
 const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true };
 const ENGINES = ['byazen', 'duckduckgo', 'google', 'bing'];
@@ -83,8 +85,10 @@ function sanitizeSeed(t) {
   if (!KINDS.includes(kind)) kind = 'newtab';
   let finalUrl = url;
   if (kind === 'web' && !/^https?:\/\//i.test(finalUrl)) finalUrl = /^[\w.-]+/.test(finalUrl) ? `https://${finalUrl}` : 'https://duckduckgo.com';
-  if (kind !== 'web' && !/^byazen:\/\//i.test(finalUrl)) finalUrl = `byazen://${kind === 'newtab' ? 'newtab' : kind}${kind === 'search' ? '?q=' + encodeURIComponent(t.query || '') : ''}`;
-  return { kind, url: finalUrl, title: String(t.title || PAGE_TITLES[kind] || 'New Tab'), query: String(t.query || ''), searchMode: t.searchMode === 'images' ? 'images' : 'all' };
+  if (kind !== 'web' && kind !== 'image' && !/^byazen:\/\//i.test(finalUrl)) finalUrl = `byazen://${kind === 'newtab' ? 'newtab' : kind}${kind === 'search' ? '?q=' + encodeURIComponent(t.query || '') : ''}`;
+  if (kind === 'web' && isImageUrl(finalUrl)) kind = 'image';
+  const title = kind === 'image' && !String(t.title || '').trim() ? imageName(finalUrl) : String(t.title || PAGE_TITLES[kind] || 'New Tab');
+  return { kind, url: finalUrl, title, query: String(t.query || ''), searchMode: t.searchMode === 'images' ? 'images' : 'all' };
 }
 
 function sanitizeState(raw) {
@@ -156,7 +160,7 @@ function resolveInput(input) {
       const q = new URLSearchParams(qs || '').get('q') || '';
       return { kind: 'search', url: `byazen://search?q=${encodeURIComponent(q)}`, title: q ? `${q} — ByAzen Search` : 'Search', query: q };
     }
-    if (KINDS.includes(seg) && seg !== 'web') return { kind: seg, url: `byazen://${seg}`, title: PAGE_TITLES[seg], query: '' };
+    if (KINDS.includes(seg) && seg !== 'web' && seg !== 'image') return { kind: seg, url: `byazen://${seg}`, title: PAGE_TITLES[seg], query: '' };
     return { kind: 'newtab', url: 'byazen://newtab', title: 'New Tab', query: '' };
   }
   if (/^(about|chrome):/i.test(s)) return { kind: 'about', url: 'byazen://about', title: PAGE_TITLES.about, query: '' };
@@ -164,11 +168,22 @@ function resolveInput(input) {
     const url = /^https?:\/\//i.test(s) ? s : `https://${s}`;
     let title = url;
     try { title = new URL(url).hostname.replace(/^www\./, ''); } catch {}
+    if (isImageUrl(url)) return { kind: 'image', url, title: imageName(url), query: '' };
     return { kind: 'web', url, title, query: '' };
   }
   return searchSeed(s);
 }
 function hostOf(url) { try { return new URL(url).hostname; } catch { return ''; } }
+function isImageUrl(url) {
+  try { return /\.(png|jpe?g|gif|webp|avif|bmp|svg|ico)$/i.test(new URL(url).pathname); }
+  catch { return /\.(png|jpe?g|gif|webp|avif|bmp|svg|ico)(\?|#|$)/i.test(url || ''); }
+}
+function imageName(url) {
+  try {
+    const parts = decodeURIComponent(new URL(url).pathname).split('/').filter(Boolean);
+    return parts.pop() || hostOf(url) || url;
+  } catch { return url || 'Image'; }
+}
 function faviconUrl(url) { const h = hostOf(url); return h ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=64` : ''; }
 function favLetter(url) { const h = hostOf(url).replace(/^www\./, ''); return (h[0] || 'A').toUpperCase(); }
 function favImg(url) {
@@ -296,6 +311,25 @@ function buildTabElement(tab) {
     $('.nt-sliders', el).addEventListener('click', () => openPage('settings'));
     $$('.tile', el).forEach((b) => b.addEventListener('click', () => navigateInput(b.dataset.openUrl)));
     updateGreeting(el);
+  } else if (tab.kind === 'image') {
+    tab.el = el;
+    el.innerHTML = `<div class="image-viewer" tabindex="0" aria-label="Image viewer">
+      <div class="iv-stage"><img class="iv-img" alt="" draggable="false">
+        <div class="iv-error" hidden>${I.image}<p>Could not load this image.</p><button class="btn" data-iv="open">${I.external} Open original</button></div>
+      </div>
+      <div class="iv-info"></div>
+      <div class="iv-bar">
+        <button data-iv="zoomout" title="Zoom out (-)" aria-label="Zoom out">${I.minus}</button>
+        <span class="iv-pct">100%</span>
+        <button data-iv="zoomin" title="Zoom in (+, or double-click)" aria-label="Zoom in">${I.plus}</button>
+        <button data-iv="fit" title="Fit to screen (0)" aria-label="Fit to screen">${I.square}</button>
+        <span class="iv-sep"></span>
+        <button data-iv="full" title="Fullscreen" aria-label="Fullscreen">${I.expand}</button>
+        <button data-iv="open" title="Open original" aria-label="Open original">${I.external}</button>
+        <button data-iv="copy" title="Copy image link" aria-label="Copy image link">${I.link}</button>
+      </div>
+    </div>`;
+    renderImageViewer(tab);
   } else {
     el.innerHTML = `<div class="page-view"><div class="page-inner"></div></div>`;
     tab.el = el; // page renderers look the tab element up via tab.el
@@ -306,7 +340,7 @@ function buildTabElement(tab) {
 
 function createTab(seedInput, { activate = true } = {}) {
   const seed = seedInput && seedInput.kind ? seedInput : resolveInput(seedInput);
-  const tab = { id: uid(), kind: seed.kind, url: seed.url, title: seed.title || PAGE_TITLES[seed.kind] || 'New Tab', query: seed.query || '', searchMode: seed.searchMode || 'all', loading: false, favicon: '', pageQuery: '', el: null, wv: null, frame: null };
+  const tab = { id: uid(), kind: seed.kind, url: seed.url, title: seed.title || PAGE_TITLES[seed.kind] || 'New Tab', query: seed.query || '', searchMode: seed.searchMode || 'all', loading: false, favicon: '', pageQuery: '', el: null, wv: null, frame: null, _enter: true };
   tab.el = buildTabElement(tab);
   tabs.push(tab);
   viewsEl.appendChild(tab.el);
@@ -330,17 +364,31 @@ function convertTab(tab, seedInput) {
   return tab;
 }
 
-function closeTab(tab) {
+function finalizeCloseTab(tab) {
   if (!tab) return;
   const idx = tabs.findIndex((t) => t.id === tab.id);
   if (idx < 0) return;
-  closedStack.unshift({ kind: tab.kind, url: tab.url, title: tab.title, query: tab.query || '' });
+  if (tab._iv && tab._iv.ro) { try { tab._iv.ro.disconnect(); } catch {} }
+  closedStack.unshift({ kind: tab.kind, url: tab.url, title: tab.title, query: tab.query || '', searchMode: tab.searchMode || 'all' });
   closedStack = closedStack.slice(0, 10);
   tabs.splice(idx, 1);
   if (tab.el) tab.el.remove();
+  tabsSig = ''; // force strip rebuild so layout/indicator settle after shrink
   if (!tabs.length) { createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }); return; }
   if (activeId === tab.id) activateTab(tabs[Math.min(idx, tabs.length - 1)].id);
   else { renderTabs(); save(); }
+}
+function closeTab(tab) {
+  if (!tab || tab._closing) return;
+  const stripEl = $(`.tab[data-tab="${tab.id}"]`, tabsEl);
+  if (!stripEl) { finalizeCloseTab(tab); return; }
+  tab._closing = true;
+  stripEl.style.width = `${stripEl.offsetWidth}px`;
+  stripEl.style.flex = '0 0 0px';
+  stripEl.style.paddingLeft = '0px';
+  stripEl.style.paddingRight = '0px';
+  requestAnimationFrame(() => stripEl.classList.add('tab-closing'));
+  setTimeout(() => finalizeCloseTab(tab), 190);
 }
 
 function activateTab(id, { focusNewtab = false } = {}) {
@@ -349,7 +397,7 @@ function activateTab(id, { focusNewtab = false } = {}) {
   activeId = id;
   tabs.forEach((t) => t.el && t.el.classList.toggle('active', t.id === id));
   loadFrame(tab);
-  if (tab.kind !== 'newtab' && tab.kind !== 'web') renderPage(tab);
+  if (tab.kind !== 'newtab' && tab.kind !== 'web' && tab.kind !== 'image') renderPage(tab);
   renderTabs(); renderChrome(); save();
   document.title = tab.kind === 'newtab' ? 'ByAzen' : `${tab.title} — ByAzen`;
   if (focusNewtab && tab.kind === 'newtab') { const i = $('.nt-search-input', tab.el); if (i) i.focus(); }
@@ -404,6 +452,7 @@ function updateLastHistoryTitle(url, title) {
 function onWebNavigate(tab, url) {
   if (!url || url === 'about:blank') return;
   tab.url = url;
+  if (isImageUrl(url)) { convertTab(tab, { kind: 'image', url, title: imageName(url), query: '' }); return; }
   if (tab.id === activeId) renderChrome();
   renderTabs();
   addHistory(url, tab.title);
@@ -418,9 +467,19 @@ function tabIconHTML(tab) {
     if (tab.favicon) return `<span class="tab-favicon"><img data-fav src="${esc(tab.favicon)}" alt=""></span>`;
     return `<span class="tab-favicon">${favImg(tab.url)}</span>`;
   }
+  if (tab.kind === 'image') return `<span class="tab-favicon">${favImg(tab.url)}</span>`;
   if (tab.kind === 'newtab') return `<span class="tab-favicon">${logoSVG()}</span>`;
   const icons = { history: I.history, bookmarks: I.bookmark, downloads: I.download, settings: I.gear, about: I.globe, search: I.search };
   return `<span class="tab-favicon">${icons[tab.kind] || I.globe}</span>`;
+}
+function positionTabIndicator() {
+  const ind = $('#tabIndicator');
+  const act = $('.tab.active', tabsEl);
+  if (!ind) return;
+  if (!act) { ind.style.opacity = '0'; return; }
+  ind.style.opacity = '1';
+  ind.style.width = `${act.offsetWidth}px`;
+  ind.style.transform = `translateX(${act.offsetLeft}px)`;
 }
 let tabsSig = '';
 function renderTabs() {
@@ -429,8 +488,10 @@ function renderTabs() {
   const sig = tabs.map((t) => [t.id, t.title, t.loading ? 'L' : '', t.favicon || '', t.id === activeId ? 'A' : ''].join('|')).join(';;');
   if (sig === tabsSig) return;
   tabsSig = sig;
+  const enterId = (tabs.find((t) => t._enter) || {}).id || '';
+  tabs.forEach((t) => { t._enter = false; });
   tabsEl.innerHTML = tabs.map((t) => `
-    <div class="tab ${t.id === activeId ? 'active' : ''} ${t.loading ? 'loading' : ''}" role="tab" data-tab="${t.id}" title="${esc(t.title)}">
+    <div class="tab ${t.id === activeId ? 'active' : ''} ${t.loading ? 'loading' : ''} ${t.id === enterId ? 'tab-enter' : ''}" role="tab" data-tab="${t.id}" title="${esc(t.title)}">
       ${tabIconHTML(t)}<span class="tab-title">${esc(t.title || 'New Tab')}</span>
       <button class="tab-close" data-close="${t.id}" title="Close tab" aria-label="Close tab">${I.close}</button>
     </div>`).join('');
@@ -439,6 +500,7 @@ function renderTabs() {
     el.addEventListener('auxclick', (e) => { if (e.button === 1) closeTab(tabs.find((t) => t.id === el.dataset.tab)); });
   });
   $$('[data-close]', tabsEl).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); closeTab(tabs.find((t) => t.id === b.dataset.close)); }));
+  positionTabIndicator();
 }
 tabsEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
 
@@ -455,15 +517,15 @@ function isBookmarked(url) { return bookmarks.some((b) => b.url === url); }
 function displayUrl(tab) {
   if (!tab) return '';
   if (tab.kind === 'search') return tab.query || 'byazen://search';
-  if (tab.kind === 'web') return tab.url;
+  if (tab.kind === 'web' || tab.kind === 'image') return tab.url;
   return `byazen://${tab.kind}`;
 }
 function renderChrome() {
   const tab = activeTab();
   const omni = $('#omniInput');
   if (document.activeElement !== omni && tab) omni.value = displayUrl(tab);
-  $('#omniStar').classList.toggle('active', !!(tab && tab.kind === 'web' && isBookmarked(tab.url)));
-  $('#omniLock').innerHTML = tab && tab.kind === 'web' ? I.lock : I.globe;
+  $('#omniStar').classList.toggle('active', !!(tab && (tab.kind === 'web' || tab.kind === 'image') && isBookmarked(tab.url)));
+  $('#omniLock').innerHTML = tab && (tab.kind === 'web' || tab.kind === 'image') ? I.lock : I.globe;
   $$('.side-btn').forEach((b) => b.classList.remove('active'));
   const map = { newtab: '#sideHome', bookmarks: '#sideBookmarks', history: '#sideHistory', downloads: '#sideDownloads', settings: '#sideSettings' };
   if (tab && map[tab.kind]) { const b = $(map[tab.kind]); if (b) b.classList.add('active'); }
@@ -535,8 +597,138 @@ function pageShell(tab, { title, sub = '', actions = '', body = '' }) {
     ${body}`;
 }
 
+
+function renderImageViewer(tab) {
+  const viewer = $('.image-viewer', tab.el);
+  const stage = $('.iv-stage', tab.el);
+  const img = $('.iv-img', tab.el);
+  const errBox = $('.iv-error', tab.el);
+  if (!viewer || !stage || !img) return;
+  const pct = $('.iv-pct', tab.el);
+  const info = $('.iv-info', tab.el);
+  const iv = tab._iv || (tab._iv = { scale: 1, x: 0, y: 0, fit: 1, natW: 0, natH: 0, drag: null, animT: null, ro: null });
+  if (iv.ro) { try { iv.ro.disconnect(); } catch {} }
+  const apply = () => {
+    img.style.transform = `translate(${iv.x}px, ${iv.y}px) scale(${iv.scale})`;
+    if (pct) pct.textContent = `${Math.round(iv.scale * 100)}%`;
+  };
+  const clampPan = () => {
+    const sw = stage.clientWidth || 1, sh = stage.clientHeight || 1;
+    const w = iv.natW * iv.scale, h = iv.natH * iv.scale;
+    iv.x = w <= sw ? (sw - w) / 2 : Math.min(0, Math.max(sw - w, iv.x));
+    iv.y = h <= sh ? (sh - h) / 2 : Math.min(0, Math.max(sh - h, iv.y));
+  };
+  const animate = (on) => {
+    stage.classList.toggle('anim', on);
+    clearTimeout(iv.animT);
+    if (on) iv.animT = setTimeout(() => stage.classList.remove('anim'), 320);
+  };
+  const zoomTo = (ns, cx, cy, anim = false) => {
+    if (!iv.natW) return;
+    ns = Math.max(0.02, Math.min(8, ns));
+    if (cx == null) { cx = stage.clientWidth / 2; cy = stage.clientHeight / 2; }
+    const k = ns / iv.scale;
+    iv.x = cx - (cx - iv.x) * k;
+    iv.y = cy - (cy - iv.y) * k;
+    iv.scale = ns;
+    animate(anim);
+    clampPan(); apply();
+  };
+  const fit = (anim = true) => {
+    if (!iv.natW) return;
+    iv.fit = Math.min((stage.clientWidth - 40) / iv.natW, (stage.clientHeight - 40) / iv.natH);
+    zoomTo(iv.fit, null, null, anim);
+  };
+  const openOriginal = () => { if (api) api.shell.openExternal(tab.url); else window.open(tab.url, '_blank', 'noopener'); };
+  img.onload = () => {
+    iv.natW = img.naturalWidth || 1;
+    iv.natH = img.naturalHeight || 1;
+    if (errBox) errBox.hidden = true;
+    img.style.display = '';
+    if (info) info.textContent = `${imageName(tab.url)} · ${iv.natW}×${iv.natH}`;
+    fit(false);
+  };
+  img.onerror = () => {
+    img.style.display = 'none';
+    if (errBox) errBox.hidden = false;
+    if (info) info.textContent = imageName(tab.url);
+  };
+  img.removeAttribute('src');
+  iv.natW = 0; iv.scale = 1; iv.x = 0; iv.y = 0; iv.drag = null;
+  if (errBox) errBox.hidden = true;
+  img.alt = imageName(tab.url);
+  img.src = tab.url;
+  if (img.complete && img.naturalWidth) queueMicrotask(() => { if (img.onload) img.onload(); });
+  stage.onwheel = (e) => {
+    e.preventDefault();
+    const r = stage.getBoundingClientRect();
+    zoomTo(iv.scale * Math.exp(-e.deltaY * 0.0012), e.clientX - r.left, e.clientY - r.top, false);
+  };
+  stage.onpointerdown = (e) => {
+    if (e.target.closest('button')) return;
+    viewer.focus({ preventScroll: true });
+    iv.drag = { x: e.clientX, y: e.clientY, ox: iv.x, oy: iv.y };
+    try { stage.setPointerCapture(e.pointerId); } catch {}
+    stage.classList.add('dragging');
+    animate(false);
+  };
+  stage.onpointermove = (e) => {
+    if (!iv.drag) return;
+    iv.x = iv.drag.ox + (e.clientX - iv.drag.x);
+    iv.y = iv.drag.oy + (e.clientY - iv.drag.y);
+    clampPan(); apply();
+  };
+  const endDrag = () => { iv.drag = null; stage.classList.remove('dragging'); };
+  stage.onpointerup = endDrag;
+  stage.onpointercancel = endDrag;
+  stage.ondblclick = (e) => {
+    if (!iv.natW) return;
+    const r = stage.getBoundingClientRect();
+    const target = Math.abs(iv.scale - iv.fit) < 0.01 ? 1 : iv.fit;
+    zoomTo(target, e.clientX - r.left, e.clientY - r.top, true);
+  };
+  viewer.onkeydown = (e) => {
+    if (e.key === '+' || e.key === '=') zoomTo(iv.scale * 1.25, null, null, true);
+    else if (e.key === '-') zoomTo(iv.scale / 1.25, null, null, true);
+    else if (e.key === '0') fit(true);
+  };
+  const bar = $('.iv-bar', tab.el);
+  if (bar) bar.onclick = (e) => {
+    const b = e.target.closest('[data-iv]');
+    if (!b) return;
+    const act = b.dataset.iv;
+    if (act === 'zoomin') zoomTo(iv.scale * 1.3, null, null, true);
+    else if (act === 'zoomout') zoomTo(iv.scale / 1.3, null, null, true);
+    else if (act === 'fit') fit(true);
+    else if (act === 'full') {
+      try {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else viewer.requestFullscreen();
+      } catch {}
+    } else if (act === 'open') openOriginal();
+    else if (act === 'copy') {
+      if (navigator.clipboard) navigator.clipboard.writeText(tab.url).then(() => toast('Image link copied')).catch(() => toast('Copy failed'));
+      else toast('Copy unavailable here');
+    }
+  };
+  if (errBox) {
+    const ob = $('[data-iv="open"]', errBox);
+    if (ob) ob.onclick = openOriginal;
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    iv.ro = new ResizeObserver(() => {
+      if (!iv.natW) return;
+      // A background tab measured 0x0 at load time: refit once it gets a real size.
+      if (stage.clientWidth > 100 && iv.fit <= 0.02) fit(false);
+      else { clampPan(); apply(); }
+    });
+    iv.ro.observe(stage);
+  }
+}
+
 function renderPage(tab) {
   if (!tab || tab.kind === 'web' || tab.kind === 'newtab') return;
+  if (tab.kind === 'image') return renderImageViewer(tab);
   if (tab.kind === 'history') return renderHistoryPage(tab);
   if (tab.kind === 'bookmarks') return renderBookmarksPage(tab);
   if (tab.kind === 'downloads') return renderDownloadsPage(tab);
@@ -945,7 +1137,7 @@ function focusAddress() {
 }
 function toggleBookmark() {
   const tab = activeTab();
-  if (!tab || tab.kind !== 'web') { toast('Bookmarks are available on web pages'); return; }
+  if (!tab || (tab.kind !== 'web' && tab.kind !== 'image')) { toast('Bookmarks are available on web pages'); return; }
   const i = bookmarks.findIndex((b) => b.url === tab.url);
   if (i >= 0) { bookmarks.splice(i, 1); toast('Bookmark removed'); }
   else { bookmarks.unshift({ url: tab.url, title: tab.title || tab.url }); toast('Bookmarked'); }
@@ -1054,6 +1246,7 @@ function wireChrome() {
   $('#sideDownloads').addEventListener('click', () => openPage('downloads'));
   $('#sideSettings').addEventListener('click', () => openPage('settings'));
   $('#sideFocus').addEventListener('click', () => { settings.focusMode = !settings.focusMode; save(); applyPrefs(); toast(settings.focusMode ? 'Focus mode on — move pointer to the top edge to reveal the bars' : 'Focus mode off'); });
+  window.addEventListener('resize', positionTabIndicator);
   $('#findPrev').addEventListener('click', () => doFind(false));
   $('#findNext').addEventListener('click', () => doFind(true));
   $('#findClose').addEventListener('click', closeFind);
