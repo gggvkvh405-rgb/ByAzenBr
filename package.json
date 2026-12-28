@@ -48,8 +48,17 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
         }
       ]
+    },
+    "portable": {
+      "artifactName": "ByAzen-${version}-portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
