@@ -14,10 +14,13 @@ import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import {
   ICON_GRADIENT_STOPS,
+  SPARKLE,
+  STARS,
   STROKES,
   VIEWBOX,
   iconSVG,
   markSVG,
+  sparklePoints,
 } from './mark.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -60,15 +63,45 @@ function segmentDistance(px, py, x1, y1, x2, y2) {
 
 /* ------------------------------------------------------------------ raster */
 
-function render(size, { bleed = 0.56, stroke = 5, radiusRatio = 112 / 512, background = true } = {}) {
+function pointInPolygon(x, y, points) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+    const [xi, yi] = points[i];
+    const [xj, yj] = points[j];
+    const intersect = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi || 1e-6) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function render(
+  size,
+  { bleed = 0.55, radiusRatio = 0.235, background = true, withStars = true, strokeScale = 1 } = {},
+) {
   const px = size * SS;
   const radius = size * radiusRatio;
   const scale = (size * bleed) / VIEWBOX;
   const offset = (size - VIEWBOX * scale) / 2;
-  const halfStroke = (stroke * scale) / 2;
-  const borderInset = size * 0.008;
-  const borderWidth = Math.max(SS * 0.75, size * 0.006);
-  const glowRadius = size * 0.78;
+  const borderInset = size * 0.006;
+  const borderWidth = Math.max(SS * 0.75, size * 0.005);
+  const glowRadius = size * 0.72;
+  const vignetteRadius = size * 0.72;
+  const sparkle = sparklePoints({
+    x: (SPARKLE.x / 100) * size,
+    y: (SPARKLE.y / 100) * size,
+    r: (SPARKLE.r / 100) * size,
+    waist: SPARKLE.waist,
+  });
+  const stars = withStars
+    ? STARS.map(([x, y, r, a]) => ({
+        cx: (x / 100) * size,
+        cy: (y / 100) * size,
+        r: Math.max(size * 0.0035, (r / 100) * size),
+        a,
+      }))
+    : [];
+  const showSparkle = withStars && size >= 48;
+  const showStars = withStars && size >= 64;
 
   // premultiplied float accumulation
   const acc = new Float64Array(px * px * 4);
@@ -95,16 +128,44 @@ function render(size, { bleed = 0.56, stroke = 5, radiusRatio = 112 / 512, backg
 
           // soft glow in the upper right corner
           const gd = Math.hypot(cx - size * 0.78, cy - size * 0.14) / glowRadius;
-          const glow = gd >= 1 ? 0 : 0.1 * Math.max(0, 1 - gd) ** 2;
+          const glow = gd >= 1 ? 0 : 0.12 * Math.max(0, 1 - gd) ** 2;
           if (glow > 0) {
             r += (255 - r) * glow;
             g += (255 - g) * glow;
             b += (255 - b) * glow;
           }
 
+          // vignette: darker towards the edges
+          const vd = Math.hypot(cx - size / 2, cy - size * 0.55) / vignetteRadius;
+          if (vd > 0.55) {
+            const k = Math.min(1, (vd - 0.55) / 0.45) * 0.5;
+            r *= 1 - k;
+            g *= 1 - k;
+            b *= 1 - k;
+          }
+
           // hairline inner border
           if (Math.abs(d + borderInset) <= borderWidth / 2) {
-            const k = 0.12;
+            const k = 0.1;
+            r += (255 - r) * k;
+            g += (255 - g) * k;
+            b += (255 - b) * k;
+          }
+
+          // stars
+          if (showStars) {
+            for (const star of stars) {
+              const sd = Math.hypot(cx - star.cx, cy - star.cy);
+              if (sd <= star.r) {
+                const k = star.a;
+                r += (255 - r) * k;
+                g += (255 - g) * k;
+                b += (255 - b) * k;
+              }
+            }
+          }
+          if (showSparkle && pointInPolygon(cx, cy, sparkle)) {
+            const k = 0.92;
             r += (255 - r) * k;
             g += (255 - g) * k;
             b += (255 - b) * k;
@@ -113,8 +174,7 @@ function render(size, { bleed = 0.56, stroke = 5, radiusRatio = 112 / 512, backg
       }
 
       // glyph strokes
-      let onStroke = false;
-      for (const [x1, y1, x2, y2] of STROKES) {
+      for (const [x1, y1, x2, y2, w] of STROKES) {
         const dist = segmentDistance(
           cx,
           cy,
@@ -123,16 +183,13 @@ function render(size, { bleed = 0.56, stroke = 5, radiusRatio = 112 / 512, backg
           x2 * scale + offset,
           y2 * scale + offset,
         );
-        if (dist <= halfStroke) {
-          onStroke = true;
+        if (dist <= (w * strokeScale * scale) / 2) {
+          r = 255;
+          g = 255;
+          b = 255;
+          a = 1;
           break;
         }
-      }
-      if (onStroke) {
-        r = 255;
-        g = 255;
-        b = 255;
-        a = 1;
       }
 
       const i = (y * px + x) * 4;
@@ -236,20 +293,20 @@ const write = (path, data) => {
 
 console.log('ByAzen icon build');
 
-write(join(ROOT, 'assets/mark.svg'), markSVG({ size: 100, stroke: 5 }));
+write(join(ROOT, 'assets/mark.svg'), markSVG({ size: 100 }));
 write(join(ROOT, 'assets/icon.svg'), iconSVG({ size: 512 }));
 
 const targets = [
-  ['assets/icon.png', 512, { bleed: 0.54, stroke: 5 }],
-  ['build/icon.png', 1024, { bleed: 0.54, stroke: 5 }],
-  ['build/icons/1024x1024.png', 1024, { bleed: 0.54, stroke: 5 }],
-  ['build/icons/512x512.png', 512, { bleed: 0.56, stroke: 5 }],
-  ['build/icons/256x256.png', 256, { bleed: 0.58, stroke: 5 }],
-  ['build/icons/128x128.png', 128, { bleed: 0.6, stroke: 5 }],
-  ['build/icons/64x64.png', 64, { bleed: 0.62, stroke: 5.2 }],
-  ['build/icons/48x48.png', 48, { bleed: 0.62, stroke: 5.6 }],
-  ['build/icons/32x32.png', 32, { bleed: 0.64, stroke: 6 }],
-  ['build/icons/16x16.png', 16, { bleed: 0.66, stroke: 7 }],
+  ['assets/icon.png', 512, { bleed: 0.55 }],
+  ['build/icon.png', 1024, { bleed: 0.55 }],
+  ['build/icons/1024x1024.png', 1024, { bleed: 0.55 }],
+  ['build/icons/512x512.png', 512, { bleed: 0.55 }],
+  ['build/icons/256x256.png', 256, { bleed: 0.56 }],
+  ['build/icons/128x128.png', 128, { bleed: 0.58 }],
+  ['build/icons/64x64.png', 64, { bleed: 0.6 }],
+  ['build/icons/48x48.png', 48, { bleed: 0.62 }],
+  ['build/icons/32x32.png', 32, { bleed: 0.64, withStars: false }],
+  ['build/icons/16x16.png', 16, { bleed: 0.7, withStars: false, strokeScale: 1.25 }],
 ];
 
 for (const [relative, size, options] of targets) {
@@ -258,7 +315,7 @@ for (const [relative, size, options] of targets) {
 }
 
 // A white-on-transparent glyph, handy for favicons and social previews.
-const glyph = encodePNG(render(256, { background: false, bleed: 0.82, stroke: 5 }), 256, 256);
+const glyph = encodePNG(render(256, { background: false, bleed: 0.8, withStars: false }), 256, 256);
 write(join(ROOT, 'assets/mark-256.png'), glyph);
 
 console.log('done');

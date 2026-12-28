@@ -58,6 +58,10 @@ contextBridge.exposeInMainWorld('byazen', {
     onShortcut: (callback) => subscribe('shortcuts:action', callback),
   },
 
+  search: {
+    web: (query) => ipcRenderer.invoke('search:web', query),
+  },
+
   app: {
     info: () => ipcRenderer.invoke('app:info'),
     quit: () => ipcRenderer.invoke('app:quit'),

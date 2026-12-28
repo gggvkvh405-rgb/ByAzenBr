@@ -10,8 +10,10 @@ const {
   ipcMain,
   session,
   shell,
+  net,
 } = require('electron');
 const Store = require('./store');
+const { webSearch } = require('./search');
 
 const APP_ID = 'app.byazen.browser';
 const RENDERER = path.join(__dirname, '..', 'renderer', 'index.html');
@@ -267,15 +269,15 @@ function attachContentHooks(contents) {
 
     if (params.linkURL) {
       template.push(
-        { label: 'Open link in new tab', click: () => owner && sendToWindow(owner, 'tabs:open-url', params.linkURL) },
-        { label: 'Copy link address', click: () => clipboard.writeText(params.linkURL) },
+        { label: tr('openLink'), click: () => owner && sendToWindow(owner, 'tabs:open-url', params.linkURL) },
+        { label: tr('copyLink'), click: () => clipboard.writeText(params.linkURL) },
         { type: 'separator' },
       );
     }
     if (params.mediaType === 'image' && params.srcURL) {
       template.push(
-        { label: 'Open image in new tab', click: () => owner && sendToWindow(owner, 'tabs:open-url', params.srcURL) },
-        { label: 'Save image as…', click: () => contents.downloadURL(params.srcURL) },
+        { label: tr('openImage'), click: () => owner && sendToWindow(owner, 'tabs:open-url', params.srcURL) },
+        { label: tr('saveImage'), click: () => contents.downloadURL(params.srcURL) },
         { type: 'separator' },
       );
     }
@@ -284,19 +286,19 @@ function attachContentHooks(contents) {
         { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
         { type: 'separator' });
     } else if (params.selectionText) {
-      template.push({ role: 'copy' }, { label: 'Search for selection', click: () => owner && sendToWindow(owner, 'tabs:search', params.selectionText) }, { type: 'separator' });
+      template.push({ role: 'copy' }, { label: tr('searchSelection'), click: () => owner && sendToWindow(owner, 'tabs:search', params.selectionText) }, { type: 'separator' });
     }
     if (navigation) {
       template.push(
-        { label: 'Back', enabled: navigation.canGoBack(), click: () => navigation.goBack() },
-        { label: 'Forward', enabled: navigation.canGoForward(), click: () => navigation.goForward() },
-        { label: 'Reload', click: () => contents.reload() },
+        { label: tr('back'), enabled: navigation.canGoBack(), click: () => navigation.goBack() },
+        { label: tr('forward'), enabled: navigation.canGoForward(), click: () => navigation.goForward() },
+        { label: tr('reload'), click: () => contents.reload() },
         { type: 'separator' },
       );
     }
     template.push(
-      { label: 'Find in page', click: () => owner && sendToWindow(owner, 'shortcuts:action', 'find:open') },
-      { label: 'Open in default browser', click: () => shell.openExternal(contents.getURL()) },
+      { label: tr('find'), click: () => owner && sendToWindow(owner, 'shortcuts:action', 'find:open') },
+      { label: tr('external'), click: () => shell.openExternal(contents.getURL()) },
     );
 
     Menu.buildFromTemplate(template).popup({ window: owner });
@@ -335,6 +337,48 @@ function attachContentHooks(contents) {
     sendToWindow(owner, 'shortcuts:action', shortcut.action);
   });
 }
+
+
+/* --------------------------------------------------- localised native menus */
+
+const MENU_TEXT = {
+  en: {
+    openLink: 'Open link in new tab',
+    copyLink: 'Copy link address',
+    openImage: 'Open image in new tab',
+    saveImage: 'Save image as…',
+    searchSelection: 'Search for selection',
+    back: 'Back',
+    forward: 'Forward',
+    reload: 'Reload',
+    find: 'Find in page',
+    external: 'Open in default browser',
+  },
+  ru: {
+    openLink: 'Открыть ссылку в новой вкладке',
+    copyLink: 'Копировать адрес ссылки',
+    openImage: 'Открыть изображение в новой вкладке',
+    saveImage: 'Сохранить изображение как…',
+    searchSelection: 'Найти выделенное',
+    back: 'Назад',
+    forward: 'Вперёд',
+    reload: 'Обновить',
+    find: 'Найти на странице',
+    external: 'Открыть в браузере по умолчанию',
+  },
+};
+
+function uiLanguage() {
+  const setting = (store && store.state && store.state.settings && store.state.settings.language) || 'auto';
+  if (setting === 'ru' || setting === 'en') return setting;
+  try {
+    return String(app.getLocale() || '').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+const tr = (key) => (MENU_TEXT[uiLanguage()] || MENU_TEXT.en)[key] || MENU_TEXT.en[key] || key;
 
 /* -------------------------------------------------------------------- menu */
 
@@ -402,6 +446,17 @@ function registerIpc() {
   ipcMain.handle('win:new', () => {
     const win = createWindow();
     return win.id;
+  });
+
+  ipcMain.handle('search:web', async (_event, query) => {
+    const cleaned = String(query == null ? '' : query).trim().slice(0, 400);
+    if (!cleaned) return { ok: true, results: [] };
+    try {
+      const results = await webSearch(cleaned, uiLanguage());
+      return { ok: true, results, engine: 'ByAzen Search' };
+    } catch (error) {
+      return { ok: false, results: [], error: String((error && error.message) || error) };
+    }
   });
 
   ipcMain.handle('app:info', () => ({

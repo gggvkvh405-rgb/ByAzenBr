@@ -6,6 +6,7 @@
   const { escapeHtml, icon, toast, prettyUrl, favicon } = BZ.util;
   const isElectron = BZ.platform.isElectron;
   const isMac = /mac/i.test(BZ.platform.os);
+  const t = (key, vars) => BZ.t(key, vars);
 
   const byId = (id) => document.getElementById(id);
   let peeked = false;
@@ -69,7 +70,7 @@
     star.disabled = tab.kind !== 'web';
     star.innerHTML = icon(saved ? 'star-fill' : 'star');
     star.classList.toggle('is-active', saved);
-    star.title = saved ? 'Remove bookmark (Ctrl+D)' : 'Bookmark this page (Ctrl+D)';
+    star.title = t(saved ? 'omni.bookmark.remove' : 'omni.bookmark.add');
   }
 
   function syncToolbar() {
@@ -83,7 +84,7 @@
     forward.disabled = !BZ.nav.canGoForward(tab);
     const loading = Boolean(tab && tab.loading);
     reloadButton.innerHTML = icon(loading ? 'stop' : 'reload');
-    reloadButton.title = loading ? 'Stop loading' : 'Reload (Ctrl+R)';
+    reloadButton.title = t(loading ? 'nav.stop.title' : 'nav.reload.title');
 
     if (tab && document.activeElement !== byId('omniInput')) {
       byId('omniInput').value = tab.page === 'newtab' ? '' : BZ.omnibox.displayUrl(tab);
@@ -112,7 +113,7 @@
             </button>`,
           )
           .join('')
-      : `<span class="bm-empty">Bookmark a page with ${isMac ? '⌘' : 'Ctrl'} + D</span>`;
+      : `<span class="bm-empty">${escapeHtml(t('bookmarksbar.empty', { mod: isMac ? '⌘' : 'Ctrl' }))}</span>`;
 
     bar.onclick = (event) => {
       const item = event.target.closest('[data-bm-url]');
@@ -124,15 +125,15 @@
   function toggleBookmark() {
     const tab = BZ.nav.active();
     if (!tab || tab.kind !== 'web') {
-      toast('Open a website to bookmark it', { icon: 'bookmark' });
+      toast(t('toast.bookmark.needPage'), { icon: 'bookmark' });
       return;
     }
     if (BZ.store.isBookmarked(tab.url)) {
       BZ.store.removeBookmarkByUrl(tab.url);
-      toast('Bookmark removed', { icon: 'trash' });
+      toast(t('toast.bookmark.removed'), { icon: 'trash' });
     } else {
       BZ.store.addBookmark({ url: tab.url, title: tab.title, favicon: tab.favicon });
-      toast('Bookmarked', { icon: 'star' });
+      toast(t('toast.bookmark.added'), { icon: 'star' });
     }
     syncToolbar();
   }
@@ -140,19 +141,19 @@
   /* ------------------------------------------------------------- menu */
 
   const MENU_ITEMS = [
-    { cmd: 'new-tab', label: 'New tab', icon: 'plus', keys: isMac ? '⌘ T' : 'Ctrl+T' },
-    { cmd: 'new-window', label: 'New window', icon: 'external', keys: isMac ? '⌘ N' : 'Ctrl+N' },
+    { cmd: 'new-tab', label: 'menu.newtab', icon: 'plus', keys: isMac ? '⌘ T' : 'Ctrl+T' },
+    { cmd: 'new-window', label: 'menu.newwindow', icon: 'external', keys: isMac ? '⌘ N' : 'Ctrl+N' },
     { sep: true },
-    { cmd: 'history', label: 'History', icon: 'history', keys: isMac ? '⌘ Y' : 'Ctrl+H' },
-    { cmd: 'bookmarks', label: 'Bookmarks', icon: 'bookmark' },
-    { cmd: 'downloads', label: 'Downloads', icon: 'download', keys: isMac ? '⌘ J' : 'Ctrl+J' },
+    { cmd: 'history', label: 'menu.history', icon: 'history', keys: isMac ? '⌘ Y' : 'Ctrl+H' },
+    { cmd: 'bookmarks', label: 'menu.bookmarks', icon: 'bookmark' },
+    { cmd: 'downloads', label: 'menu.downloads', icon: 'download', keys: isMac ? '⌘ J' : 'Ctrl+J' },
     { sep: true },
-    { cmd: 'toggle-bookmarks-bar', label: 'Bookmarks bar', icon: 'sliders', toggle: 'bookmarksBar' },
-    { cmd: 'customize', label: 'Customize', icon: 'pencil' },
-    { cmd: 'settings', label: 'Settings', icon: 'gear', keys: isMac ? '⌘ ,' : 'Ctrl+,' },
+    { cmd: 'toggle-bookmarks-bar', label: 'menu.bookmarksbar', icon: 'sliders', toggle: 'bookmarksBar' },
+    { cmd: 'customize', label: 'menu.customize', icon: 'pencil' },
+    { cmd: 'settings', label: 'menu.settings', icon: 'gear', keys: isMac ? '⌘ ,' : 'Ctrl+,' },
     { sep: true },
-    { cmd: 'about', label: 'About ByAzen', icon: 'info' },
-    ...(isElectron ? [{ sep: true }, { cmd: 'quit', label: 'Quit ByAzen', icon: 'close' }] : []),
+    { cmd: 'about', label: 'menu.about', icon: 'info' },
+    ...(isElectron ? [{ sep: true }, { cmd: 'quit', label: 'menu.quit', icon: 'close' }] : []),
   ];
 
   function renderMenu() {
@@ -163,7 +164,7 @@
       const checked = item.toggle && settings[item.toggle];
       return `<button class="menu-item" data-cmd="${item.cmd}" role="menuitem">
         <span class="menu-icon">${icon(item.icon)}</span>
-        <span class="menu-label">${escapeHtml(item.label)}</span>
+        <span class="menu-label">${escapeHtml(t(item.label))}</span>
         ${checked ? `<span class="menu-check">${icon('check')}</span>` : ''}
         ${item.keys ? `<span class="menu-keys">${escapeHtml(item.keys)}</span>` : ''}
       </button>`;
@@ -213,13 +214,13 @@
     customize: () => BZ.customize.open(),
     about: () => {
       BZ.nav.open('byazen://settings', { newTab: true });
-      toast('ByAzen 1.0 — black, white and starlight', { icon: 'info' });
+      toast(t('toast.about'), { icon: 'info' });
     },
     'toggle-bookmarks-bar': () => {
       const next = !BZ.store.settings().bookmarksBar;
       BZ.store.setSetting('bookmarksBar', next);
       renderBookmarksBar();
-      toast(next ? 'Bookmarks bar shown' : 'Bookmarks bar hidden', { icon: 'sliders' });
+      toast(t(next ? 'toast.bar.shown' : 'toast.bar.hidden'), { icon: 'sliders' });
     },
     quit: () => BZ.platform.quit(),
   };
@@ -242,9 +243,9 @@
   function renderWindowControls() {
     document.querySelectorAll('[data-win-controls]').forEach((host) => {
       host.innerHTML = `
-        <button class="win-btn" data-win="minimize" aria-label="Minimize" title="Minimize">${icon('min')}</button>
-        <button class="win-btn" data-win="maximize" aria-label="Maximize" title="Maximize">${icon('max')}</button>
-        <button class="win-btn win-btn--close" data-win="close" aria-label="Close" title="Close">${icon('close')}</button>`;
+        <button class="win-btn" data-win="minimize" aria-label="${escapeHtml(t('win.minimize'))}" title="${escapeHtml(t('win.minimize'))}">${icon('min')}</button>
+        <button class="win-btn" data-win="maximize" aria-label="${escapeHtml(t('win.maximize'))}" title="${escapeHtml(t('win.maximize'))}">${icon('max')}</button>
+        <button class="win-btn win-btn--close" data-win="close" aria-label="${escapeHtml(t('win.close'))}" title="${escapeHtml(t('win.close'))}">${icon('close')}</button>`;
       host.hidden = !isElectron;
     });
   }
@@ -255,7 +256,7 @@
     document.body.classList.toggle('is-maximized', value);
     document.querySelectorAll('[data-win="maximize"]').forEach((button) => {
       button.innerHTML = icon(value ? 'restore' : 'max');
-      button.title = value ? 'Restore' : 'Maximize';
+      button.title = t(value ? 'win.restore' : 'win.maximize');
     });
   }
 
@@ -284,6 +285,13 @@
   }
 
   /* --------------------------------------------------------------- wiring */
+
+  function refreshLanguage() {
+    BZ.i18n.applyDom(document);
+    renderWindowControls();
+    renderBookmarksBar();
+    syncToolbar();
+  }
 
   function bindToolbar() {
     byId('navBack').innerHTML = icon('back');
@@ -507,10 +515,7 @@
   function openFind() {
     const tab = BZ.nav.active();
     if (!tab || tab.kind !== 'web' || !tab.webview) {
-      toast(
-        BZ.platform.isElectron ? 'Open a website to search inside it' : 'Find in page works in the desktop build',
-        { icon: 'search' },
-      );
+      toast(t(BZ.platform.isElectron ? 'toast.find.needPage' : 'toast.find.preview'), { icon: 'search' });
       return;
     }
     ensureFindListener(tab.webview);
@@ -579,14 +584,14 @@
     if (!button) return;
     const active = list.filter((item) => item.state === 'progressing' || item.state === 'started');
     button.classList.toggle('has-badge', active.length > 0);
-    button.title = active.length ? `${active.length} download${active.length > 1 ? 's' : ''} in progress` : 'Downloads (Ctrl+J)';
+    button.title = active.length ? BZ.tn('downloads.progress', active.length) : t('downloads.title');
 
     for (const item of list) {
       const previous = knownDownloadStates.get(item.id);
       if (previous && previous !== 'completed' && item.state === 'completed') {
-        toast(`Downloaded ${item.filename}`, {
+        toast(t('toast.downloaded', { name: item.filename }), {
           icon: 'download',
-          action: { label: 'Show', onClick: () => BZ.platform.downloads.reveal(item.id) },
+          action: { label: t('toast.show'), onClick: () => BZ.platform.downloads.reveal(item.id) },
         });
       }
       knownDownloadStates.set(item.id, item.state);
@@ -626,14 +631,15 @@
     wireWindowControls();
 
     BZ.newtab.init();
+    refreshLanguage();
     BZ.store.subscribe((kind) => {
       if (kind === 'bookmarks' || kind === 'external') {
         renderBookmarksBar();
         syncAddressState(BZ.nav.active());
       }
       if (kind === 'settings' || kind === 'external') {
-        renderBookmarksBar();
-        syncToolbar();
+        refreshLanguage();
+        if (menuOpen) renderMenu();
       }
     });
 

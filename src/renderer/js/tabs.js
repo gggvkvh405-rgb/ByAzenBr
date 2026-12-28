@@ -6,6 +6,15 @@
   const { escapeHtml, prettyUrl, favicon, toast, hostOf } = BZ.util;
   const icon = (...args) => BZ.icon(...args);
   const isElectron = BZ.platform.isElectron;
+  const t = (key, vars) => BZ.t(key, vars);
+  const PAGE_TITLES = {
+    newtab: 'tab.untitled',
+    settings: 'page.settings.title',
+    history: 'page.history.title',
+    bookmarks: 'page.bookmarks.title',
+    downloads: 'page.downloads.title',
+    search: 'search.title',
+  };
 
   const tabs = [];
   let activeId = null;
@@ -25,6 +34,8 @@
   }, 500);
 
   function pageTitle(page) {
+    const key = PAGE_TITLES[page];
+    if (key) return t(key);
     return (BZ.INTERNAL_PAGES[page] && BZ.INTERNAL_PAGES[page].title) || 'ByAzen';
   }
 
@@ -89,7 +100,7 @@
       showError(tab, event.errorCode, event.errorDescription, event.validatedURL || tab.url);
     });
     webview.addEventListener('render-process-gone', () => {
-      showError(tab, 0, 'The page crashed', tab.url);
+      showError(tab, 0, t('error.crashed'), tab.url);
     });
     webview.addEventListener('dom-ready', () => {
       try {
@@ -107,14 +118,14 @@
     overlay.innerHTML = `
       <div class="error-card">
         <div class="error-mark">${BZ.mark('')}</div>
-        <h2>This page could not be loaded</h2>
-        <p>${escapeHtml(description || 'The site refused the connection or does not exist.')}</p>
+        <h2>${escapeHtml(t('error.title'))}</h2>
+        <p>${escapeHtml(description || t('error.body'))}</p>
         <p class="error-url">${escapeHtml(url || '')}</p>
         <div class="error-actions">
-          <button class="btn btn--primary" data-retry>${icon('reload')} Try again</button>
-          <button class="btn btn--ghost" data-home>${icon('home')} New tab</button>
+          <button class="btn btn--primary" data-retry>${icon('reload')} ${escapeHtml(t('error.retry'))}</button>
+          <button class="btn btn--ghost" data-home>${icon('home')} ${escapeHtml(t('error.home'))}</button>
         </div>
-        ${code ? `<div class="error-code">Error ${code}</div>` : ''}
+        ${code ? `<div class="error-code">${escapeHtml(t('error.code', { code }))}</div>` : ''}
       </div>`;
     overlay.querySelector('[data-retry]').addEventListener('click', () => reload(tab));
     overlay.querySelector('[data-home]').addEventListener('click', () => open('byazen://newtab', { newTab: true }));
@@ -146,8 +157,8 @@
     tab.view.classList.add('view--embed');
     const bar = document.createElement('div');
     bar.className = 'embed-bar';
-    bar.innerHTML = `<span class="embed-dot"></span><span>Preview build — this page is embedded in an iframe, and some sites block that.</span>
-      <button class="btn btn--ghost btn--sm" data-external>${icon('external')} Open in window</button>`;
+    bar.innerHTML = `<span class="embed-dot"></span><span>${escapeHtml(t('embed.note'))}</span>
+      <button class="btn btn--ghost btn--sm" data-external>${icon('external')} ${escapeHtml(t('embed.open'))}</button>`;
     bar.querySelector('[data-external]').addEventListener('click', () => BZ.platform.openExternal(tab.url));
     tab.view.appendChild(bar);
 
@@ -203,7 +214,8 @@
       tab.kind = 'internal';
       tab.page = route.page;
       tab.url = route.url;
-      tab.title = pageTitle(route.page);
+      tab.query = route.query || '';
+      tab.title = route.query && route.page === 'search' ? `${route.query} — ${t('search.title')}` : pageTitle(route.page);
       tab.favicon = '';
       if (route.page !== 'newtab') {
         const wrap = document.createElement('div');
@@ -354,7 +366,14 @@
   function tabIconMarkup(tab) {
     if (tab.loading) return '<span class="spinner" aria-hidden="true"></span>';
     if (tab.kind === 'internal') {
-      const map = { newtab: 'sparkle', settings: 'gear', history: 'history', bookmarks: 'bookmark', downloads: 'download' };
+      const map = {
+        newtab: 'sparkle',
+        settings: 'gear',
+        history: 'history',
+        bookmarks: 'bookmark',
+        downloads: 'download',
+        search: 'search',
+      };
       return `<span class="favicon favicon--glyph">${icon(map[tab.page] || 'globe')}</span>`;
     }
     return favicon({ title: tab.title, url: tab.url, favicon: tab.favicon }, 16);
@@ -364,8 +383,8 @@
     const isActive = tab.id === activeId;
     return `<div class="tab${isActive ? ' is-active' : ''}${tab.loading ? ' is-loading' : ''}" role="tab" aria-selected="${isActive}" data-id="${tab.id}" title="${escapeHtml(tab.title || tab.url)}">
       <span class="tab-icon">${tabIconMarkup(tab)}</span>
-      <span class="tab-label">${escapeHtml(tab.title || prettyUrl(tab.url) || 'New tab')}</span>
-      <button class="tab-close" data-close="${tab.id}" aria-label="Close tab" title="Close tab">${icon('close')}</button>
+      <span class="tab-label">${escapeHtml(tab.title || prettyUrl(tab.url) || t('tab.untitled'))}</span>
+      <button class="tab-close" data-close="${tab.id}" aria-label="${escapeHtml(t('tab.close'))}" title="${escapeHtml(t('tab.close'))}">${icon('close')}</button>
     </div>`;
   }
 
@@ -420,7 +439,8 @@
       kind: 'internal',
       page: 'newtab',
       url: 'byazen://newtab',
-      title: 'New tab',
+      title: t('tab.untitled'),
+      query: '',
       favicon: '',
       loading: false,
       failed: false,
@@ -473,7 +493,7 @@
   function reopenClosed() {
     const entry = closedStack.pop();
     if (!entry) {
-      toast('No recently closed tabs', { icon: 'history' });
+      toast(t('toast.noClosedTabs'), { icon: 'history' });
       return;
     }
     create(entry.url, { activate: true });
@@ -495,7 +515,7 @@
       const route = typeof input === 'string' ? BZ.omnibox.parse(input) : input;
       const current = active();
       const settings = BZ.store.settings();
-      const isSearch = route.kind === 'search';
+      const isSearch = route.kind === 'search' || route.search === true;
       const wantsNew =
         options.newTab ||
         (!current && !tabs.length) ||
