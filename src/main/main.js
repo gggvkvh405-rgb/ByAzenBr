@@ -7,7 +7,9 @@ const {
   BrowserWindow,
   Menu,
   clipboard,
+  dialog,
   ipcMain,
+  nativeImage,
   session,
   shell,
   net,
@@ -58,15 +60,42 @@ function emitDownloads(immediate = false) {
 }
 
 function uniquePath(directory, filename) {
-  const extension = path.extname(filename);
-  const base = path.basename(filename, extension);
-  let candidate = path.join(directory, filename);
+  // Safe file name: no path separators / Windows-illegal chars, no reserved names.
+  let safe = String(filename || 'download')
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+    .trim()
+    .replace(/\.+$/, '');
+  if (!safe) safe = 'download';
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(safe)) safe = `_${safe}`;
+  const extension = path.extname(safe);
+  const base = path.basename(safe, extension);
+  // Sequential numbering for duplicates: name.ext, name (1).ext, name (2).ext, ...
+  let candidate = path.join(directory, safe);
   let counter = 1;
   while (fs.existsSync(candidate)) {
     candidate = path.join(directory, `${base} (${counter})${extension}`);
     counter += 1;
   }
   return candidate;
+}
+
+/** Download an image in memory and put it on the clipboard as pixels. */
+async function copyImageToClipboard(url) {
+  try {
+    const parsed = new URL(url);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+    const response = await net.fetch(parsed.toString(), {
+      headers: { 'User-Agent': session.defaultSession.getUserAgent() },
+    });
+    if (!response.ok) return false;
+    const buffer = Buffer.from(await response.arrayBuffer());
+    const image = nativeImage.createFromBuffer(buffer);
+    if (!image || image.isEmpty()) return false;
+    clipboard.writeImage(image);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function setupDownloads(targetSession) {
@@ -273,13 +302,15 @@ function attachContentHooks(contents) {
       template.push(
         { label: tr('openLink'), click: () => owner && sendToWindow(owner, 'tabs:open-url', params.linkURL) },
         { label: tr('copyLink'), click: () => clipboard.writeText(params.linkURL) },
+        { label: tr('downloadLink'), click: () => contents.downloadURL(params.linkURL) },
         { type: 'separator' },
       );
     }
     if (params.mediaType === 'image' && params.srcURL) {
       template.push(
         { label: tr('openImage'), click: () => owner && sendToWindow(owner, 'tabs:open-url', params.srcURL) },
-        { label: tr('saveImage'), click: () => contents.downloadURL(params.srcURL) },
+        { label: tr('copyImage'), click: () => { copyImageToClipboard(params.srcURL); } },
+        { label: tr('downloadImage'), click: () => contents.downloadURL(params.srcURL) },
         { type: 'separator' },
       );
     }
@@ -295,6 +326,7 @@ function attachContentHooks(contents) {
         { label: tr('back'), enabled: navigation.canGoBack(), click: () => navigation.goBack() },
         { label: tr('forward'), enabled: navigation.canGoForward(), click: () => navigation.goForward() },
         { label: tr('reload'), click: () => contents.reload() },
+        { label: tr('copyPageUrl'), click: () => clipboard.writeText(contents.getURL()) },
         { type: 'separator' },
       );
     }
@@ -349,6 +381,10 @@ const MENU_TEXT = {
     copyLink: 'Copy link address',
     openImage: 'Open image in new tab',
     saveImage: 'Save image as…',
+    copyImage: 'Copy image',
+    downloadImage: 'Download image',
+    downloadLink: 'Download linked file',
+    copyPageUrl: 'Copy page URL',
     searchSelection: 'Search for selection',
     back: 'Back',
     forward: 'Forward',
@@ -361,6 +397,10 @@ const MENU_TEXT = {
     copyLink: 'Копировать адрес ссылки',
     openImage: 'Открыть изображение в новой вкладке',
     saveImage: 'Сохранить изображение как…',
+    copyImage: 'Копировать изображение',
+    downloadImage: 'Скачать изображение',
+    downloadLink: 'Скачать файл по ссылке',
+    copyPageUrl: 'Копировать URL страницы',
     searchSelection: 'Найти выделенное',
     back: 'Назад',
     forward: 'Вперёд',
@@ -409,6 +449,32 @@ function buildMenu() {
 }
 
 /* --------------------------------------------------------------------- IPC */
+
+/* --------------------------------------------------------------- extensions */
+
+const loadedExtensions = new Map(); // id -> { id, name, version, path }
+
+function persistExtensionPaths() {
+  if (!store) return;
+  try {
+    store.data.extensions = [...loadedExtensions.values()].map((e) => e.path);
+    store.persist(200);
+  } catch {
+    /* ignore */
+  }
+}
+
+async function loadExtensionPath(extensionPath) {
+  const ext = await session.defaultSession.loadExtension(extensionPath, { allowFileAccess: true });
+  loadedExtensions.set(ext.id, {
+    id: ext.id,
+    name: ext.name || ext.id,
+    version: ext.version || '',
+    path: extensionPath,
+  });
+  persistExtensionPaths();
+  return ext;
+}
 
 function registerIpc() {
   ipcMain.handle('state:read', () => store.state);
@@ -535,6 +601,56 @@ function registerIpc() {
     emitDownloads(true);
     return true;
   });
+
+  ipcMain.handle('downloads:download', (_event, url) => {
+    try {
+      const parsed = new URL(String(url || ''));
+      if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+      // will-download handler assigns a unique name in the system Downloads
+      // folder (name.ext, name (1).ext, ...) — no folder dialog ever appears.
+      session.defaultSession.downloadURL(parsed.toString());
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  ipcMain.handle('clipboard:image', async (_event, url) => copyImageToClipboard(String(url || '')));
+
+  /* Chrome extensions: load an unpacked folder or a .crx file; the list of
+     paths is persisted so extensions come back after a restart. */
+  ipcMain.handle('extensions:list', () => [...loadedExtensions.values()]);
+
+  ipcMain.handle('extensions:load-dialog', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender) || BrowserWindow.getFocusedWindow();
+    const options = {
+      title: 'Load Chrome extension (folder or .crx)',
+      properties: ['openDirectory', 'openFile'],
+      filters: [
+        { name: 'Chrome extension', extensions: ['crx'] },
+        { name: 'All files', extensions: ['*'] },
+      ],
+    };
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    if (result.canceled || !result.filePaths.length) return { ok: false, canceled: true };
+    try {
+      const ext = await loadExtensionPath(result.filePaths[0]);
+      return { ok: true, extension: loadedExtensions.get(ext.id) };
+    } catch (error) {
+      return { ok: false, error: String((error && error.message) || error) };
+    }
+  });
+
+  ipcMain.handle('extensions:remove', async (_event, id) => {
+    try {
+      await session.defaultSession.removeExtension(String(id || ''));
+      loadedExtensions.delete(String(id || ''));
+      persistExtensionPaths();
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /* ------------------------------------------------------------------ startup */
@@ -556,7 +672,7 @@ if (!gotLock) {
     }
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     store = new Store(path.join(app.getPath('userData'), 'byazen-state.json'));
     for (const record of store.downloads) {
       if (record.state === 'progressing' || record.state === 'started') record.state = 'interrupted';
@@ -568,6 +684,11 @@ if (!gotLock) {
     buildMenu();
 
     app.on('web-contents-created', (_event, contents) => attachContentHooks(contents));
+
+    const savedExtensions = store && Array.isArray(store.data.extensions) ? store.data.extensions : [];
+    for (const extPath of savedExtensions) {
+      try { await loadExtensionPath(extPath); } catch { /* extension moved or broken — skip */ }
+    }
 
     const win = createWindow();
     const launchUrl = urlFromArgs(process.argv.slice(1));

@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('byazen', {
     reveal: (id) => ipcRenderer.invoke('downloads:reveal', id),
     remove: (id) => ipcRenderer.invoke('downloads:remove', id),
     clear: () => ipcRenderer.invoke('downloads:clear'),
+    download: (url) => ipcRenderer.invoke('downloads:download', url),
     onChanged: (callback) => subscribe('downloads:changed', callback),
   },
 
@@ -61,6 +62,16 @@ contextBridge.exposeInMainWorld('byazen', {
   search: {
     web: (query) => ipcRenderer.invoke('search:web', query),
     images: (query) => ipcRenderer.invoke('search:images', query),
+  },
+
+  clipboard: {
+    copyImage: (url) => ipcRenderer.invoke('clipboard:image', url),
+  },
+
+  extensions: {
+    list: () => ipcRenderer.invoke('extensions:list'),
+    load: () => ipcRenderer.invoke('extensions:load-dialog'),
+    remove: (id) => ipcRenderer.invoke('extensions:remove', id),
   },
 
   app: {

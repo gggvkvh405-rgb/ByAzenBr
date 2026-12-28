@@ -53,6 +53,7 @@ const I = {
   image: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/>'),
   expand: svg('<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 1 2-2v-3"/><path d="M8 21H5a2 2 0 0 0-2-2v-3"/>'),
   link: svg('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
+  copy: svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
 };
 const logoSVG = () =>
   `<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M60 4 L14 96 L34 96 L60 44 Z" fill="url(#lgL)"/><path d="M60 4 L106 96 L86 96 L60 44 Z" fill="url(#lgR)"/><path d="M60 4 L106 96 L94 96 L60 28 Z" fill="#fff" opacity="0.16"/><path d="M46 64 L75 64 L81 77 L52 77 Z" fill="url(#lgB)"/></svg>`;
@@ -326,6 +327,8 @@ function buildTabElement(tab) {
         <span class="iv-sep"></span>
         <button data-iv="full" title="Fullscreen" aria-label="Fullscreen">${I.expand}</button>
         <button data-iv="open" title="Open original" aria-label="Open original">${I.external}</button>
+        <button data-iv="download" title="Download (no folder choice)" aria-label="Download image">${I.download}</button>
+        <button data-iv="copyimage" title="Copy image" aria-label="Copy image">${I.image}</button>
         <button data-iv="copy" title="Copy image link" aria-label="Copy image link">${I.link}</button>
       </div>
     </div>`;
@@ -706,6 +709,8 @@ function renderImageViewer(tab) {
         else viewer.requestFullscreen();
       } catch {}
     } else if (act === 'open') openOriginal();
+    else if (act === 'download') downloadFile(tab.url);
+    else if (act === 'copyimage') copyImageToClipboard(tab.url).then((ok) => toast(ok ? 'Image copied to clipboard' : 'Copy failed — try Open original'));
     else if (act === 'copy') {
       if (navigator.clipboard) navigator.clipboard.writeText(tab.url).then(() => toast('Image link copied')).catch(() => toast('Copy failed'));
       else toast('Copy unavailable here');
@@ -752,11 +757,16 @@ function renderHistoryPage(tab) {
         <span class="row-icon">${favImg(h.url)}</span>
         <span class="row-main"><span class="row-title">${esc(h.title || h.url)}</span><span class="row-sub">${esc(h.url)}</span></span>
         <span class="row-meta">${fmtTime(h.time)}</span>
-        <span class="row-actions"><button class="mini-btn" data-del="${idx}" title="Remove">${I.close}</button></span></div>`;
+        <span class="row-actions"><button class="mini-btn" data-copy="${idx}" title="Copy link" aria-label="Copy link">${I.copy}</button><button class="mini-btn" data-del="${idx}" title="Remove">${I.close}</button></span></div>`;
     }).join('') : `<div class="empty-state">${I.history}<br>${q ? 'Nothing matches your search.' : 'No history yet.<br>Browse something — it will show up here.'}</div>`;
     $$('#historyList .row', tab.el).forEach((row) => row.addEventListener('click', (e) => {
-      if (e.target.closest('[data-del]')) return;
+      if (e.target.closest('[data-del],[data-copy]')) return;
       navigateInput(row.dataset.url);
+    }));
+    $$('#historyList [data-copy]', tab.el).forEach((b) => b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const h = history[Number(b.dataset.copy)];
+      if (h && (await copyText(h.url))) toast('Link copied');
     }));
     $$('#historyList [data-del]', tab.el).forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -780,10 +790,15 @@ function renderBookmarksPage(tab) {
     <div class="row" style="animation:viewIn .3s ${Math.min(i * 30, 240)}ms backwards" data-url="${esc(b.url)}" title="${esc(b.url)}">
       <span class="row-icon">${favImg(b.url)}</span>
       <span class="row-main"><span class="row-title">${esc(b.title || b.url)}</span><span class="row-sub">${esc(b.url)}</span></span>
-      <span class="row-actions"><button class="mini-btn" data-del="${i}" title="Remove bookmark">${I.close}</button></span>
+      <span class="row-actions"><button class="mini-btn" data-copy="${i}" title="Copy link" aria-label="Copy link">${I.copy}</button><button class="mini-btn" data-del="${i}" title="Remove bookmark">${I.close}</button></span>
     </div>`).join('')
     : `<div class="empty-state">${I.bookmark}<br>No bookmarks yet.<br>Open a page and press Ctrl+D.</div>`;
   $$('.row', listEl).forEach((row) => row.addEventListener('click', (e) => { if (!e.target.closest('[data-del]')) navigateInput(row.dataset.url); }));
+  $$('[data-copy]', listEl).forEach((b) => b.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const bkm = bookmarks[Number(b.dataset.copy)];
+    if (bkm && (await copyText(bkm.url))) toast('Link copied');
+  }));
   $$('[data-del]', listEl).forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation(); bookmarks.splice(Number(b.dataset.del), 1); save(); renderChrome(); renderPage(tab); toast('Bookmark removed');
   }));
@@ -810,6 +825,8 @@ function renderDownloadsPage(tab) {
         <span class="row-meta">${state}<br>${fmtBytes(d.received)}${d.total ? ' / ' + fmtBytes(d.total) : ''}</span>
         <span class="row-actions">
           ${d.state === 'completed' ? `<button class="mini-btn" data-open="${esc(d.id)}" title="Open file">${I.external}</button><button class="mini-btn" data-reveal="${esc(d.id)}" title="Show in folder">${I.folder}</button>` : ''}
+          <button class="mini-btn" data-copyurl="${esc(d.url || '')}" title="Copy download link" aria-label="Copy download link">${I.copy}</button>
+          ${d.savePath ? `<button class="mini-btn" data-copypath="${esc(d.savePath)}" title="Copy file path" aria-label="Copy file path">${I.link}</button>` : ''}
           <button class="mini-btn" data-remove="${esc(d.id)}" title="Remove from list">${I.close}</button>
         </span></div>`;
     }).join('') : `<div class="empty-state">${I.download}<br>No downloads yet.<br>Files you save from the web will appear here.</div>`;
@@ -818,6 +835,8 @@ function renderDownloadsPage(tab) {
       $$('[data-reveal]', listEl).forEach((b) => b.addEventListener('click', () => api.downloads.reveal(b.dataset.reveal)));
       $$('[data-remove]', listEl).forEach((b) => b.addEventListener('click', () => api.downloads.remove(b.dataset.remove)));
     }
+    $$('[data-copyurl]', listEl).forEach((b) => b.addEventListener('click', async () => { if (await copyText(b.dataset.copyurl)) toast('Link copied'); }));
+    $$('[data-copypath]', listEl).forEach((b) => b.addEventListener('click', async () => { if (await copyText(b.dataset.copypath)) toast('Path copied'); }));
   };
   renderList();
   tab._renderDownloads = renderList;
@@ -860,6 +879,12 @@ function renderSettingsPage(tab) {
       <div class="card-row"><div><div class="label">Clear history</div><div class="hint">Deletes the locally stored list of visited pages.</div></div>
         <button class="btn danger" id="setClearHistory">${I.trash} Clear</button></div>
     </div>
+    <div class="section-title">Extensions</div>
+    <div class="card">
+      <div class="card-row"><div><div class="label">Chrome extensions</div><div class="hint">Load an unpacked extension folder or a .crx file (Chrome Web Store → Developer mode → Load unpacked). Loaded extensions stay active after restart. Note: extension toolbar popups may not work in ByAzen yet.</div></div>
+        <button class="btn" id="extAdd">${I.plus} Add extension</button></div>
+      <div id="extList"><div class="card-row"><div><div class="hint">Loading…</div></div></div></div>
+    </div>
     <div class="section-title">About</div>
     <div class="card">
       <div class="card-row"><div><div class="label">ByAzen</div><div class="hint" id="aboutVersionLine">BROWSE BEYOND. — dark, minimal, focused.</div></div>
@@ -882,6 +907,34 @@ function renderSettingsPage(tab) {
   }));
   $('#setClearHistory', tab.el).addEventListener('click', () => confirmModal('Clear history?', 'All locally stored visited pages will be permanently deleted.', 'Clear history', () => { history = []; save(); toast('History cleared'); }));
   $('#setAbout', tab.el).addEventListener('click', () => openPage('about'));
+  const extList = $('#extList', tab.el);
+  const refreshExtList = async () => {
+    if (!extList) return;
+    if (!api || !api.extensions) {
+      extList.innerHTML = `<div class="card-row"><div><div class="hint">Extensions are available in the desktop app (.exe).</div></div></div>`;
+      return;
+    }
+    let list = [];
+    try { list = (await api.extensions.list()) || []; } catch {}
+    if (!extList.isConnected) return;
+    extList.innerHTML = list.length ? list.map((e) => `
+      <div class="card-row"><div style="min-width:0"><div class="label">${esc(e.name)}</div><div class="hint ext-path">${esc(e.path)}${e.version ? ' · v' + esc(e.version) : ''}</div></div>
+      <button class="mini-btn" data-ext-remove="${esc(e.id)}" title="Remove extension" aria-label="Remove extension">${I.close}</button></div>`).join('')
+      : `<div class="card-row"><div><div class="hint">No extensions loaded yet.</div></div></div>`;
+    $$('[data-ext-remove]', extList).forEach((b) => b.addEventListener('click', async () => {
+      await api.extensions.remove(b.dataset.extRemove).catch(() => {});
+      toast('Extension removed');
+      refreshExtList();
+    }));
+  };
+  refreshExtList();
+  const extAdd = $('#extAdd', tab.el);
+  if (extAdd) extAdd.addEventListener('click', async () => {
+    if (!api || !api.extensions) { toast('Extensions are available in the desktop app'); return; }
+    const res = await api.extensions.load().catch((e) => ({ ok: false, error: String(e) }));
+    if (res && res.ok) { toast(`Extension loaded: ${res.extension ? res.extension.name : ''}`); refreshExtList(); }
+    else if (res && !res.canceled) toast(`Could not load extension${res.error ? ': ' + res.error : ''}`);
+  });
   if (appInfo) $('#aboutVersionLine', tab.el).textContent = `Version ${appInfo.version || ''} · Electron ${appInfo.electron || ''} · Chromium ${appInfo.chrome || ''}`;
 }
 
@@ -1084,6 +1137,7 @@ function toggleMenu() {
     { icon: I.download, label: 'Downloads', kbd: 'Ctrl+J', fn: () => openPage('downloads') },
     { icon: I.search, label: 'Find in page', kbd: 'Ctrl+F', fn: openFind },
     { sep: true },
+    { icon: I.link, label: 'Copy page link', fn: async () => { const t = activeTab(); if (t && (t.kind === 'web' || t.kind === 'image') && (await copyText(t.url))) toast('Link copied'); else toast('Nothing to copy on this page'); } },
     { icon: I.gear, label: 'Settings', kbd: 'Ctrl+,', fn: () => openPage('settings') },
     { icon: I.moon, label: settings.focusMode ? 'Exit focus mode' : 'Focus mode', fn: () => { settings.focusMode = !settings.focusMode; save(); applyPrefs(); } },
     { icon: I.globe, label: 'About ByAzen', fn: () => openPage('about') },
@@ -1103,6 +1157,74 @@ document.addEventListener('click', (e) => {
   if (!menuEl.hidden && !e.target.closest('#menu') && !e.target.closest('#btnMenu')) closeMenu();
   if (!suggestEl.hidden && !e.target.closest('#suggest') && !e.target.closest('#omniForm')) hideSuggest();
 });
+
+function legacyCopy(value) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch { return false; }
+}
+function copyText(text) {
+  const value = String(text || '');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(value).then(() => true).catch(() => legacyCopy(value));
+  }
+  return Promise.resolve(legacyCopy(value));
+}
+async function copyImageToClipboard(url) {
+  if (api && api.clipboard && api.clipboard.copyImage) {
+    try { return !!(await api.clipboard.copyImage(url)); } catch { return false; }
+  }
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error('fetch failed');
+    let blob = await resp.blob();
+    if (blob.type !== 'image/png') {
+      const bmp = await createImageBitmap(blob);
+      const canvas = document.createElement('canvas');
+      canvas.width = bmp.width; canvas.height = bmp.height;
+      canvas.getContext('2d').drawImage(bmp, 0, 0);
+      blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+    }
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return true;
+  } catch { return false; }
+}
+async function downloadFile(url, filename) {
+  if (api && api.downloads && api.downloads.download) {
+    // Desktop app: main process saves straight into the system Downloads
+    // folder with a unique sequential name — never a folder dialog.
+    const ok = await api.downloads.download(url).catch(() => false);
+    toast(ok ? 'Downloading — saved to your Downloads folder' : 'Download failed');
+    return;
+  }
+  const name = filename || imageName(url);
+  if (typeof fetch === 'function') {
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(String(resp.status));
+      const blob = await resp.blob();
+      const obj = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = obj; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(obj), 5000);
+      toast('Downloading…');
+      return;
+    } catch { /* fall through to the plain link below */ }
+  }
+  const a = document.createElement('a');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Opened in a new tab — use "Save image as…" there');
+}
 
 function toast(msg) {
   const el = document.createElement('div');
@@ -1232,7 +1354,15 @@ function wireChrome() {
   $('#navHome').addEventListener('click', () => navigateInput(settings.homepage || 'byazen://newtab'));
   $('#omniStar').addEventListener('click', toggleBookmark);
   $('#btnShield').addEventListener('click', () => { openPage('settings'); toast('Tracking protection is on'); });
-  $('#btnExtensions').addEventListener('click', () => toast('No extensions installed'));
+  $('#btnExtensions').addEventListener('click', async () => {
+    openPage('settings');
+    if (api && api.extensions) {
+      try {
+        const list = (await api.extensions.list()) || [];
+        toast(list.length ? `${list.length} extension(s) loaded` : 'Add Chrome extensions in Settings → Extensions');
+      } catch {}
+    }
+  });
   $('#btnPanel').addEventListener('click', () => {
     settings.autoHideSidebar = !settings.autoHideSidebar; save(); applyPrefs();
     toast(settings.autoHideSidebar ? 'Sidebar auto-hide on — hover the left edge' : 'Sidebar pinned');
