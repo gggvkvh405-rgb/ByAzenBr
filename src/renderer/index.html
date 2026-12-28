@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' https: http:; frame-src 'self' https: http:; media-src 'self' blob: data: https:;"
+    />
+    <title>ByAzen</title>
+    <link rel="icon" href="../../assets/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/newtab.css" />
+    <link rel="stylesheet" href="css/pages.css" />
+  </head>
+  <body class="chrome-hidden is-newtab">
+    <div id="sprite"></div>
+
+    <div class="app" id="app">
+      <!-- ===================================================== chrome -->
+      <header class="chrome" id="chrome">
+        <div class="titlebar" data-drag>
+          <div class="brand brand--mini" data-drag>
+            <span class="brand-mark" data-mark></span>
+            <span class="brand-name">BYAZEN</span>
+          </div>
+
+          <div class="tabs" id="tabs" role="tablist" aria-label="Tabs"></div>
+
+          <button class="tab-new icon-btn" id="tabNew" title="New tab (Ctrl+T)" aria-label="New tab"></button>
+
+          <div class="titlebar-fill" data-drag></div>
+          <div class="win-controls" data-win-controls></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="nav-group">
+            <button class="icon-btn" id="navBack" title="Back (Alt+Left)"></button>
+            <button class="icon-btn" id="navForward" title="Forward (Alt+Right)"></button>
+            <button class="icon-btn" id="navReload" title="Reload (Ctrl+R)"></button>
+            <button class="icon-btn" id="navHome" title="Home"></button>
+          </div>
+
+          <form class="omni" id="omniForm" autocomplete="off">
+            <span class="omni-state" id="omniState"></span>
+            <input
+              class="omni-input"
+              id="omniInput"
+              type="text"
+              placeholder="Search or enter address"
+              spellcheck="false"
+              autocomplete="off"
+              aria-label="Address and search bar"
+            />
+            <button class="omni-action" id="omniStar" type="button" title="Bookmark this page (Ctrl+D)"></button>
+          </form>
+
+          <div class="tool-group">
+            <button class="icon-btn" id="btnDownloads" title="Downloads (Ctrl+J)"></button>
+            <button class="icon-btn" id="btnMenu" title="Menu"></button>
+          </div>
+        </div>
+
+        <div class="bookmarks-bar" id="bookmarksBar" hidden></div>
+      </header>
+
+      <!-- ====================================================== stage -->
+      <main class="stage" id="stage">
+        <!-- new tab -->
+        <section class="newtab" id="newtab" aria-label="New tab">
+          <div class="nt-bg" id="ntBg"></div>
+          <div class="nt-veil" id="ntVeil"></div>
+          <canvas class="nt-stars" id="ntStars" aria-hidden="true"></canvas>
+
+          <header class="nt-head" data-drag>
+            <a class="brand brand--hero" id="ntBrand" href="byazen://newtab" data-drag>
+              <span class="brand-mark" data-mark></span>
+              <span class="brand-name">BYAZEN</span>
+            </a>
+
+            <div class="nt-head-right">
+              <button class="nt-menu-btn" id="ntMenu" title="Menu" aria-label="Menu"></button>
+              <div class="clock" id="clock">
+                <div class="clock-time" id="clockTime">15:03</div>
+                <div class="clock-date" id="clockDate">Sun, Dec 27</div>
+              </div>
+              <div class="win-controls win-controls--hero" data-win-controls></div>
+            </div>
+          </header>
+
+          <div class="nt-panel">
+            <form class="nt-search" id="ntForm" role="search" autocomplete="off">
+              <span class="nt-search-icon" id="ntSearchIcon"></span>
+              <input
+                class="nt-search-input"
+                id="ntInput"
+                type="text"
+                placeholder="Search or enter address"
+                spellcheck="false"
+                autocomplete="off"
+                aria-label="Search or enter address"
+              />
+              <button class="nt-search-go" type="submit" title="Go" aria-label="Go" id="ntGo"></button>
+            </form>
+
+            <div class="shortcuts" id="shortcuts"></div>
+          </div>
+
+          <footer class="nt-foot">
+            <button class="ghost-btn" id="btnCustomize"></button>
+            <button class="ghost-btn" id="btnSettings"></button>
+          </footer>
+        </section>
+
+        <!-- tab views (web + internal pages) -->
+        <div class="views" id="views"></div>
+
+        <!-- find in page -->
+        <div class="findbar" id="findbar" hidden>
+          <span class="findbar-icon" id="findIcon"></span>
+          <input class="findbar-input" id="findInput" type="text" placeholder="Find in page" spellcheck="false" autocomplete="off" aria-label="Find in page" />
+          <span class="findbar-count" id="findCount"></span>
+          <button class="icon-btn" id="findPrev" title="Previous match (Shift+Enter)"></button>
+          <button class="icon-btn" id="findNext" title="Next match (Enter)"></button>
+          <button class="icon-btn" id="findClose" title="Close (Esc)"></button>
+        </div>
+
+      </main>
+
+      <!-- suggestions -->
+      <div class="suggest" id="suggest" hidden role="listbox"></div>
+
+      <!-- customize drawer -->
+      <div class="scrim" id="scrim" hidden></div>
+      <aside class="drawer" id="drawer" hidden aria-label="Customize">
+        <div class="drawer-head">
+          <div>
+            <h2>Customize</h2>
+            <p>Make the new tab yours.</p>
+          </div>
+          <button class="icon-btn" id="drawerClose" aria-label="Close"></button>
+        </div>
+        <div class="drawer-body" id="drawerBody"></div>
+      </aside>
+
+      <!-- app menu -->
+      <div class="menu" id="menu" hidden role="menu"></div>
+
+      <div class="toasts" id="toasts"></div>
+      <div class="modal" id="modal" hidden></div>
+    </div>
+
+    <script src="js/icons.js"></script>
+    <script src="js/platform.js"></script>
+    <script src="js/state.js"></script>
+    <script src="js/util.js"></script>
+    <script src="js/omnibox.js"></script>
+    <script src="js/pages.js"></script>
+    <script src="js/customize.js"></script>
+    <script src="js/newtab.js"></script>
+    <script src="js/tabs.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,501 @@
+/* ==========================================================================
+   ByAzen — the new tab page (wallpaper, clock, hero search, shortcuts)
+   ========================================================================== */
+
+.newtab {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  background: #050507;
+  color: #fff;
+  display: none;
+}
+
+body.is-newtab .newtab {
+  display: block;
+}
+
+.nt-bg {
+  position: absolute;
+  inset: 0;
+  background: #08080b center/cover no-repeat;
+  transform: scale(1.015);
+  transition: background 0.5s ease;
+}
+
+.nt-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      95deg,
+      rgba(3, 3, 5, 0.02) 0%,
+      rgba(3, 3, 5, 0.14) 34%,
+      rgba(3, 3, 5, 0.5) 62%,
+      rgba(3, 3, 5, 0.66) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(3, 3, 5, 0.4) 0%,
+      rgba(3, 3, 5, 0.02) 20%,
+      rgba(3, 3, 5, 0.04) 56%,
+      rgba(3, 3, 5, 0.7) 100%
+    );
+}
+.nt-veil::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #020204;
+  opacity: var(--nt-dim);
+  transition: opacity 0.3s ease;
+}
+
+.nt-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.9;
+  transition: opacity 0.6s ease;
+}
+
+/* Header ----------------------------------------------------------------- */
+
+.nt-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 25px 26px 0 32px;
+  animation: nt-fade 0.5s var(--ease) both;
+}
+
+.brand--hero {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: #fff;
+  text-decoration: none;
+  padding: 2px;
+  opacity: 0.95;
+  transition: opacity 0.18s ease;
+}
+.brand--hero:hover {
+  opacity: 1;
+}
+.brand--hero .brand-mark {
+  width: 32px;
+  height: 32px;
+}
+.brand--hero .brand-name {
+  font-size: 16px;
+  font-weight: 300;
+  letter-spacing: 0.42em;
+  color: rgba(255, 255, 255, 0.94);
+  padding-left: 2px;
+}
+
+.nt-head-right {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.nt-menu-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  margin-top: 3px;
+  border-radius: 7px;
+  color: rgba(255, 255, 255, 0.5);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.nt-menu-btn .i {
+  width: 16px;
+  height: 16px;
+}
+.nt-menu-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.clock {
+  text-align: right;
+  transition: opacity 0.2s ease;
+}
+body.hide-clock .clock {
+  display: none;
+}
+
+.clock-time {
+  font-size: clamp(24px, 1.65vw, 32px);
+  font-weight: 250;
+  line-height: 1.05;
+  letter-spacing: 0.015em;
+  color: #f4f4f7;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+}
+
+.clock-date {
+  margin-top: 4px;
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: rgba(236, 236, 242, 0.62);
+}
+
+.win-controls--hero {
+  margin-top: 4px;
+  /* avoid the window buttons drifting away from the clock baseline */
+}
+.win-controls--hero .win-btn {
+  width: 34px;
+  height: 26px;
+  color: rgba(255, 255, 255, 0.78);
+}
+.win-controls--hero .win-btn .i {
+  width: 14px;
+  height: 14px;
+}
+.win-controls--hero .win-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.win-controls--hero .win-btn--close:hover {
+  background: #f4f4f7;
+  color: #08080a;
+}
+
+/* Hero panel ------------------------------------------------------------- */
+
+.nt-panel {
+  position: absolute;
+  left: 72%;
+  top: 40%;
+  z-index: 3;
+  width: clamp(560px, 39vw, 760px);
+  transform: translateX(-50%);
+  animation: nt-rise 0.6s var(--ease) both;
+  animation-delay: 0.06s;
+}
+
+.nt-search {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: clamp(62px, 4.4vw, 76px);
+  padding: 0 10px 0 clamp(20px, 1.5vw, 26px);
+  border-radius: 999px;
+  background: rgba(14, 14, 18, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.19);
+  backdrop-filter: blur(16px) saturate(1.1);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.24s ease;
+}
+.nt-search:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.nt-search:focus-within {
+  border-color: rgba(255, 255, 255, 0.52);
+  background: rgba(18, 18, 23, 0.6);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08), 0 30px 74px rgba(0, 0, 0, 0.5);
+}
+
+.nt-search-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  color: rgba(240, 240, 246, 0.82);
+}
+.nt-search-icon .i {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.5;
+}
+
+.nt-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  background: none;
+  border: 0;
+  outline: none;
+  color: #f5f5f8;
+  font-size: clamp(17px, 1.15vw, 21px);
+  font-weight: 300;
+  letter-spacing: 0.005em;
+}
+.nt-search-input::placeholder {
+  color: rgba(214, 214, 226, 0.55);
+  font-weight: 300;
+}
+
+.nt-search-go {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  color: rgba(240, 240, 246, 0.72);
+  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+.nt-search-go .i {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.5;
+}
+.nt-search-go:hover {
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+  transform: rotate(18deg);
+}
+
+.shortcuts {
+  display: flex;
+  justify-content: center;
+  gap: clamp(28px, 2.8vw, 52px);
+  margin-top: clamp(36px, 2.9vw, 52px);
+  transition: opacity 0.2s ease;
+}
+body.hide-shortcuts .shortcuts {
+  display: none;
+}
+
+.shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 84px;
+  color: rgba(228, 228, 236, 0.82);
+  transition: color 0.18s ease, transform 0.22s var(--ease);
+}
+.shortcut-circle {
+  display: grid;
+  place-items: center;
+  width: clamp(54px, 3.6vw, 70px);
+  height: clamp(54px, 3.6vw, 70px);
+  border-radius: 50%;
+  background: rgba(22, 22, 28, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.115);
+  backdrop-filter: blur(12px);
+  color: rgba(242, 242, 248, 0.88);
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.22s ease;
+}
+.shortcut-circle .i {
+  width: clamp(21px, 1.4vw, 26px);
+  height: clamp(21px, 1.4vw, 26px);
+  stroke-width: 1.55;
+}
+.shortcut-name {
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.shortcut:hover {
+  color: #fff;
+  transform: translateY(-2px);
+}
+.shortcut:hover .shortcut-circle {
+  background: rgba(26, 26, 33, 0.72);
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Footer ----------------------------------------------------------------- */
+
+.nt-foot {
+  position: absolute;
+  right: 30px;
+  bottom: 22px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  animation: nt-fade 0.6s var(--ease) both;
+  animation-delay: 0.12s;
+}
+
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  font-size: 13px;
+  color: rgba(232, 232, 240, 0.7);
+  transition: color 0.16s ease, transform 0.16s ease;
+}
+.ghost-btn .i {
+  width: 16px;
+  height: 16px;
+}
+.ghost-btn:hover {
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+/* Motion ----------------------------------------------------------------- */
+
+@keyframes nt-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes nt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Responsive ------------------------------------------------------------- */
+
+@media (max-width: 1240px) {
+  .nt-panel {
+    left: 72%;
+    width: min(540px, 46vw);
+  }
+  .shortcuts {
+    gap: 26px;
+  }
+  .shortcut {
+    width: 76px;
+  }
+  .shortcut-circle {
+    width: 52px;
+    height: 52px;
+  }
+  .shortcut-circle .i {
+    width: 21px;
+    height: 21px;
+  }
+}
+
+@media (max-width: 1040px) {
+  .nt-veil {
+    background:
+      linear-gradient(180deg, rgba(3, 3, 5, 0.5) 0%, rgba(3, 3, 5, 0.3) 26%, rgba(3, 3, 5, 0.5) 72%, rgba(3, 3, 5, 0.78) 100%),
+      radial-gradient(85% 60% at 50% 62%, rgba(3, 3, 5, 0.5) 0%, rgba(3, 3, 5, 0.06) 72%);
+  }
+  .nt-panel {
+    left: 50%;
+    top: 53%;
+    width: min(560px, 84vw);
+  }
+  .shortcuts {
+    gap: 22px;
+    margin-top: 34px;
+  }
+  .shortcut {
+    width: 74px;
+  }
+  .shortcut-circle {
+    width: 50px;
+    height: 50px;
+  }
+  .shortcut-circle .i {
+    width: 20px;
+    height: 20px;
+  }
+  .nt-head {
+    padding: 18px 18px 0 22px;
+  }
+  .brand--hero .brand-mark {
+    width: 26px;
+    height: 26px;
+  }
+  .brand--hero .brand-name {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 700px) {
+  .nt-panel {
+    top: 33%;
+    width: min(460px, 88vw);
+  }
+  .nt-search {
+    height: 56px;
+    padding: 0 8px 0 18px;
+    gap: 11px;
+  }
+  .nt-search-input {
+    font-size: 16px;
+  }
+  .nt-search-go {
+    width: 38px;
+    height: 38px;
+  }
+  .shortcuts {
+    gap: 14px;
+    margin-top: 28px;
+    flex-wrap: wrap;
+  }
+  .shortcut {
+    width: 60px;
+  }
+  .shortcut-circle {
+    width: 46px;
+    height: 46px;
+  }
+  .shortcut-circle .i {
+    width: 19px;
+    height: 19px;
+  }
+  .shortcut-name {
+    font-size: 11.5px;
+  }
+  .nt-foot {
+    right: 18px;
+    bottom: 14px;
+    gap: 16px;
+  }
+  .clock-date {
+    font-size: 9.5px;
+  }
+  .nt-menu-btn {
+    display: none;
+  }
+}
+
+@media (max-height: 620px) {
+  .nt-panel {
+    top: 34%;
+  }
+  .shortcuts {
+    margin-top: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nt-panel,
+  .nt-head,
+  .nt-foot {
+    animation: none;
+  }
+}
