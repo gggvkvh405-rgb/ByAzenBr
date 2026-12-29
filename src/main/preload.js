@@ -17,6 +17,7 @@ function subscribe(channel, callback) {
 
 contextBridge.exposeInMainWorld('byazen', {
   isElectron: true,
+  isGuest: process.argv.includes('--byazen-guest'),
   platform: process.platform,
   versions: {
     electron: process.versions.electron,
@@ -29,6 +30,7 @@ contextBridge.exposeInMainWorld('byazen', {
     maximize: () => ipcRenderer.invoke('win:action', 'maximize'),
     close: () => ipcRenderer.invoke('win:action', 'close'),
     newWindow: () => ipcRenderer.invoke('win:new'),
+    guest: () => ipcRenderer.invoke('window:guest'),
     isMaximized: () => ipcRenderer.invoke('win:action', 'isMaximized'),
     onStateChange: (callback) => subscribe('win:state', callback),
   },
@@ -50,6 +52,10 @@ contextBridge.exposeInMainWorld('byazen', {
     remove: (id) => ipcRenderer.invoke('downloads:remove', id),
     clear: () => ipcRenderer.invoke('downloads:clear'),
     download: (url) => ipcRenderer.invoke('downloads:download', url),
+    pause: (id) => ipcRenderer.invoke('downloads:pause', id),
+    resume: (id) => ipcRenderer.invoke('downloads:resume', id),
+    cancel: (id) => ipcRenderer.invoke('downloads:cancel', id),
+    deleteFile: (id) => ipcRenderer.invoke('downloads:delete-file', id),
     onChanged: (callback) => subscribe('downloads:changed', callback),
   },
 
@@ -68,15 +74,32 @@ contextBridge.exposeInMainWorld('byazen', {
     copyImage: (url) => ipcRenderer.invoke('clipboard:image', url),
   },
 
+  links: {
+    check: (urls) => ipcRenderer.invoke('links:check', urls),
+  },
+
+  permissions: {
+    list: () => ipcRenderer.invoke('permissions:list'),
+    clear: (origin) => ipcRenderer.invoke('permissions:clear', origin),
+  },
+
+  scripts: {
+    openFolder: () => ipcRenderer.invoke('scripts:open-folder'),
+  },
+
   extensions: {
     list: () => ipcRenderer.invoke('extensions:list'),
     load: () => ipcRenderer.invoke('extensions:load-dialog'),
     remove: (id) => ipcRenderer.invoke('extensions:remove', id),
+    importFromChrome: () => ipcRenderer.invoke('extensions:import-from-chrome'),
   },
 
   app: {
     info: () => ipcRenderer.invoke('app:info'),
     quit: () => ipcRenderer.invoke('app:quit'),
     clearData: () => ipcRenderer.invoke('app:clear-data'),
+    metrics: () => ipcRenderer.invoke('app:metrics'),
+    killProcess: (pid) => ipcRenderer.invoke('app:kill-process', pid),
+    storage: () => ipcRenderer.invoke('app:storage'),
   },
 });

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' https: http:; frame-src 'self' https: http:; media-src 'self' blob: data: https:;"
+      content="default-src 'self'; img-src 'self' data: blob: https: http: file:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' https: http:; frame-src 'self' https: http:; media-src 'self' blob: data: https:;"
     />
     <title>ByAzen</title>
     <link rel="icon" href="../../assets/icon.svg" type="image/svg+xml" />
@@ -65,7 +65,8 @@
           </form>
 
           <div class="tool-group">
-            <button class="icon-btn" id="btnShield" title="Tracking protection" aria-label="Tracking protection"></button>
+            <button class="icon-btn" id="btnReader" title="Reader mode (Ctrl+Shift+R)" aria-label="Reader mode"></button>
+            <button class="icon-btn" id="btnShield" title="Trackers on this page" aria-label="Trackers on this page"></button>
             <button class="icon-btn" id="btnExtensions" title="Extensions" aria-label="Extensions"></button>
             <button class="icon-btn" id="btnPanel" title="Toggle sidebar" aria-label="Toggle sidebar"></button>
             <button class="icon-btn avatar-btn" id="btnAvatar" title="Settings" aria-label="Profile and settings"></button>
@@ -109,6 +110,13 @@
       </div>
 
       <div class="suggest" id="suggest" hidden role="listbox"></div>
+      <div class="tab-preview" id="tabPreview" hidden><div class="tp-title"></div><div class="tp-url"></div></div>
+      <div class="palette" id="palette" hidden>
+        <div class="palette-box">
+          <div class="palette-input-row"><span id="paletteIcon"></span><input id="paletteInput" type="text" placeholder="Type a command, tab or page…" spellcheck="false" autocomplete="off"></div>
+          <div class="palette-list" id="paletteList"></div>
+        </div>
+      </div>
       <div class="menu" id="menu" hidden role="menu"></div>
       <div class="toasts" id="toasts"></div>
       <div class="modal" id="modal" hidden></div>

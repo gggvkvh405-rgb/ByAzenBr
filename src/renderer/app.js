@@ -39,6 +39,7 @@ const I = {
   globe: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/>'),
   doc: svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/>'),
   play: svg('<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5L10 15.5z" fill="currentColor" stroke="none"/>'),
+  pause: svg('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'),
   sliders: svg('<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1.5 14h5M9.5 8h5M17.5 16h5"/>'),
   close: svg('<path d="M18 6 6 18M6 6l12 12"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
@@ -54,17 +55,20 @@ const I = {
   expand: svg('<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 1 2-2v-3"/><path d="M8 21H5a2 2 0 0 0-2-2v-3"/>'),
   link: svg('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'),
   copy: svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
+  book: svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-17A2.5 2.5 0 0 1 6.5 2z"/>'),
+  activity: svg('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
+  list: svg('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>'),
 };
 const logoSVG = () =>
   `<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M60 4 L14 96 L34 96 L60 44 Z" fill="url(#lgL)"/><path d="M60 4 L106 96 L86 96 L60 44 Z" fill="url(#lgR)"/><path d="M60 4 L106 96 L94 96 L60 28 Z" fill="#fff" opacity="0.16"/><path d="M46 64 L75 64 L81 77 L52 77 Z" fill="url(#lgB)"/></svg>`;
 
 /* ------------------------------------------------------------------ state */
-const KINDS = ['newtab', 'web', 'image', 'history', 'bookmarks', 'downloads', 'settings', 'about', 'search'];
+const KINDS = ['newtab', 'web', 'image', 'history', 'bookmarks', 'downloads', 'settings', 'about', 'search', 'reader', 'trackers', 'tasks', 'reading'];
 const PAGE_TITLES = {
   newtab: 'New Tab', history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads',
-  settings: 'Settings', about: 'About ByAzen', search: 'Search', image: 'Image',
+  settings: 'Settings', about: 'About ByAzen', search: 'Search', image: 'Image', reader: 'Reader', trackers: 'Trackers', tasks: 'Task Manager', reading: 'Reading List',
 };
-const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true };
+const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'hidden', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false };
 const ENGINES = ['byazen', 'duckduckgo', 'google', 'bing'];
 
 let bookmarks = [];
@@ -72,6 +76,9 @@ let history = [];
 let settings = { ...DEFAULT_SETTINGS };
 let closedStack = [];
 let downloadsCache = [];
+let reading = [];
+let searchHistory = [];
+const dlPrev = new Map(); // download id -> { t, bytes } for speed/ETA
 let appInfo = null;
 
 function sanitizeSeed(t) {
@@ -89,18 +96,28 @@ function sanitizeSeed(t) {
   if (kind !== 'web' && kind !== 'image' && !/^byazen:\/\//i.test(finalUrl)) finalUrl = `byazen://${kind === 'newtab' ? 'newtab' : kind}${kind === 'search' ? '?q=' + encodeURIComponent(t.query || '') : ''}`;
   if (kind === 'web' && isImageUrl(finalUrl)) kind = 'image';
   const title = kind === 'image' && !String(t.title || '').trim() ? imageName(finalUrl) : String(t.title || PAGE_TITLES[kind] || 'New Tab');
-  return { kind, url: finalUrl, title, query: String(t.query || ''), searchMode: t.searchMode === 'images' ? 'images' : 'all' };
+  return { kind, url: finalUrl, title, pinned: !!t.pinned, query: String(t.query || ''), searchMode: t.searchMode === 'images' ? 'images' : 'all' };
 }
 
 function sanitizeState(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
-  bookmarks = (Array.isArray(r.bookmarks) ? r.bookmarks : []).filter((b) => b && /^https?:\/\//i.test(b.url || '')).map((b) => ({ url: b.url, title: String(b.title || b.url) }));
+  bookmarks = (Array.isArray(r.bookmarks) ? r.bookmarks : []).filter((b) => b && /^https?:\/\//i.test(b.url || '')).map((b) => ({ url: b.url, title: String(b.title || b.url), addedAt: Number(b.addedAt) || 0, lastOpened: Number(b.lastOpened) || 0 }));
   history = (Array.isArray(r.history) ? r.history : []).filter((h) => h && /^https?:\/\//i.test(h.url || '')).slice(0, 500).map((h) => ({ url: h.url, title: String(h.title || h.url), time: Number(h.time) || Date.now() }));
   settings = { ...DEFAULT_SETTINGS, ...(r.settings && typeof r.settings === 'object' ? r.settings : {}) };
   if (!ENGINES.includes(settings.engine)) settings.engine = 'byazen';
   if (typeof settings.homepage !== 'string' || !settings.homepage.trim()) settings.homepage = 'byazen://newtab';
   if (typeof settings.autoHideSidebar !== 'boolean') settings.autoHideSidebar = true;
   delete settings.showSidebar; // legacy v2.0.0 key, replaced by autoHideSidebar
+  if (!['dark', 'light', 'system'].includes(settings.theme)) settings.theme = 'dark';
+  if (!['0.9', '1', '1.1', '1.25'].includes(String(settings.uiZoom))) settings.uiZoom = '1'; else settings.uiZoom = String(settings.uiZoom);
+  if (!['hidden', 'digital', 'analog'].includes(settings.clockMode)) settings.clockMode = 'hidden';
+  if (!['none', 'custom', 'seasonal'].includes(settings.wallpaperMode)) settings.wallpaperMode = 'none';
+  if (typeof settings.wallpaperUrl !== 'string' || settings.wallpaperUrl.length > 2500000) settings.wallpaperUrl = '';
+  settings.tiles = Array.isArray(settings.tiles) ? settings.tiles.filter((x) => x && typeof x.label === 'string' && x.label.trim() && typeof x.url === 'string' && x.url.trim()).slice(0, 8).map((x) => ({ label: x.label.trim().slice(0, 40), url: x.url.trim().slice(0, 500) })) : null;
+  if (!settings.tiles || !settings.tiles.length) settings.tiles = null;
+  settings.historyRetentionDays = String(settings.historyRetentionDays || '0');
+  reading = (Array.isArray(r.reading) ? r.reading : []).filter((x) => x && /^https?:\/\//i.test(x.url || '')).slice(0, 200).map((x) => ({ url: x.url, title: String(x.title || x.url), addedAt: Number(x.addedAt) || Date.now(), done: !!x.done }));
+  searchHistory = (Array.isArray(r.searchHistory) ? r.searchHistory : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 50);
   closedStack = (Array.isArray(r.closedTabs) ? r.closedTabs : []).slice(0, 10).map(sanitizeSeed);
   const seeds = (Array.isArray(r.tabs) && r.tabs.length ? r.tabs : [{ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }]).map(sanitizeSeed);
   const activeIndex = Number.isInteger(r.activeIndex) && r.activeIndex >= 0 && r.activeIndex < seeds.length ? r.activeIndex : 0;
@@ -111,11 +128,12 @@ let saveTimer = null;
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    if (api && api.isGuest) return; // guest windows keep everything in memory
     const data = {
       version: 2,
-      tabs: tabs.map((t) => ({ kind: t.kind, url: t.url, title: t.title, query: t.query || '', searchMode: t.searchMode || 'all' })),
+      tabs: tabs.map((t) => ({ kind: t.kind, url: t.url, title: t.title, pinned: !!t.pinned, query: t.query || '', searchMode: t.searchMode || 'all' })),
       activeIndex: Math.max(0, tabs.findIndex((t) => t.id === activeId)),
-      bookmarks, history, settings, closedTabs: closedStack,
+      bookmarks, history, settings, closedTabs: closedStack, reading, searchHistory,
     };
     if (api) api.state.write(data).catch(() => {});
     else { try { localStorage.setItem('byazen-state-v2', JSON.stringify(data)); } catch {} }
@@ -123,6 +141,7 @@ function save() {
 }
 
 async function loadState() {
+  if (api && api.isGuest) return sanitizeState(null); // guest: ephemeral defaults
   if (api) {
     try {
       const raw = await Promise.race([api.state.read(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2500))]);
@@ -134,6 +153,62 @@ async function loadState() {
 }
 
 /* ------------------------------------------------------------------ urls */
+const SITE_ALIASES = {
+  'ютуб': 'https://www.youtube.com', 'ютюб': 'https://www.youtube.com', 'youtube': 'https://www.youtube.com',
+  'гугл': 'https://www.google.com', 'google': 'https://www.google.com',
+  'вк': 'https://vk.com', 'vk': 'https://vk.com',
+  'яндекс': 'https://ya.ru', 'yandex': 'https://ya.ru',
+  'гитхаб': 'https://github.com', 'github': 'https://github.com',
+  'телеграм': 'https://web.telegram.org', 'telegram': 'https://web.telegram.org',
+  'вики': 'https://ru.wikipedia.org', 'wiki': 'https://en.wikipedia.org',
+  'стим': 'https://store.steampowered.com', 'steam': 'https://store.steampowered.com',
+  'твич': 'https://www.twitch.tv', 'twitch': 'https://www.twitch.tv',
+  'спотифай': 'https://open.spotify.com', 'spotify': 'https://open.spotify.com',
+  'реддит': 'https://www.reddit.com', 'reddit': 'https://www.reddit.com',
+  'одноклассники': 'https://ok.ru',
+};
+function evaluateCalc(q) {
+  const expr = String(q || '').replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '.').trim();
+  if (!/^[\d\s.+\-*/()%]+$/.test(expr) || !/\d/.test(expr) || !/[+\-*/%]/.test(expr)) return null;
+  try {
+    const val = Function(`return (${expr})`)();
+    if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+    return Math.round(val * 1e10) / 1e10;
+  } catch { return null; }
+}
+function pushSearchHistory(seed) {
+  const q = seed && String(seed.query || '').trim();
+  if (!q) return;
+  searchHistory = [q, ...searchHistory.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 50);
+}
+function addToReading(url, title) {
+  if (reading.some((r) => r.url === url)) { toast('Already in your reading list'); return; }
+  reading.unshift({ url, title: title || url, addedAt: Date.now(), done: false });
+  save();
+  toast('Added to reading list');
+}
+const fileUrl = (p) => `file:///${String(p).replace(/\\/g, '/').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`;
+function refreshNewtabTabs() {
+  tabs.filter((t) => t.kind === 'newtab').forEach((t) => convertTab(t, { kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }));
+}
+function togglePin(tab) {
+  if (!tab) return;
+  tab.pinned = !tab.pinned;
+  const i = tabs.indexOf(tab);
+  if (i >= 0) {
+    tabs.splice(i, 1);
+    if (tab.pinned) {
+      const after = tabs.filter((t) => t.pinned).length;
+      tabs.splice(after, 0, tab);
+    } else {
+      tabs.push(tab);
+    }
+  }
+  tabsSig = '';
+  renderTabs(); save();
+  toast(tab.pinned ? 'Tab pinned' : 'Tab unpinned');
+}
+
 function looksLikeUrl(s) {
   if (!s || /\s/.test(s)) return false;
   if (/^https?:\/\//i.test(s)) return true;
@@ -165,12 +240,29 @@ function resolveInput(input) {
     return { kind: 'newtab', url: 'byazen://newtab', title: 'New Tab', query: '' };
   }
   if (/^(about|chrome):/i.test(s)) return { kind: 'about', url: 'byazen://about', title: PAGE_TITLES.about, query: '' };
+  const aliasEntry = Object.entries(SITE_ALIASES).find(([k]) => s.toLowerCase() === k || s.toLowerCase().startsWith(`${k} `));
+  if (aliasEntry) {
+    const rest = s.slice(aliasEntry[0].length).trim();
+    const base = aliasEntry[1];
+    if (rest && looksLikeUrl(rest)) return resolveInput(`${base.replace(/\/$/, '')}/${rest.replace(/^https?:\/\//i, '')}`);
+    if (rest) return searchSeed(rest);
+    return { kind: 'web', url: base, title: hostOf(base), query: '' };
+  }
   if (looksLikeUrl(s)) {
     const url = /^https?:\/\//i.test(s) ? s : `https://${s}`;
     let title = url;
     try { title = new URL(url).hostname.replace(/^www\./, ''); } catch {}
     if (isImageUrl(url)) return { kind: 'image', url, title: imageName(url), query: '' };
     return { kind: 'web', url, title, query: '' };
+  }
+  const pref = /^(google|g|youtube|yt|bing|b|ddg|duckduckgo)\s+(.+)$/i.exec(s);
+  if (pref) {
+    const q = pref[2].trim();
+    const e = pref[1].toLowerCase();
+    if (e === 'youtube' || e === 'yt') return { kind: 'web', url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`, title: `${q} — YouTube`, query: q };
+    if (e === 'bing' || e === 'b') return { kind: 'web', url: `https://www.bing.com/search?q=${encodeURIComponent(q)}`, title: `${q} — Bing`, query: q };
+    if (e === 'ddg' || e === 'duckduckgo') return { kind: 'web', url: `https://duckduckgo.com/?q=${encodeURIComponent(q)}`, title: `${q} — DuckDuckGo`, query: q };
+    return { kind: 'web', url: `https://www.google.com/search?q=${encodeURIComponent(q)}`, title: `${q} — Google`, query: q };
   }
   return searchSeed(s);
 }
@@ -211,6 +303,7 @@ function loadFrame(tab) {
 }
 function wvNavigate(tab, url) {
   tab.url = url;
+  if (/^xn--/i.test(hostOf(url))) toast('Internationalized domain — double-check the address');
   if (tab.frame) { loadFrame(tab); return; }
   if (!tab.wv) return;
   try { if (tab.wv.loadURL) tab.wv.loadURL(url); else tab.wv.setAttribute('src', url); }
@@ -238,15 +331,68 @@ function wvCall(tab, method, ...args) {
   return undefined;
 }
 
+const DEFAULT_TILES = [
+  { label: 'ByAzen', url: 'https://duckduckgo.com' },
+  { label: 'Docs', url: 'https://developer.mozilla.org' },
+  { label: 'Watch', url: 'https://www.youtube.com' },
+  { label: 'Discover', url: 'https://en.wikipedia.org' },
+];
+function settingsTiles() {
+  const arr = Array.isArray(settings.tiles) ? settings.tiles.filter((x) => x && x.label && x.url) : [];
+  return arr.length ? arr : DEFAULT_TILES;
+}
+function tileIcon(tile) {
+  const s = `${tile.label} ${tile.url}`.toLowerCase();
+  if (/youtube|watch|video|twitch/.test(s)) return I.play;
+  if (/docs|developer|mdn|doc/.test(s)) return I.doc;
+  if (/discover|wiki/.test(s)) return I.grid;
+  return I.globe;
+}
+const QUOTES = [
+  'Less noise. More focus.',
+  'Browse beyond.',
+  'The web is quiet if you listen.',
+  'Dark, minimal, yours.',
+  'One tab at a time.',
+  'Attention is the rarest currency.',
+  'Simplicity is a feature.',
+  'Read deep, scroll slow.',
+  'Your history lives on your device.',
+  'Focus is a superpower.',
+  'Make the logo bigger than the noise.',
+  'Bookmark the good stuff.',
+  'Tabs are cheap, attention is not.',
+  'Stay curious.',
+];
+function quoteOfDay() {
+  const start = new Date(new Date().getFullYear(), 0, 0);
+  const day = Math.floor((Date.now() - start.getTime()) / 86400000);
+  return QUOTES[day % QUOTES.length];
+}
+function hideTabPreview() {
+  const el = $('#tabPreview');
+  if (el) el.hidden = true;
+}
+function showTabPreview(tab, rect) {
+  const el = $('#tabPreview');
+  if (!el) return;
+  el.querySelector('.tp-title').textContent = tab.title || 'New Tab';
+  el.querySelector('.tp-url').textContent = displayUrl(tab);
+  el.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 266))}px`;
+  el.style.top = `${rect.bottom + 8}px`;
+  el.hidden = false;
+}
+
 function newtabHTML() {
-  const tiles = [
-    { label: 'ByAzen', icon: I.globe, url: 'https://duckduckgo.com' },
-    { label: 'Docs', icon: I.doc, url: 'https://developer.mozilla.org' },
-    { label: 'Watch', icon: I.play, url: 'https://www.youtube.com' },
-    { label: 'Discover', icon: I.grid, url: 'https://en.wikipedia.org' },
-  ];
-  return `<section class="newtab">
+  const tiles = settingsTiles().map((tile) => ({ ...tile, icon: tileIcon(tile) }));
+  const seasonIdx = Math.floor(new Date().getMonth() / 3);
+  const bgStyle = settings.wallpaperMode === 'custom' && settings.wallpaperUrl ? ` style="background-image:url('${String(settings.wallpaperUrl).replace(/'/g, '%27')}')"` : '';
+  const bgClass = settings.wallpaperMode === 'custom' && settings.wallpaperUrl ? ' has-bg' : settings.wallpaperMode === 'seasonal' ? ` season-${seasonIdx}` : '';
+  const clockHtml = settings.clockMode === 'digital' ? '<div class="nt-clock"></div>' : settings.clockMode === 'analog' ? '<div class="nt-clock-analog"><span class="hand hand-h"></span><span class="hand hand-m"></span><span class="hand hand-s"></span><span class="pin"></span></div>' : '';
+  const quoteHtml = settings.showQuote === false ? '' : `<div class="nt-quote">${esc(quoteOfDay())}</div>`;
+  return `<section class="newtab${bgClass}"${bgStyle}>
     <div class="nt-center">
+      ${clockHtml}
       <div class="nt-logo">${logoSVG()}</div>
       <h1 class="nt-title">ByAzen</h1>
       <div class="nt-sub">BROWSE BEYOND.</div>
@@ -255,6 +401,7 @@ function newtabHTML() {
         <span class="nt-kbd">${esc(KBD_LABEL)}</span>
       </form>
       <div class="tiles">${tiles.map((t) => `<button class="tile" data-open-url="${esc(t.url)}" title="${esc(t.url)}">${t.icon}<span>${esc(t.label)}</span></button>`).join('')}</div>
+      ${quoteHtml}
     </div>
     <footer class="nt-foot">
       <div class="nt-date-block"><div class="nt-date"></div><div class="nt-greet"></div></div>
@@ -271,7 +418,7 @@ function buildTabElement(tab) {
     if (HAS_WV) {
       const wv = document.createElement('webview');
       wv.classList.add('tab-view', 'webview');
-      wv.setAttribute('src', tab.url);
+      if (!tab._deferred) wv.setAttribute('src', tab.url); // lazy restore: background tabs load on first activation
       wv.setAttribute('allowpopups', '');
       tab.wv = wv;
       wv.addEventListener('did-start-loading', () => { tab.loading = true; renderTabs(); showLoadbar(true, tab); });
@@ -311,6 +458,7 @@ function buildTabElement(tab) {
     });
     $('.nt-sliders', el).addEventListener('click', () => openPage('settings'));
     $$('.tile', el).forEach((b) => b.addEventListener('click', () => navigateInput(b.dataset.openUrl)));
+    $$('.tile', el).forEach((b) => b.addEventListener('dblclick', (e) => { e.preventDefault(); openPage('settings'); toast('Edit tiles in Settings → Appearance'); }));
     updateGreeting(el);
   } else if (tab.kind === 'image') {
     tab.el = el;
@@ -327,6 +475,7 @@ function buildTabElement(tab) {
         <span class="iv-sep"></span>
         <button data-iv="full" title="Fullscreen" aria-label="Fullscreen">${I.expand}</button>
         <button data-iv="open" title="Open original" aria-label="Open original">${I.external}</button>
+        <button data-iv="similar" title="Find similar images" aria-label="Find similar images">${I.search}</button>
         <button data-iv="download" title="Download (no folder choice)" aria-label="Download image">${I.download}</button>
         <button data-iv="copyimage" title="Copy image" aria-label="Copy image">${I.image}</button>
         <button data-iv="copy" title="Copy image link" aria-label="Copy image link">${I.link}</button>
@@ -343,7 +492,7 @@ function buildTabElement(tab) {
 
 function createTab(seedInput, { activate = true } = {}) {
   const seed = seedInput && seedInput.kind ? seedInput : resolveInput(seedInput);
-  const tab = { id: uid(), kind: seed.kind, url: seed.url, title: seed.title || PAGE_TITLES[seed.kind] || 'New Tab', query: seed.query || '', searchMode: seed.searchMode || 'all', loading: false, favicon: '', pageQuery: '', el: null, wv: null, frame: null, _enter: true };
+  const tab = { id: uid(), kind: seed.kind, url: seed.url, title: seed.title || PAGE_TITLES[seed.kind] || 'New Tab', query: seed.query || '', searchMode: seed.searchMode || 'all', loading: false, favicon: '', pageQuery: '', el: null, wv: null, frame: null, _enter: true, _deferred: !!seed._deferred, _discarded: false, pinned: !!seed.pinned, _lastActive: Date.now() };
   tab.el = buildTabElement(tab);
   tabs.push(tab);
   viewsEl.appendChild(tab.el);
@@ -361,7 +510,16 @@ function convertTab(tab, seedInput) {
   tab.el = buildTabElement(tab);
   viewsEl.appendChild(tab.el);
   tab.el.classList.add('active');
-  loadFrame(tab); // preview iframe loads only once its tab is visible (saves CPU/network)
+  loadFrame(tab);
+  hideTabPreview();
+  tab._lastActive = Date.now();
+  if (tab.kind === 'web' && tab.wv && tab._discarded) {
+    tab._discarded = false;
+    wvNavigate(tab, tab.url); // reload a discarded tab
+  } else if (tab.kind === 'web' && tab.wv && tab._deferred) {
+    tab._deferred = false;
+    wvNavigate(tab, tab.url); // lazy restore on first activation
+  } // preview iframe loads only once its tab is visible (saves CPU/network)
   renderTabs(); renderChrome(); save();
   if (seed.kind === 'web' && HAS_WV) setTimeout(() => updateNavButtons(), 50);
   return tab;
@@ -372,7 +530,7 @@ function finalizeCloseTab(tab) {
   const idx = tabs.findIndex((t) => t.id === tab.id);
   if (idx < 0) return;
   if (tab._iv && tab._iv.ro) { try { tab._iv.ro.disconnect(); } catch {} }
-  closedStack.unshift({ kind: tab.kind, url: tab.url, title: tab.title, query: tab.query || '', searchMode: tab.searchMode || 'all' });
+  closedStack.unshift({ kind: tab.kind, url: tab.url, title: tab.title, pinned: !!tab.pinned, query: tab.query || '', searchMode: tab.searchMode || 'all' });
   closedStack = closedStack.slice(0, 10);
   tabs.splice(idx, 1);
   if (tab.el) tab.el.remove();
@@ -383,6 +541,7 @@ function finalizeCloseTab(tab) {
 }
 function closeTab(tab) {
   if (!tab || tab._closing) return;
+  if (tab.pinned && !tab._forceClose) { toast('Tab is pinned — right-click it to unpin'); return; }
   const stripEl = $(`.tab[data-tab="${tab.id}"]`, tabsEl);
   if (!stripEl) { finalizeCloseTab(tab); return; }
   tab._closing = true;
@@ -415,6 +574,12 @@ function openPage(kind) {
 function navigateInput(input, tab = activeTab()) {
   if (!tab) return;
   const seed = resolveInput(input);
+  pushSearchHistory(seed);
+  if (seed.kind === 'web' || seed.kind === 'image') {
+    let touched = false;
+    bookmarks.forEach((b) => { if (b.url === seed.url) { b.lastOpened = Date.now(); touched = true; } });
+    if (touched) save();
+  }
   if (seed.kind === 'web' && tab.kind === 'web') {
     tab.url = seed.url; tab.title = seed.title; tab.query = seed.query || '';
     wvNavigate(tab, seed.url); renderTabs(); renderChrome(); save(); return;
@@ -472,7 +637,7 @@ function tabIconHTML(tab) {
   }
   if (tab.kind === 'image') return `<span class="tab-favicon">${favImg(tab.url)}</span>`;
   if (tab.kind === 'newtab') return `<span class="tab-favicon">${logoSVG()}</span>`;
-  const icons = { history: I.history, bookmarks: I.bookmark, downloads: I.download, settings: I.gear, about: I.globe, search: I.search };
+  const icons = { history: I.history, bookmarks: I.bookmark, downloads: I.download, settings: I.gear, about: I.globe, search: I.search, reader: I.book, trackers: I.shield, tasks: I.activity, reading: I.list };
   return `<span class="tab-favicon">${icons[tab.kind] || I.globe}</span>`;
 }
 function positionTabIndicator() {
@@ -488,19 +653,31 @@ let tabsSig = '';
 function renderTabs() {
   // Skip the DOM rebuild when nothing visible changed (navigation/title events
   // fire in bursts) — fewer layout/paint cycles, less CPU.
-  const sig = tabs.map((t) => [t.id, t.title, t.loading ? 'L' : '', t.favicon || '', t.id === activeId ? 'A' : ''].join('|')).join(';;');
+  const sig = tabs.map((t) => [t.id, t.title, t.loading ? 'L' : '', t.favicon || '', t.id === activeId ? 'A' : '', t.pinned ? 'P' : '', t._discarded ? 'D' : ''].join('|')).join(';;');
   if (sig === tabsSig) return;
   tabsSig = sig;
   const enterId = (tabs.find((t) => t._enter) || {}).id || '';
   tabs.forEach((t) => { t._enter = false; });
   tabsEl.innerHTML = tabs.map((t) => `
-    <div class="tab ${t.id === activeId ? 'active' : ''} ${t.loading ? 'loading' : ''} ${t.id === enterId ? 'tab-enter' : ''}" role="tab" data-tab="${t.id}" title="${esc(t.title)}">
+    <div class="tab ${t.id === activeId ? 'active' : ''} ${t.loading ? 'loading' : ''} ${t.id === enterId ? 'tab-enter' : ''} ${t.pinned ? 'pinned' : ''} ${t._discarded ? 'discarded' : ''}" role="tab" data-tab="${t.id}" title="${esc(t.title)}">
       ${tabIconHTML(t)}<span class="tab-title">${esc(t.title || 'New Tab')}</span>
       <button class="tab-close" data-close="${t.id}" title="Close tab" aria-label="Close tab">${I.close}</button>
     </div>`).join('');
   $$('.tab', tabsEl).forEach((el) => {
     el.addEventListener('click', (e) => { if (!e.target.closest('[data-close]')) activateTab(el.dataset.tab); });
     el.addEventListener('auxclick', (e) => { if (e.button === 1) closeTab(tabs.find((t) => t.id === el.dataset.tab)); });
+    let hoverTimer = null;
+    el.addEventListener('mouseenter', () => {
+      const tab = tabs.find((x) => x.id === el.dataset.tab);
+      if (!tab || tab.id === activeId) return;
+      hoverTimer = setTimeout(() => showTabPreview(tab, el.getBoundingClientRect()), 450);
+    });
+    el.addEventListener('mouseleave', () => { clearTimeout(hoverTimer); hideTabPreview(); });
+    el.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const tab = tabs.find((x) => x.id === el.dataset.tab);
+      if (tab) showTabMenu(tab, e.clientX, e.clientY);
+    });
   });
   $$('[data-close]', tabsEl).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); closeTab(tabs.find((t) => t.id === b.dataset.close)); }));
   positionTabIndicator();
@@ -575,10 +752,39 @@ function updateGreeting(scope = document) {
   const dateStr = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   $$('.nt-date', scope).forEach((el) => { el.textContent = dateStr; });
   $$('.nt-greet', scope).forEach((el) => { el.textContent = greetingFor(now); });
+  $$('.nt-clock', scope).forEach((el) => { el.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); });
+  const hh = (now.getHours() % 12) + now.getMinutes() / 60;
+  const mm = now.getMinutes() + now.getSeconds() / 60;
+  const ss = now.getSeconds();
+  $$('.hand-h', scope).forEach((el) => { el.style.transform = `rotate(${hh * 30}deg)`; });
+  $$('.hand-m', scope).forEach((el) => { el.style.transform = `rotate(${mm * 6}deg)`; });
+  $$('.hand-s', scope).forEach((el) => { el.style.transform = `rotate(${ss * 6}deg)`; });
 }
 setInterval(() => { if (!document.hidden) updateGreeting(); }, 30000);
 
+// Auto-discard: unload background web tabs idle for 15+ minutes (reloads on return).
+setInterval(() => {
+  if (!settings.discardTabs || document.hidden) return;
+  const now = Date.now();
+  let changed = false;
+  for (const t of tabs) {
+    if (t.kind === 'web' && t.id !== activeId && !t.pinned && !t._discarded && t._lastActive && now - t._lastActive > 15 * 60 * 1000) {
+      t._discarded = true; changed = true;
+      try { if (t.wv && t.wv.loadURL) t.wv.loadURL('about:blank'); else if (t.wv) t.wv.setAttribute('src', 'about:blank'); } catch {}
+    }
+  }
+  if (changed) renderTabs();
+}, 60000);
+
 /* ------------------------------------------------------------------ internal pages */
+function fmtRate(bps) { return bps > 0 ? `${fmtBytes(bps)}/s` : ''; }
+function fmtDayLabel(t) {
+  const d = new Date(t); const now = new Date();
+  if (d.toDateString() === now.toDateString()) return 'Today';
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+}
 function fmtTime(t) {
   const d = new Date(t), now = new Date();
   const sameDay = d.toDateString() === now.toDateString();
@@ -645,6 +851,7 @@ function renderImageViewer(tab) {
   const openOriginal = () => { if (api) api.shell.openExternal(tab.url); else window.open(tab.url, '_blank', 'noopener'); };
   img.onload = () => {
     iv.natW = img.naturalWidth || 1;
+    iv.pausedImg = null;
     iv.natH = img.naturalHeight || 1;
     if (errBox) errBox.hidden = true;
     img.style.display = '';
@@ -670,20 +877,59 @@ function renderImageViewer(tab) {
   stage.onpointerdown = (e) => {
     if (e.target.closest('button')) return;
     viewer.focus({ preventScroll: true });
-    iv.drag = { x: e.clientX, y: e.clientY, ox: iv.x, oy: iv.y };
+    iv.pointers = iv.pointers || new Map();
+    iv.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    iv.down = { x: e.clientX, y: e.clientY, t: Date.now() };
     try { stage.setPointerCapture(e.pointerId); } catch {}
+    if (iv.pointers.size === 2) {
+      const pts = [...iv.pointers.values()];
+      iv.pinch = { dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), scale: iv.scale };
+      iv.drag = null;
+    } else {
+      iv.drag = { x: e.clientX, y: e.clientY, ox: iv.x, oy: iv.y };
+    }
     stage.classList.add('dragging');
     animate(false);
   };
   stage.onpointermove = (e) => {
+    if (iv.pointers && iv.pointers.has(e.pointerId)) iv.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (iv.pinch && iv.pointers && iv.pointers.size === 2) {
+      const pts = [...iv.pointers.values()];
+      const r = stage.getBoundingClientRect();
+      const mx = (pts[0].x + pts[1].x) / 2 - r.left;
+      const my = (pts[0].y + pts[1].y) / 2 - r.top;
+      const nd = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      zoomTo(iv.pinch.scale * (nd / (iv.pinch.dist || 1)), mx, my, false);
+      return;
+    }
     if (!iv.drag) return;
     iv.x = iv.drag.ox + (e.clientX - iv.drag.x);
     iv.y = iv.drag.oy + (e.clientY - iv.drag.y);
     clampPan(); apply();
   };
-  const endDrag = () => { iv.drag = null; stage.classList.remove('dragging'); };
+  const endDrag = (e) => {
+    if (iv.pointers && e && e.pointerId != null) iv.pointers.delete(e.pointerId);
+    if (iv.pointers && iv.pointers.size < 2) iv.pinch = null;
+    if (!iv.pointers || iv.pointers.size === 0) { iv.drag = null; stage.classList.remove('dragging'); }
+  };
   stage.onpointerup = endDrag;
   stage.onpointercancel = endDrag;
+  stage.onclick = (e) => {
+    if (e.target.closest('button') || !iv.down) return;
+    const moved = Math.hypot(e.clientX - iv.down.x, e.clientY - iv.down.y);
+    if (moved > 6 || Date.now() - iv.down.t > 400) return;
+    if (!/\.(gif|webp|avif)(\?|#|$)/i.test(tab.url)) return;
+    try {
+      if (iv.pausedImg) { img.src = tab.url; iv.pausedImg = null; }
+      else {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || 1; canvas.height = img.naturalHeight || 1;
+        canvas.getContext('2d').drawImage(img, 0, 0);
+        img.src = canvas.toDataURL('image/png');
+        iv.pausedImg = tab.url;
+      }
+    } catch {}
+  };
   stage.ondblclick = (e) => {
     if (!iv.natW) return;
     const r = stage.getBoundingClientRect();
@@ -709,6 +955,11 @@ function renderImageViewer(tab) {
         else viewer.requestFullscreen();
       } catch {}
     } else if (act === 'open') openOriginal();
+    else if (act === 'similar') {
+      const sq = imageName(tab.url).replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+      if (sq) createTab({ kind: 'search', url: `byazen://search?q=${encodeURIComponent(sq)}`, title: `${sq} — ByAzen Search`, query: sq, searchMode: 'images' });
+      else toast('Could not derive a search from this file name');
+    }
     else if (act === 'download') downloadFile(tab.url);
     else if (act === 'copyimage') copyImageToClipboard(tab.url).then((ok) => toast(ok ? 'Image copied to clipboard' : 'Copy failed — try Open original'));
     else if (act === 'copy') {
@@ -731,6 +982,280 @@ function renderImageViewer(tab) {
   }
 }
 
+/* ------------------------------------------------------- page media acts */
+function printActive() {
+  const tab = activeTab();
+  if (!tab) return;
+  try {
+    if (tab.wv && tab.wv.print) { tab.wv.print(); return; }
+    if (tab.wv) {
+      const wc = tab.wv.getWebContents && tab.wv.getWebContents();
+      if (wc && wc.print) { wc.print(); return; }
+    }
+    if (tab.frame && tab.frame.contentWindow) { tab.frame.contentWindow.print(); return; }
+  } catch {}
+  toast('Print is not available for this page here');
+}
+
+async function savePageHtml() {
+  const tab = activeTab();
+  if (!tab || tab.kind !== 'web' || !tab.wv || !tab.wv.executeJavaScript) { toast('Save page as HTML works on web pages in the desktop app'); return; }
+  try {
+    const html = await tab.wv.executeJavaScript('document.documentElement.outerHTML');
+    const blob = new Blob([html], { type: 'text/html' });
+    const name = `${(tab.title || hostOf(tab.url) || 'page').replace(/[<>:"/\\|?*\s]+/g, '-').slice(0, 60)}.html`;
+    const obj = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = obj; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(obj), 5000);
+    toast('Page saved as HTML');
+  } catch { toast('Could not save this page'); }
+}
+
+async function floatVideo() {
+  const tab = activeTab();
+  if (!tab || tab.kind !== 'web' || !tab.wv || !tab.wv.executeJavaScript) { toast('Float video works on web pages in the desktop app'); return; }
+  try {
+    const ok = await tab.wv.executeJavaScript(`(() => { const v = document.querySelector('video'); if (!v) return false; if (document.pictureInPictureElement) return true; return v.requestPictureInPicture().then(() => true).catch(() => false); })()`);
+    toast(ok ? 'Video floating' : 'No video found on this page');
+  } catch { toast('Could not float video here'); }
+}
+
+async function cyclePlaybackRate() {
+  const tab = activeTab();
+  if (!tab || tab.kind !== 'web' || !tab.wv || !tab.wv.executeJavaScript) { toast('Playback speed works on web pages in the desktop app'); return; }
+  try {
+    const rate = await tab.wv.executeJavaScript(`(() => { const vids = [...document.querySelectorAll('video')]; if (!vids.length) return 0; const rates = [1, 1.5, 2, 0.5]; const cur = vids[0].playbackRate || 1; const next = rates[(rates.indexOf(cur) + 1) % rates.length] || 1; vids.forEach((v) => { v.playbackRate = next; }); return next; })()`);
+    toast(rate ? `Playback speed ${rate}x` : 'No video on this page');
+  } catch { toast('Could not change speed'); }
+}
+
+async function downloadAllImages() {
+  const tab = activeTab();
+  if (!tab || tab.kind !== 'web' || !tab.wv || !tab.wv.executeJavaScript) { toast('Download all images works on web pages in the desktop app'); return; }
+  try {
+    const urls = await tab.wv.executeJavaScript(`[...new Set([...document.images].map((i) => i.src).filter((s) => /^https?:/.test(s)))].slice(0, 30)`);
+    if (!urls || !urls.length) { toast('No images found on this page'); return; }
+    for (const u of urls) { await downloadFile(u); }
+    toast(`Downloading ${urls.length} image(s)…`);
+  } catch { toast('Could not collect images from this page'); }
+}
+
+/* ------------------------------------------------------------ reader mode */
+async function openReader() {
+  const tab = activeTab();
+  if (!tab) return;
+  if (tab.kind === 'reader') return;
+  if (tab.kind === 'image') { toast('Reader mode works on articles'); return; }
+  const extract = `(() => {
+    const sels = ['article', 'main', '[role="main"]', '.post-content', '.article', '.entry-content', 'body'];
+    let root = document.body;
+    for (const s of sels) { const el = document.querySelector(s); if (el && el.innerText && el.innerText.length > 600) { root = el; break; } }
+    const seen = new Set(); const blocks = [];
+    for (const el of root.querySelectorAll('p, h1, h2, h3, blockquote, li')) {
+      const txt = (el.innerText || '').trim().replace(/\s+/g, ' ');
+      if (txt.length > 40 && !seen.has(txt)) { seen.add(txt); blocks.push(txt); }
+      if (blocks.length >= 300) break;
+    }
+    return { title: document.title, blocks };
+  })()`;
+  let data = null;
+  try {
+    if (tab.wv && tab.wv.executeJavaScript) data = await tab.wv.executeJavaScript(extract);
+    else if (tab.frame) { try { data = tab.frame.contentWindow.eval(extract); } catch {} }
+  } catch {}
+  if (!data || !data.blocks || !data.blocks.length) { toast('No readable text found on this page'); return; }
+  const rt = createTab({ kind: 'reader', url: `byazen://reader?u=${encodeURIComponent(tab.url)}`, title: data.title || 'Reader', query: tab.url });
+  rt._reader = { title: data.title, blocks: data.blocks, url: tab.url };
+  renderReaderPage(rt);
+}
+
+function renderReaderPage(tab) {
+  const rd = tab._reader;
+  const inner = $('.page-inner', tab.el);
+  if (!inner) return;
+  if (!rd) {
+    inner.innerHTML = `<div class="empty-state">${I.book}<br>Reader is empty.<br>Open an article and press the Reader button.</div>`;
+    return;
+  }
+  tab._rdSize = tab._rdSize || 18;
+  tab._rdTheme = tab._rdTheme || 'dark';
+  inner.innerHTML = `<div class="reader ${tab._rdTheme === 'light' ? 'rd-light' : ''}">
+    <div class="reader-bar">
+      <button class="btn" data-rd="smaller" title="Smaller text">A−</button>
+      <button class="btn" data-rd="bigger" title="Larger text">A+</button>
+      <button class="btn" data-rd="theme">${tab._rdTheme === 'light' ? 'Dark' : 'Light'}</button>
+      <button class="btn" data-rd="save">${I.bookmark} Reading list</button>
+      <button class="btn" data-rd="original">${I.external} Original</button>
+    </div>
+    <h1 class="reader-title">${esc(rd.title || 'Reader')}</h1>
+    <div class="reader-body" style="font-size:${tab._rdSize}px">${rd.blocks.map((b) => `<p>${esc(b)}</p>`).join('')}</div>
+  </div>`;
+  const body = $('.reader-body', tab.el);
+  const bar = $('.reader-bar', tab.el);
+  if (bar) bar.onclick = (e) => {
+    const b = e.target.closest('[data-rd]');
+    if (!b) return;
+    const act = b.dataset.rd;
+    if (act === 'smaller') { tab._rdSize = Math.max(14, tab._rdSize - 2); if (b) { /* noop */ } if (body) body.style.fontSize = `${tab._rdSize}px`; }
+    else if (act === 'bigger') { tab._rdSize = Math.min(26, tab._rdSize + 2); if (body) body.style.fontSize = `${tab._rdSize}px`; }
+    else if (act === 'theme') { tab._rdTheme = tab._rdTheme === 'light' ? 'dark' : 'light'; renderReaderPage(tab); }
+    else if (act === 'save') addToReading(rd.url, rd.title);
+    else if (act === 'original') navigateInput(rd.url, tab);
+    else if (act === 'copy') copyText(rd.blocks.join('\n\n')).then((ok) => { if (ok) toast('Article text copied'); });
+  };
+}
+
+/* -------------------------------------------------------------- trackers */
+async function openTrackers() {
+  const tab = activeTab();
+  if (!tab || tab.kind !== 'web') { toast('Open a web page first, then press the shield'); return; }
+  let urls = [];
+  try {
+    if (tab.wv && tab.wv.executeJavaScript) urls = await tab.wv.executeJavaScript(`performance.getEntriesByType('resource').map((r) => r.name)`);
+    else if (tab.frame) { try { urls = tab.frame.contentWindow.performance.getEntriesByType('resource').map((r) => r.name); } catch {} }
+  } catch {}
+  const own = hostOf(tab.url);
+  const counts = new Map();
+  for (const u of (urls || [])) {
+    try {
+      const h = new URL(u).hostname;
+      if (h && h !== own) counts.set(h, (counts.get(h) || 0) + 1);
+    } catch {}
+  }
+  const list = [...counts.entries()].map(([domain, count]) => ({ domain, count })).sort((a, b) => b.count - a.count);
+  const t = openPage('trackers');
+  t._trackers = { url: tab.url, own, list };
+  renderTrackersPage(t);
+}
+
+function renderTrackersPage(tab) {
+  const data = tab._trackers;
+  pageShell(tab, {
+    title: 'Trackers',
+    sub: data ? `${data.list.length} third-party domain(s) seen on ${data.own || 'this page'} — known ad/tracker hosts are blocked by the built-in filter.` : 'Open a web page, then press the shield button in the toolbar.',
+    body: `<div class="row-list">${data && data.list.length ? data.list.map((x) => `
+      <div class="row" style="cursor:default">
+        <span class="row-icon">${I.shield}</span>
+        <span class="row-main"><span class="row-title">${esc(x.domain)}</span><span class="row-sub">${x.count} request(s)</span></span>
+      </div>`).join('') : `<div class="empty-state">${I.shield}<br>No third-party requests detected on this page.</div>`}</div>`,
+  });
+}
+
+/* -------------------------------------------------------- task manager */
+function fmtMem(v) {
+  const n = +v || 0;
+  if (n <= 0) return '—';
+  return n > 5000000 ? `${Math.round(n / 1048576)} MB` : `${Math.round(n / 1024)} MB`;
+}
+
+function renderTasksPage(tab) {
+  clearInterval(tab._taskTimer);
+  pageShell(tab, {
+    title: 'Task Manager',
+    sub: 'Live CPU and memory per process. End a stuck renderer without closing ByAzen.',
+    sub2disabled: true,
+    body: `<div class="row-list" id="taskList"></div>`,
+  });
+  const render = async () => {
+    if (tab.id !== activeId || !tab.el.isConnected) { clearInterval(tab._taskTimer); return; }
+    const list = api && api.app && api.app.metrics ? await api.app.metrics().catch(() => []) : [];
+    const el = $('#taskList', tab.el);
+    if (!el) return;
+    el.innerHTML = list.length ? list.map((m) => `
+      <div class="row" style="cursor:default">
+        <span class="row-icon">${I.activity}</span>
+        <span class="row-main"><span class="row-title">${esc(m.name || 'Process')}</span><span class="row-sub">${esc(m.type || '')} · PID ${esc(String(m.pid))}</span></span>
+        <span class="row-meta">CPU ${esc(String(m.cpu))}%<br>${fmtMem(m.mem)}</span>
+        ${m.type !== 'Browser' ? `<span class="row-actions"><button class="mini-btn" data-kill="${esc(String(m.pid))}" title="End process">${I.close}</button></span>` : ''}
+      </div>`).join('')
+      : `<div class="empty-state">${I.activity}<br>Process metrics are available in the desktop app.</div>`;
+    $$('[data-kill]', el).forEach((b) => b.addEventListener('click', async () => {
+      const ok = api.app.killProcess && (await api.app.killProcess(Number(b.dataset.kill)).catch(() => false));
+      toast(ok ? 'Process ended' : 'Could not end that process');
+      render();
+    }));
+  };
+  render();
+  tab._taskTimer = setInterval(render, 2000);
+}
+
+/* --------------------------------------------------------- reading list */
+function renderReadingPage(tab) {
+  pageShell(tab, {
+    title: 'Reading List',
+    sub: reading.length ? `${reading.length} saved article(s) — stored locally, offline-friendly.` : 'Save articles with Ctrl+Shift+D or from Reader mode.',
+    body: `<div class="row-list" id="readingList"></div>`,
+  });
+  const listEl = $('#readingList', tab.el);
+  listEl.innerHTML = reading.length ? reading.map((r, i) => `
+    <div class="row" data-url="${esc(r.url)}" title="${esc(r.url)}">${''}
+      <span class="row-icon">${favImg(r.url)}</span>
+      <span class="row-main"><span class="row-title" ${r.done ? 'style="text-decoration:line-through;color:var(--muted)"' : ''}>${esc(r.title || r.url)}</span><span class="row-sub">${esc(r.url)} · ${fmtTime(r.addedAt)}</span></span>
+      <span class="row-actions">
+        <button class="mini-btn" data-done="${i}" title="${r.done ? 'Mark read / unread' : 'Mark read'}" aria-label="Toggle read">${I.check}</button>
+        <button class="mini-btn" data-del="${i}" title="Remove" aria-label="Remove">${I.close}</button>
+      </span>
+    </div>`).join('')
+    : `<div class="empty-state">${I.list}<br>Nothing saved yet.<br>Press Ctrl+Shift+D on an article.</div>`;
+  $$('.row', listEl).forEach((row) => row.addEventListener('click', (e) => { if (!e.target.closest('[data-done],[data-del]')) navigateInput(row.dataset.url); }));
+  $$('[data-done]', listEl).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const item = reading[Number(b.dataset.done)]; if (item) { item.done = !item.done; save(); renderReadingPage(tab); } }));
+  $$('[data-del]', listEl).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); reading.splice(Number(b.dataset.del), 1); save(); renderReadingPage(tab); toast('Removed from reading list'); }));
+}
+
+/* ------------------------------------------------------- slideshow */
+function openSlideshow(list) {
+  const items = (list || []).filter((r) => r.image);
+  if (!items.length) { toast('No images to show'); return; }
+  let idx = 0; let playing = true; let timer = null;
+  const box = document.createElement('div');
+  box.className = 'slideshow';
+  box.innerHTML = `<img class="ss-img" alt="">
+    <div class="ss-bar">
+      <button data-ss="prev" title="Previous (←)" aria-label="Previous">${I.back}</button>
+      <button data-ss="play" title="Pause (Space)" aria-label="Play or pause">${I.pause}</button>
+      <button data-ss="next" title="Next (→)" aria-label="Next">${I.forward}</button>
+      <span class="ss-count"></span>
+      <span class="ss-sep"></span>
+      <button data-ss="open" title="Open current image" aria-label="Open image">${I.external}</button>
+      <button data-ss="close" title="Close (Esc)" aria-label="Close">${I.close}</button>
+    </div>`;
+  document.body.appendChild(box);
+  const img = $('.ss-img', box);
+  const count = $('.ss-count', box);
+  const show = () => { img.src = items[idx].image; if (count) count.textContent = `${idx + 1} / ${items.length}`; };
+  const stop = () => { clearInterval(timer); timer = null; };
+  const play = () => { stop(); timer = setInterval(() => { idx = (idx + 1) % items.length; show(); }, 3000); };
+  const togglePlay = () => {
+    playing = !playing;
+    const b = $('[data-ss="play"]', box);
+    if (b) b.innerHTML = playing ? I.pause : I.play;
+    if (b) b.title = playing ? 'Pause (Space)' : 'Play (Space)';
+    if (playing) play(); else stop();
+  };
+  const close = () => { stop(); document.removeEventListener('keydown', onKey, true); box.remove(); };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'ArrowRight') { idx = (idx + 1) % items.length; show(); }
+    else if (e.key === 'ArrowLeft') { idx = (idx - 1 + items.length) % items.length; show(); }
+    else if (v.key === ' ') { e.preventDefault(); togglePlay(); }
+  };
+  box.addEventListener('click', (e) => {
+    if (e.target === img) { idx = (idx + 1) % items.length; show(); return; }
+    const b = e.target.closest('[data-ss]');
+    if (!b) return;
+    const act = b.dataset.ss;
+    if (act === 'next') { idx = (idx + 1) % items.length; show(); }
+    else if (act === 'prev') { idx = (idx - 1 + items.length) % items.length; show(); }
+    else if (act === 'play') togglePlay();
+    else if (act === 'close') close();
+    else if (act === 'open') openInputInNewTab(items[idx].image);
+  });
+  document.addEventListener('keydown', onKey, true);
+  show(); play();
+}
+
 function renderPage(tab) {
   if (!tab || tab.kind === 'web' || tab.kind === 'newtab') return;
   if (tab.kind === 'image') return renderImageViewer(tab);
@@ -740,20 +1265,39 @@ function renderPage(tab) {
   if (tab.kind === 'settings') return renderSettingsPage(tab);
   if (tab.kind === 'about') return renderAboutPage(tab);
   if (tab.kind === 'search') return renderSearchPage(tab);
+  if (tab.kind === 'reader') return renderReaderPage(tab);
+  if (tab.kind === 'trackers') return renderTrackersPage(tab);
+  if (tab.kind === 'tasks') return renderTasksPage(tab);
+  if (tab.kind === 'reading') return renderReadingPage(tab);
 }
 
 function renderHistoryPage(tab) {
   pageShell(tab, {
     title: 'History', sub: history.length ? `${history.length} visited page${history.length === 1 ? '' : 's'} — stored only on this device` : 'Pages you visit will appear here.',
     actions: history.length ? `<button class="btn danger" id="clearHistoryBtn">${I.trash} Clear history</button>` : '',
-    body: `<div class="page-search">${I.search}<input id="historySearch" type="text" placeholder="Search history" value="${esc(tab.pageQuery || '')}" spellcheck="false"></div><div class="row-list" id="historyList"></div>`,
+    body: `<div class="page-search">${I.search}<input id="historySearch" type="text" placeholder="Search history" value="${esc(tab.pageQuery || '')}" spellcheck="false"></div><div class="chip-row" id="historyChips"></div><div class="row-list" id="historyList"></div>`,
   });
+  function renderChips() {
+    const counts = new Map();
+    history.forEach((h) => { const dom = hostOf(h.url); if (dom) counts.set(dom, (counts.get(dom) || 0) + 1); });
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const box = $('#historyChips', tab.el);
+    if (!box) return;
+    box.innerHTML = top.length
+      ? `<button class="chip ${!tab.pageDomain ? 'active' : ''}" data-domain="">All domains</button>` + top.map(([dom, c]) => `<button class="chip ${tab.pageDomain === dom ? 'active' : ''}" data-domain="${esc(dom)}">${esc(dom.replace(/^www\./, ''))} · ${c}</button>`).join('')
+      : '';
+    $$('.chip', box).forEach((ch) => ch.addEventListener('click', () => { tab.pageDomain = ch.dataset.domain || ''; renderChips(); renderList(); }));
+  }
   const renderList = () => {
     const q = (tab.pageQuery || '').toLowerCase();
-    const list = history.filter((h) => !q || h.title.toLowerCase().includes(q) || h.url.toLowerCase().includes(q));
+    const list = history.filter((h) => (!q || h.title.toLowerCase().includes(q) || h.url.toLowerCase().includes(q)) && (!tab.pageDomain || hostOf(h.url) === tab.pageDomain));
+    let lastDay = '';
     $('#historyList', tab.el).innerHTML = list.length ? list.map((h, pos) => {
       const idx = history.indexOf(h);
-      return `<div class="row" style="animation:viewIn .3s ${Math.min(pos * 30, 240)}ms backwards" data-url="${esc(h.url)}" title="${esc(h.url)}">
+      const dayKey = new Date(h.time).toDateString();
+      const sep = dayKey === lastDay ? '' : `<div class="day-sep">${esc(fmtDayLabel(h.time))}</div>`;
+      lastDay = dayKey;
+      return sep + `<div class="row" style="animation:viewIn .3s ${Math.min(pos * 30, 240)}ms backwards" data-url="${esc(h.url)}" title="${esc(h.url)}">
         <span class="row-icon">${favImg(h.url)}</span>
         <span class="row-main"><span class="row-title">${esc(h.title || h.url)}</span><span class="row-sub">${esc(h.url)}</span></span>
         <span class="row-meta">${fmtTime(h.time)}</span>
@@ -774,6 +1318,7 @@ function renderHistoryPage(tab) {
     }));
   };
   renderList();
+  renderChips();
   const input = $('#historySearch', tab.el);
   input.addEventListener('input', () => { tab.pageQuery = input.value; renderList(); });
   const clearBtn = $('#clearHistoryBtn', tab.el);
@@ -783,63 +1328,161 @@ function renderHistoryPage(tab) {
 function renderBookmarksPage(tab) {
   pageShell(tab, {
     title: 'Bookmarks', sub: bookmarks.length ? `${bookmarks.length} saved page${bookmarks.length === 1 ? '' : 's'}` : 'Press Ctrl+D on any page to save it here.',
-    body: `<div class="row-list" id="bmList"></div>`,
+    actions: `<span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+      <button class="btn" id="bmExport">${I.download} Export</button>
+      <button class="btn" id="bmImport">${I.external} Import</button>
+      <button class="btn" id="bmCheck">${I.check} Check links</button>
+      <button class="btn" id="bmDup">${I.copy} Duplicates</button>
+      <select class="select" id="bmSort" aria-label="Sort bookmarks">
+        <option value="added" ${tab._bmSort === 'added' || !tab._bmSort ? 'selected' : ''}>Recently added</option>
+        <option value="title" ${tab._bmSort === 'title' ? 'selected' : ''}>Title A–Z</option>
+        <option value="domain" ${tab._bmSort === 'domain' ? 'selected' : ''}>Domain</option>
+        <option value="recent" ${tab._bmSort === 'recent' ? 'selected' : ''}>Recently opened</option>
+      </select></span>`,
+    body: `<input type="file" id="bmImportFile" accept="application/json,.json" hidden><div class="row-list" id="bmList"></div>`,
   });
   const listEl = $('#bmList', tab.el);
-  listEl.innerHTML = bookmarks.length ? bookmarks.map((b, i) => `
+  const sortedView = () => {
+    const arr = bookmarks.map((b, i) => ({ b, i }));
+    const mode = tab._bmSort || 'added';
+    if (mode === 'title') arr.sort((x, y) => x.b.title.localeCompare(y.b.title));
+    else if (mode === 'domain') arr.sort((x, y) => hostOf(x.b.url).localeCompare(hostOf(y.b.url)));
+    else if (mode === 'recent') arr.sort((x, y) => (y.b.lastOpened || 0) - (x.b.lastOpened || 0));
+    return arr;
+  };
+  const renderList = () => {
+    const view = sortedView();
+    listEl.innerHTML = view.length ? view.map(({ b, i }) => `
     <div class="row" style="animation:viewIn .3s ${Math.min(i * 30, 240)}ms backwards" data-url="${esc(b.url)}" title="${esc(b.url)}">
       <span class="row-icon">${favImg(b.url)}</span>
-      <span class="row-main"><span class="row-title">${esc(b.title || b.url)}</span><span class="row-sub">${esc(b.url)}</span></span>
+      <span class="row-main"><span class="row-title">${esc(b.title || b.url)}${b.lastOpened ? ' <span class="opened-dot" title="Opened before"></span>' : ''}${tab._broken && tab._broken.has(b.url) ? ' <span class="broken-badge">broken?</span>' : ''}</span><span class="row-sub">${esc(b.url)}${b.addedAt ? ' · ' + fmtTime(b.addedAt) : ''}</span></span>
       <span class="row-actions"><button class="mini-btn" data-copy="${i}" title="Copy link" aria-label="Copy link">${I.copy}</button><button class="mini-btn" data-del="${i}" title="Remove bookmark">${I.close}</button></span>
     </div>`).join('')
     : `<div class="empty-state">${I.bookmark}<br>No bookmarks yet.<br>Open a page and press Ctrl+D.</div>`;
-  $$('.row', listEl).forEach((row) => row.addEventListener('click', (e) => { if (!e.target.closest('[data-del]')) navigateInput(row.dataset.url); }));
-  $$('[data-copy]', listEl).forEach((b) => b.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    const bkm = bookmarks[Number(b.dataset.copy)];
-    if (bkm && (await copyText(bkm.url))) toast('Link copied');
-  }));
-  $$('[data-del]', listEl).forEach((b) => b.addEventListener('click', (e) => {
-    e.stopPropagation(); bookmarks.splice(Number(b.dataset.del), 1); save(); renderChrome(); renderPage(tab); toast('Bookmark removed');
-  }));
+    $$('.row', listEl).forEach((row) => row.addEventListener('click', (e) => { if (!e.target.closest('[data-del],[data-copy]')) navigateInput(row.dataset.url); }));
+    $$('[data-copy]', listEl).forEach((b) => b.addEventListener('click', async (e) => { e.stopPropagation(); const bkm = bookmarks[Number(b.dataset.copy)]; if (bkm && (await copyText(bkm.url))) toast('Link copied'); }));
+    $$('[data-del]', listEl).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); bookmarks.splice(Number(b.dataset.del), 1); save(); renderChrome(); renderList(); toast('Bookmark removed'); }));
+  };
+  renderList();
+  const sortSel = $('#bmSort', tab.el);
+  if (sortSel) sortSel.addEventListener('change', () => { tab._bmSort = sortSel.value; renderList(); });
+  const exportBtn = $('#bmExport', tab.el);
+  if (exportBtn) exportBtn.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(bookmarks, null, 2)], { type: 'application/json' });
+    const obj = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = obj; a.download = 'byazen-bookmarks.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(obj), 5000);
+    toast('Bookmarks exported');
+  });
+  const importBtn = $('#bmImport', tab.el);
+  const importFile = $('#bmImportFile', tab.el);
+  if (importBtn && importFile) importBtn.addEventListener('click', () => importFile.click());
+  if (importFile) importFile.addEventListener('change', async () => {
+    const file = importFile.files && importFile.files[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.bookmarks) ? parsed.bookmarks : []);
+      let added = 0;
+      for (const item of arr) {
+        if (item && /^https?:\/\//i.test(item.url || '') && !bookmarks.some((b) => b.url === item.url)) {
+          bookmarks.unshift({ url: item.url, title: String(item.title || item.url), addedAt: Number(item.addedAt) || Date.now(), lastOpened: Number(item.lastOpened) || 0 });
+          added += 1;
+        }
+      }
+      save(); renderChrome(); renderList();
+      toast(added ? `Imported ${added} bookmark(s)` : 'Nothing new to import');
+    } catch { toast('Could not import that file'); }
+    importFile.value = '';
+  });
+  const checkBtn = $('#bmCheck', tab.el);
+  if (checkBtn) checkBtn.addEventListener('click', async () => {
+    if (!api || !api.links) { toast('Link checking works in the desktop app'); return; }
+    if (!bookmarks.length) { toast('No bookmarks to check'); return; }
+    const old = checkBtn.innerHTML;
+    checkBtn.disabled = true; checkBtn.textContent = 'Checking…';
+    const res = await api.links.check(bookmarks.map((b) => b.url)).catch(() => null);
+    checkBtn.disabled = false; checkBtn.innerHTML = old;
+    if (!res) { toast('Link check failed'); return; }
+    tab._broken = new Set(Object.entries(res).filter(([, s]) => s === 0 || s >= 400).map(([u]) => u));
+    renderList();
+    toast(tab._broken.size ? `${tab._broken.size} of ${bookmarks.length} bookmark(s) look broken` : 'All bookmarks responded OK');
+  });
+  const dupBtn = $('#bmDup', tab.el);
+  if (dupBtn) dupBtn.addEventListener('click', () => {
+    const seen = new Set(); let dupes = 0;
+    for (const b of bookmarks) { if (seen.has(b.url)) dupes += 1; else seen.add(b.url); }
+    if (!dupes) { toast('No duplicate bookmarks'); return; }
+    confirmModal(`Remove ${dupes} duplicate(s)?`, 'Bookmarks pointing to the same URL will be merged, keeping the first copy of each.', 'Remove duplicates', () => {
+      const keep = new Set();
+      bookmarks = bookmarks.filter((b) => { if (keep.has(b.url)) return false; keep.add(b.url); return true; });
+      save(); renderChrome(); renderList();
+      toast(`${dupes} duplicate(s) removed`);
+    });
+  });
 }
 
 function renderDownloadsPage(tab) {
   pageShell(tab, {
     title: 'Downloads', sub: 'Files you download in ByAzen.',
-    actions: downloadsCache.length ? `<button class="btn" id="clearDlBtn">Clear finished</button>` : '',
-    body: `<div class="row-list" id="dlList"></div>`,
+    actions: `<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="pauseAllBtn">${I.pause} Pause all</button><button class="btn" id="resumeAllBtn">${I.play} Resume all</button>${downloadsCache.length ? `<button class="btn" id="clearDlBtn">Clear finished</button>` : ''}</span>`,
+    body: `<div class="page-search">${I.search}<input id="dlSearch" type="text" placeholder="Search downloads" value="${esc(tab.pageQuery || '')}" spellcheck="false"></div><div class="row-list" id="dlList"></div>`,
   });
   const renderList = () => {
     const listEl = $('#dlList', tab.el);
     if (!listEl) return;
-    listEl.innerHTML = downloadsCache.length ? downloadsCache.map((d) => {
+    const q = (tab.pageQuery || '').toLowerCase();
+    const items = q ? downloadsCache.filter((d) => `${d.filename || ''} ${d.url || ''} ${d.savePath || ''}`.toLowerCase().includes(q)) : downloadsCache;
+    listEl.innerHTML = items.length ? items.map((d) => {
       const pct = d.total ? Math.min(100, Math.round((d.received / d.total) * 100)) : 0;
-      const state = d.state === 'completed' ? 'Completed' : d.state === 'progressing' ? `Downloading… ${pct}%` : d.state;
+      const nowMs = Date.now();
+      const prev = dlPrev.get(d.id);
+      const rate = prev && nowMs > prev.t ? Math.max(0, (d.received - prev.bytes) / ((nowMs - prev.t) / 1000)) : 0;
+      if (d.state === 'progressing') dlPrev.set(d.id, { t: nowMs, bytes: d.received });
+      const eta = rate > 0 && d.total > d.received ? ` · ~${Math.ceil((d.total - d.received) / rate)}s` : '';
+      const state = d.state === 'completed' ? 'Completed' : d.state === 'progressing' ? `Downloading… ${pct}%${rate ? `<br>${fmtRate(rate)}${eta}` : ''}` : d.state;
       return `<div class="row" style="cursor:default">
-        <span class="row-icon">${I.download}</span>
+        <span class="row-icon">${d.savePath && /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(d.savePath) ? `<img src="${esc(fileUrl(d.savePath))}" alt="">` : I.download}</span>
         <span class="row-main"><span class="row-title">${esc(d.filename || 'Download')}</span>
         <span class="row-sub">${esc(d.savePath || d.url || '')}</span>
         ${d.state === 'progressing' ? `<span class="progress"><span class="progress-bar" style="width:${pct}%"></span></span>` : ''}
         </span>
         <span class="row-meta">${state}<br>${fmtBytes(d.received)}${d.total ? ' / ' + fmtBytes(d.total) : ''}</span>
         <span class="row-actions">
-          ${d.state === 'completed' ? `<button class="mini-btn" data-open="${esc(d.id)}" title="Open file">${I.external}</button><button class="mini-btn" data-reveal="${esc(d.id)}" title="Show in folder">${I.folder}</button>` : ''}
+          ${d.state === 'completed' ? `<button class="mini-btn" data-open="${esc(d.id)}" title="Open file">${I.external}</button><button class="mini-btn" data-reveal="${esc(d.id)}" title="Show in folder">${I.folder}</button><button class="mini-btn" data-delfile="${esc(d.id)}" title="Delete file (moves to trash)">${I.trash}</button>` : ''}
+          ${d.state === 'progressing' ? `<button class="mini-btn" data-pause="${esc(d.id)}" title="Pause">${I.pause}</button><button class="mini-btn" data-cancel="${esc(d.id)}" title="Cancel">${I.close}</button>` : ''}
+          ${d.state === 'paused' || d.state === 'interrupted' ? `<button class="mini-btn" data-resume="${esc(d.id)}" title="Resume">${I.play}</button>` : ''}
           <button class="mini-btn" data-copyurl="${esc(d.url || '')}" title="Copy download link" aria-label="Copy download link">${I.copy}</button>
           ${d.savePath ? `<button class="mini-btn" data-copypath="${esc(d.savePath)}" title="Copy file path" aria-label="Copy file path">${I.link}</button>` : ''}
           <button class="mini-btn" data-remove="${esc(d.id)}" title="Remove from list">${I.close}</button>
         </span></div>`;
-    }).join('') : `<div class="empty-state">${I.download}<br>No downloads yet.<br>Files you save from the web will appear here.</div>`;
+    }).join('') : `<div class="empty-state">${I.download}<br>${q ? 'Nothing matches your search.' : 'No downloads yet.<br>Files you save from the web will appear here.'}</div>`;
     if (api) {
       $$('[data-open]', listEl).forEach((b) => b.addEventListener('click', () => api.downloads.open(b.dataset.open)));
       $$('[data-reveal]', listEl).forEach((b) => b.addEventListener('click', () => api.downloads.reveal(b.dataset.reveal)));
       $$('[data-remove]', listEl).forEach((b) => b.addEventListener('click', () => api.downloads.remove(b.dataset.remove)));
+      $$('[data-pause]', listEl).forEach((b) => b.addEventListener('click', () => api.downloads.pause && api.downloads.pause(b.dataset.pause)));
+      $$('[data-resume]', listEl).forEach((b) => b.addEventListener('click', () => api.downloads.resume && api.downloads.resume(b.dataset.resume)));
+      $$('[data-cancel]', listEl).forEach((b) => b.addEventListener('click', () => api.downloads.cancel && api.downloads.cancel(b.dataset.cancel)));
+      $$('[data-delfile]', listEl).forEach((b) => b.addEventListener('click', () => {
+        confirmModal('Delete this file?', 'The downloaded file will be moved to the trash.', 'Delete file', async () => {
+          const ok = api.downloads.deleteFile && (await api.downloads.deleteFile(b.dataset.delfile));
+          toast(ok ? 'File deleted' : 'Could not delete the file');
+        });
+      }));
     }
     $$('[data-copyurl]', listEl).forEach((b) => b.addEventListener('click', async () => { if (await copyText(b.dataset.copyurl)) toast('Link copied'); }));
     $$('[data-copypath]', listEl).forEach((b) => b.addEventListener('click', async () => { if (await copyText(b.dataset.copypath)) toast('Path copied'); }));
   };
   renderList();
   tab._renderDownloads = renderList;
+  const dlSearchInput = $('#dlSearch', tab.el);
+  if (dlSearchInput) dlSearchInput.addEventListener('input', () => { tab.pageQuery = dlSearchInput.value; renderList(); });
+  const pauseAllBtn = $('#pauseAllBtn', tab.el);
+  if (pauseAllBtn && api) pauseAllBtn.addEventListener('click', () => downloadsCache.forEach((d) => { if (d.state === 'progressing' && api.downloads.pause) api.downloads.pause(d.id); }));
+  const resumeAllBtn = $('#resumeAllBtn', tab.el);
+  if (resumeAllBtn && api) resumeAllBtn.addEventListener('click', () => downloadsCache.forEach((d) => { if ((d.state === 'paused' || d.state === 'interrupted') && api.downloads.resume) api.downloads.resume(d.id); }));
   const clearBtn = $('#clearDlBtn', tab.el);
   if (clearBtn && api) clearBtn.addEventListener('click', () => api.downloads.clear());
 }
@@ -871,18 +1514,78 @@ function renderSettingsPage(tab) {
         <button class="switch ${settings.showBookmarksBar ? 'on' : ''}" id="setBmBar" aria-label="Bookmarks bar"></button></div>
       <div class="card-row"><div><div class="label">Auto-hide sidebar</div><div class="hint">The left panel slides away and reappears when you move the pointer to the left edge. Turn off to pin it.</div></div>
         <button class="switch ${settings.autoHideSidebar ? 'on' : ''}" id="setAutoSidebar" aria-label="Auto-hide sidebar"></button></div>
+      <div class="card-row"><div><div class="label">Animations</div><div class="hint">Smooth transitions everywhere. Turn off for a snappier, calmer feel.</div></div>
+        <button class="switch ${settings.animations ? 'on' : ''}" id="setAnimations" aria-label="Animations"></button></div>
+      <div class="card-row"><div><div class="label">Hide tab strip</div><div class="hint">Hides the top tab bar for a cleaner look. Tabs stay reachable from the sidebar list.</div></div>
+        <button class="switch ${settings.hideTabs ? 'on' : ''}" id="setHideTabs" aria-label="Hide tab strip"></button></div>
+      <div class="card-row"><div><div class="label">Theme</div><div class="hint">Dark is the ByAzen classic. Light flips the chrome to white.</div></div>
+        <select class="select" id="setTheme">
+          <option value="dark" ${settings.theme === 'dark' ? 'selected' : ''}>Dark</option>
+          <option value="light" ${settings.theme === 'light' ? 'selected' : ''}>Light</option>
+          <option value="system" ${settings.theme === 'system' ? 'selected' : ''}>System</option>
+        </select></div>
+      <div class="card-row"><div><div class="label">Interface zoom</div><div class="hint">Scales the whole ByAzen UI.</div></div>
+        <select class="select" id="setZoom">
+          ${['0.9', '1', '1.1', '1.25'].map((z) => `<option value="${z}" ${String(settings.uiZoom) === z ? 'selected' : ''}>${Math.round(Number(z) * 100)}%</option>`).join('')}
+        </select></div>
+      <div class="card-row"><div><div class="label">New-tab clock</div><div class="hint">A clock above the logo on the start page.</div></div>
+        <select class="select" id="setClock">
+          <option value="hidden" ${settings.clockMode === 'hidden' ? 'selected' : ''}>Hidden</option>
+          <option value="digital" ${settings.clockMode === 'digital' ? 'selected' : ''}>Digital</option>
+          <option value="analog" ${settings.clockMode === 'analog' ? 'selected' : ''}>Analog</option>
+        </select></div>
+      <div class="card-row"><div><div class="label">Daily quote</div><div class="hint">A short line under the tiles on the start page, changing daily.</div></div>
+        <button class="switch ${settings.showQuote !== false ? 'on' : ''}" id="setQuote" aria-label="Daily quote"></button></div>
+      <div class="card-row"><div><div class="label">Wallpaper</div><div class="hint">Custom image URL, or a subtle seasonal gradient.</div></div>
+        <select class="select" id="setWallpaperMode">
+          <option value="none" ${settings.wallpaperMode === 'none' ? 'selected' : ''}>None</option>
+          <option value="seasonal" ${settings.wallpaperMode === 'seasonal' ? 'selected' : ''}>Seasonal gradient</option>
+          <option value="custom" ${settings.wallpaperMode === 'custom' ? 'selected' : ''}>Custom image…</option>
+        </select></div>
+      <div class="card-row" id="wallpaperUrlRow" style="${settings.wallpaperMode === 'custom' ? '' : 'display:none'}"><div><div class="label">Wallpaper image URL</div><div class="hint">Any direct image link (https:// or data:).</div></div>
+        <input class="text-input" id="setWallpaperUrl" type="text" value="${esc(settings.wallpaperUrl)}" spellcheck="false"></div>
+      <div class="card-row"><div><div class="label">Start-page tiles</div><div class="hint">One tile per line as “Label = https://url”. Up to 8. Leave empty for defaults.</div></div>
+        <textarea class="text-input" id="setTiles" rows="4" spellcheck="false" placeholder="Watch = https://youtube.com">${esc(settingsTiles().filter((x) => settings.tiles && settings.tiles.length).map((x) => `${x.label} = ${x.url}`).join('\n'))}</textarea></div>
     </div>
     <div class="section-title">Privacy</div>
     <div class="card">
+      <div class="card-row"><div><div class="label">Block ads &amp; trackers</div><div class="hint">Built-in filter for known ad, analytics and mining hosts. Pages keep working — only those requests are dropped.</div></div>
+        <button class="switch ${settings.blockAds !== false ? 'on' : ''}" id="setBlockAds" aria-label="Block ads and trackers"></button></div>
+      <div class="card-row"><div><div class="label">HTTPS-only mode</div><div class="hint">Refuses plain http:// pages (except localhost). Safer, but some old sites will not open.</div></div>
+        <button class="switch ${settings.httpsOnly ? 'on' : ''}" id="setHttpsOnly" aria-label="HTTPS only"></button></div>
+      <div class="card-row"><div><div class="label">Text-only loading</div><div class="hint">Skips images, media and fonts — pages load fast and light. Great on slow connections.</div></div>
+        <button class="switch ${settings.textOnly ? 'on' : ''}" id="setTextOnly" aria-label="Text only"></button></div>
+      <div class="card-row"><div><div class="label">Auto-discard idle tabs</div><div class="hint">Background tabs idle for 15+ minutes unload to save RAM; they reload when you return.</div></div>
+        <button class="switch ${settings.discardTabs ? 'on' : ''}" id="setDiscard" aria-label="Auto-discard idle tabs"></button></div>
+      <div class="card-row"><div><div class="label">Keep history for</div><div class="hint">Older entries are removed automatically. “Forever” keeps everything.</div></div>
+        <select class="select" id="setRetention">
+          ${[['0', 'Forever'], ['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '1 year']].map(([v, l]) => `<option value="${v}" ${String(settings.historyRetentionDays || '0') === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select></div>
+      <div class="card-row"><div><div class="label">Site permissions</div><div class="hint" id="permHint">Camera, microphone, location and notifications you allowed, per site.</div></div>
+        <button class="btn" id="setPermissions">Review…</button></div>
+      <div id="permList"></div>
+      <div class="card-row"><div><div class="label">Storage used</div><div class="hint" id="storageHint">Profile + cache size on this device.</div></div>
+        <button class="btn" id="setStorage">Details</button></div>
       <div class="card-row"><div><div class="label">Clear browsing data</div><div class="hint">Cookies, cache and site storage for the built-in browser engine.</div></div>
         <button class="btn danger" id="setClearData">${I.trash} Clear</button></div>
       <div class="card-row"><div><div class="label">Clear history</div><div class="hint">Deletes the locally stored list of visited pages.</div></div>
         <button class="btn danger" id="setClearHistory">${I.trash} Clear</button></div>
     </div>
+    <div class="section-title">Downloads</div>
+    <div class="card">
+      <div class="card-row"><div><div class="label">Organize into folders</div><div class="hint">Downloads go into Images / Videos / Audio / Documents / Archives / Apps subfolders of your Downloads folder.</div></div>
+        <button class="switch ${settings.downloadOrganize ? 'on' : ''}" id="setDlOrganize" aria-label="Organize downloads"></button></div>
+      <div class="card-row"><div><div class="label">File name template</div><div class="hint">Tokens: {name} {ext} {domain} {date} {time}. Example: {date}_{name} or {domain}_{name}.</div></div>
+        <input class="text-input" id="setDlTemplate" type="text" value="${esc(settings.downloadTemplate || '{name}')}" spellcheck="false"></div>
+    </div>
     <div class="section-title">Extensions</div>
     <div class="card">
       <div class="card-row"><div><div class="label">Chrome extensions</div><div class="hint">Load an unpacked extension folder or a .crx file (Chrome Web Store → Developer mode → Load unpacked). Loaded extensions stay active after restart. Note: extension toolbar popups may not work in ByAzen yet.</div></div>
         <button class="btn" id="extAdd">${I.plus} Add extension</button></div>
+      <div class="card-row"><div><div class="label">Import from Chrome</div><div class="hint">Copies extensions installed in your Google Chrome profile (Default, Profile 1–3).</div></div>
+        <button class="btn" id="extImportChrome">Import</button></div>
+      <div class="card-row"><div><div class="label">Userscripts</div><div class="hint">JavaScript files from the ByAzenScripts folder run on matching pages. Optional // @match pattern line supported.</div></div>
+        <span style="display:flex;gap:8px"><button class="switch ${settings.userscripts ? 'on' : ''}" id="setUserscripts" aria-label="Userscripts"></button><button class="btn" id="scriptsFolderBtn">Folder</button></span></div>
       <div id="extList"><div class="card-row"><div><div class="hint">Loading…</div></div></div></div>
     </div>
     <div class="section-title">About</div>
@@ -899,6 +1602,80 @@ function renderSettingsPage(tab) {
     settings[key] = !settings[key]; save(); $(sel, tab.el).classList.toggle('on', settings[key]); if (after) after();
   });
   bindSwitch('#setFocus', 'focusMode', applyPrefs);
+  bindSwitch('#setAnimations', 'animations', () => { document.body.classList.toggle('no-anim', !settings.animations); });
+  bindSwitch('#setHideTabs', 'hideTabs', () => { document.body.classList.toggle('tabs-hidden', !!settings.hideTabs); });
+  bindSwitch('#setQuote', 'showQuote', refreshNewtabTabs);
+  bindSwitch('#setBlockAds', 'blockAds');
+  bindSwitch('#setHttpsOnly', 'httpsOnly');
+  bindSwitch('#setTextOnly', 'textOnly');
+  bindSwitch('#setDiscard', 'discardTabs');
+  bindSwitch('#setDlOrganize', 'downloadOrganize');
+  bindSwitch('#setUserscripts', 'userscripts');
+  const themeSel = $('#setTheme', tab.el);
+  if (themeSel) themeSel.addEventListener('change', () => { settings.theme = themeSel.value; save(); applyTheme(); toast(`Theme: ${themeSel.value}`); });
+  const zoomSel = $('#setZoom', tab.el);
+  if (zoomSel) zoomSel.addEventListener('change', () => { settings.uiZoom = zoomSel.value; save(); applyZoom(); toast(`Interface zoom ${Math.round(Number(zoomSel.value) * 100)}%`); });
+  const clockSel = $('#setClock', tab.el);
+  if (clockSel) clockSel.addEventListener('change', () => { settings.clockMode = clockSel.value; save(); refreshNewtabTabs(); });
+  const wpSel = $('#setWallpaperMode', tab.el);
+  const wpRow = $('#wallpaperUrlRow', tab.el);
+  if (wpSel) wpSel.addEventListener('change', () => { settings.wallpaperMode = wpSel.value; save(); if (wpRow) wpRow.style.display = wpSel.value === 'custom' ? '' : 'none'; refreshNewtabTabs(); });
+  const wpUrl = $('#setWallpaperUrl', tab.el);
+  if (wpUrl) wpUrl.addEventListener('change', () => { settings.wallpaperUrl = wpUrl.value.trim().slice(0, 200000); save(); refreshNewtabTabs(); });
+  const tilesTa = $('#setTiles', tab.el);
+  if (tilesTa) tilesTa.addEventListener('change', () => {
+    const parsed = tilesTa.value.split('\n').map((line) => {
+      const m = line.split('=').map((s) => s.trim());
+      return m.length >= 2 && m[0] && m[1] ? { label: m[0].slice(0, 40), url: m[1].slice(0, 500) } : null;
+    }).filter(Boolean).slice(0, 8);
+    settings.tiles = parsed.length ? parsed : null;
+    save(); refreshNewtabTabs();
+    toast(parsed.length ? 'Tiles updated' : 'Default tiles restored');
+  });
+  const retSel = $('#setRetention', tab.el);
+  if (retSel) retSel.addEventListener('change', () => { settings.historyRetentionDays = retSel.value; save(); toast('History retention updated'); });
+  const dlTpl = $('#setDlTemplate', tab.el);
+  if (dlTpl) dlTpl.addEventListener('change', () => { settings.downloadTemplate = dlTpl.value.trim() || '{name}'; save(); toast('File name template saved'); });
+  const permList = $('#permList', tab.el);
+  const refreshPerms = async () => {
+    if (!permList) return;
+    if (!api || !api.permissions) { permList.innerHTML = ''; return; }
+    const list = await api.permissions.list().catch(() => []);
+    if (!permList.isConnected) return;
+    permList.innerHTML = list.length ? list.map((p) => `
+      <div class="card-row"><div style="min-width:0"><div class="label">${esc(p.origin)}</div><div class="hint">${esc((p.permissions || []).join(', '))}</div></div>
+      <button class="btn danger" data-perm-clear="${esc(p.origin)}">Revoke</button></div>`).join('')
+      : `<div class="card-row"><div><div class="hint">No permissions granted yet.</div></div></div>`;
+    $$('[data-perm-clear]', permList).forEach((b) => b.addEventListener('click', async () => {
+      await api.permissions.clear(b.dataset.permClear).catch(() => {});
+      toast('Permissions revoked'); refreshPerms();
+    }));
+  };
+  const permBtn = $('#setPermissions', tab.el);
+  if (permBtn) permBtn.addEventListener('click', refreshPerms);
+  refreshPerms();
+  const storageBtn = $('#setStorage', tab.el);
+  const storageHint = $('#storageHint', tab.el);
+  if (storageBtn) storageBtn.addEventListener('click', async () => {
+    if (!api || !api.app || !api.app.storage) { toast('Storage details are available in the desktop app'); return; }
+    const info = await api.app.storage().catch(() => null);
+    if (info && storageHint) storageHint.textContent = `Profile ${fmtBytes(info.total)} · cache ${fmtBytes(info.cache || 0)} · downloads in ${info.downloadsPath || ''}`;
+  });
+  const extImportBtn = $('#extImportChrome', tab.el);
+  if (extImportBtn) extImportBtn.addEventListener('click', async () => {
+    if (!api || !api.extensions || !api.extensions.importFromChrome) { toast('Chrome import is available in the desktop app'); return; }
+    const res = await api.extensions.importFromChrome().catch(() => null);
+    if (res) {
+      toast(res.loaded && res.loaded.length ? `Imported ${res.loaded.length} extension(s)${res.failed ? `, ${res.failed} failed` : ''}` : 'No Chrome extensions found');
+      refreshExtList();
+    }
+  });
+  const scriptsFolderBtn = $('#scriptsFolderBtn', tab.el);
+  if (scriptsFolderBtn) scriptsFolderBtn.addEventListener('click', async () => {
+    if (!api || !api.scripts || !api.scripts.openFolder) { toast('Userscripts folder is available in the desktop app'); return; }
+    const ok = await api.scripts.openFolder().catch(() => false);
+    toast(ok ? 'Scripts folder opened — drop .js files there' : 'Could not open the scripts folder');
+  });
   bindSwitch('#setBmBar', 'showBookmarksBar', applyPrefs);
   bindSwitch('#setAutoSidebar', 'autoHideSidebar', applyPrefs);
   $('#setClearData', tab.el).addEventListener('click', () => confirmModal('Clear browsing data?', 'Cookies, cache and stored site data will be deleted. You may be signed out of websites.', 'Clear data', async () => {
@@ -967,13 +1744,37 @@ async function renderSearchImages(tab, q, resultsEl) {
     const res = await api.search.images(q);
     if (!resultsEl.isConnected || tab.searchMode !== 'images') return;
     const list = (res && res.results) || [];
-    resultsEl.innerHTML = list.length ? `<div class="image-grid">${list.map((r, i) => `
+    tab._imageList = list;
+    const renderGrid = () => {
+      const mode = tab._imgFilter || 'all';
+      const filtered = list.filter((r) => {
+        if (mode === 'large') return (r.width || 0) >= 1200;
+        if (mode === 'small') return (r.width || 0) > 0 && (r.width || 0) < 600;
+        if (mode === 'animated') return /\.(gif|webp|avif)(\?|$)/i.test(r.image || '');
+        return true;
+      });
+      resultsEl.innerHTML = `<div class="img-tools">
+        <select class="select" id="imgFilterSel" aria-label="Filter images">
+          <option value="all" ${mode === 'all' ? 'selected' : ''}>All sizes</option>
+          <option value="large" ${mode === 'large' ? 'selected' : ''}>Large (1200px+)</option>
+          <option value="small" ${mode === 'small' ? 'selected' : ''}>Small (under 600px)</option>
+          <option value="animated" ${mode === 'animated' ? 'selected' : ''}>Animated</option>
+        </select>
+        <button class="btn" id="slideshowBtn">${I.play} Slideshow</button>
+        <span class="page-sub" style="margin:0">${filtered.length} image(s)</span>
+      </div>` + (filtered.length ? `<div class="image-grid">${filtered.map((r, i) => `
       <figure class="image-card" data-url="${esc(r.image || r.url)}" title="${esc(r.title || r.image || '')}" style="animation:viewIn .35s ${Math.min(i * 35, 350)}ms backwards">
         <img src="${esc(r.thumbnail || r.image)}" alt="${esc(r.title || '')}" loading="lazy" decoding="async">
-        <figcaption class="image-meta"><div class="image-title">${esc(r.title || '')}</div><div class="image-source">${esc(r.source || hostOf(r.url || r.image))}</div></figcaption>
+        <figcaption class="image-meta"><div class="image-title">${esc(r.title || '')}</div><div class="image-source">${esc(r.source || hostOf(r.url || r.image))}${r.width ? ` · ${r.width}×${r.height || ''}` : ''}</div></figcaption>
       </figure>`).join('')}</div>`
-      : `<p class="page-sub">No images found for “${esc(q)}”.</p>`;
-    $$('.image-card', resultsEl).forEach((card) => card.addEventListener('click', () => openInputInNewTab(card.dataset.url)));
+      : `<p class="page-sub">No images match this filter.</p>`);
+      $$('.image-card', resultsEl).forEach((card) => card.addEventListener('click', () => openInputInNewTab(card.dataset.url)));
+      const sel = $('#imgFilterSel', resultsEl);
+      if (sel) sel.addEventListener('change', () => { tab._imgFilter = sel.value; renderGrid(); });
+      const ssBtn = $('#slideshowBtn', resultsEl);
+      if (ssBtn) ssBtn.addEventListener('click', () => openSlideshow(filtered));
+    };
+    renderGrid();
   } catch {
     if (resultsEl.isConnected) resultsEl.innerHTML = `<p class="page-sub">Image search is unavailable right now (no connection?).</p>`;
   }
@@ -1004,9 +1805,20 @@ async function renderSearchPage(tab) {
   const resultsEl = $('#searchResults', tab.el);
   if (tab.searchMode === 'images') { renderSearchImages(tab, q, resultsEl); return; }
   const ql = q.toLowerCase();
+  const terms = ql.split(/\s+/).filter(Boolean);
+  const siteTok = terms.find((x) => x.startsWith('site:'));
+  const siteDomain = siteTok ? siteTok.slice(5).replace(/^www\./, '') : '';
+  const negatives = terms.filter((x) => x.startsWith('-') && x.length > 1).map((x) => x.slice(1));
+  const positives = terms.filter((x) => !x.startsWith('-') && !x.startsWith('site:'));
+  const matchesLocal = (item) => {
+    const hay = `${item.title} ${item.url}`.toLowerCase();
+    if (siteDomain && !hostOf(item.url).replace(/^www\./, '').includes(siteDomain)) return false;
+    if (negatives.some((n) => hay.includes(n))) return false;
+    return !positives.length || positives.some((p) => hay.includes(p));
+  };
   const local = [
-    ...bookmarks.filter((b) => b.title.toLowerCase().includes(ql) || b.url.toLowerCase().includes(ql)).map((b) => ({ ...b, tag: 'Bookmark' })),
-    ...history.filter((h) => h.title.toLowerCase().includes(ql) || h.url.toLowerCase().includes(ql)).slice(0, 8).map((h) => ({ ...h, tag: 'History' })),
+    ...bookmarks.filter(matchesLocal).map((b) => ({ ...b, tag: 'Bookmark' })),
+    ...history.filter(matchesLocal).slice(0, 8).map((h) => ({ ...h, tag: 'History' })),
   ].filter((v, i, a) => a.findIndex((x) => x.url === v.url) === i).slice(0, 8);
   const resultHTML = (r, tag, i = 0) => `<div class="result" style="animation:viewIn .35s ${Math.min(i * 40, 320)}ms backwards" data-url="${esc(r.url)}" title="${esc(r.url)}">
       <div class="result-title">${esc(r.title || r.url)}${tag ? `<span class="local-tag">${esc(tag)}</span>` : ''}</div>
@@ -1041,10 +1853,25 @@ async function renderSearchPage(tab) {
 const omniInput = $('#omniInput'), omniForm = $('#omniForm'), suggestEl = $('#suggest');
 let suggestItems = [], suggestIndex = -1;
 function hideSuggest() { suggestEl.hidden = true; suggestItems = []; suggestIndex = -1; }
+function highlightMatch(text, q) {
+  const safe = esc(text);
+  const needle = esc(String(q || '').trim());
+  if (!needle) return safe;
+  const i = safe.toLowerCase().indexOf(needle.toLowerCase());
+  if (i < 0) return safe;
+  return `${safe.slice(0, i)}<mark>${safe.slice(i, i + needle.length)}</mark>${safe.slice(i + needle.length)}`;
+}
 function buildSuggestions(value) {
   const q = value.trim();
   const items = [];
   if (!q) return items;
+  const calcVal = evaluateCalc(q);
+  if (calcVal !== null) {
+    items.push({ type: 'calc', title: `${q} = ${calcVal}`, sub: 'Calculator', act: 'calc', value: String(calcVal), input: q, icon: I.check });
+  } else if (/^(время|time|который час|what time)/i.test(q)) {
+    const nowT = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    items.push({ type: 'calc', title: `Now: ${nowT}`, sub: 'Current local time', act: 'calc', value: nowT, input: q, icon: I.history });
+  }
   if (looksLikeUrl(q)) items.push({ type: 'url', title: q.replace(/^https?:\/\//i, ''), sub: 'Open URL', input: q, icon: I.globe });
   else items.push({ type: 'search', title: `Search for “${q}”`, sub: settings.engine === 'byazen' ? 'ByAzen Search' : settings.engine, input: q, icon: I.search });
   const ql = q.toLowerCase();
@@ -1053,6 +1880,7 @@ function buildSuggestions(value) {
     if (seen.has(url)) return; seen.add(url);
     items.push({ type: kind, title: title || url, sub: url, input: url, faviconFor: url });
   };
+  searchHistory.filter((x) => x.toLowerCase().includes(ql)).slice(0, 3).forEach((x) => items.push({ type: 'search', title: x, sub: 'Recent search', input: x, icon: I.history }));
   bookmarks.filter((b) => b.title.toLowerCase().includes(ql) || b.url.toLowerCase().includes(ql)).slice(0, 3).forEach((b) => pushLocal(b.url, b.title, 'bookmark'));
   history.filter((h) => h.title.toLowerCase().includes(ql) || h.url.toLowerCase().includes(ql)).slice(0, 5).forEach((h) => pushLocal(h.url, h.title, 'history'));
   return items.slice(0, 7);
@@ -1068,13 +1896,15 @@ function showSuggest() {
   suggestEl.innerHTML = suggestItems.map((it, i) => `
     <div class="suggest-item" data-i="${i}" role="option">
       ${it.faviconFor ? favImg(it.faviconFor) : it.icon}
-      <span class="suggest-text"><span class="suggest-title">${esc(it.title)}</span><br><span class="suggest-sub">${esc(it.sub)}</span></span>
+      <span class="suggest-text"><span class="suggest-title">${highlightMatch(it.title, omniInput.value)}</span><br><span class="suggest-sub">${esc(it.sub)}</span></span>
     </div>`).join('');
   suggestEl.hidden = false;
   $$('.suggest-item', suggestEl).forEach((el) => el.addEventListener('mousedown', (e) => {
     e.preventDefault();
     const it = suggestItems[Number(el.dataset.i)];
-    hideSuggest(); navigateInput(it.input); omniInput.blur();
+    hideSuggest();
+    if (it.act === 'calc') { omniInput.value = it.value; omniInput.focus(); omniInput.select(); return; }
+    navigateInput(it.input); omniInput.blur();
   }));
 }
 function moveSuggest(dir) {
@@ -1092,7 +1922,9 @@ omniInput.addEventListener('keydown', (e) => {
 });
 omniForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  const chosen = suggestIndex >= 0 ? suggestItems[suggestIndex].input : omniInput.value;
+  const chosenItem = suggestIndex >= 0 ? suggestItems[suggestIndex] : null;
+  if (chosenItem && chosenItem.act === 'calc') { omniInput.value = chosenItem.value; omniInput.select(); return; }
+  const chosen = chosenItem ? chosenItem.input : omniInput.value;
   hideSuggest(); navigateInput(chosen); omniInput.blur();
 });
 
@@ -1136,6 +1968,17 @@ function toggleMenu() {
     { icon: I.bookmark, label: 'Bookmarks', fn: () => openPage('bookmarks') },
     { icon: I.download, label: 'Downloads', kbd: 'Ctrl+J', fn: () => openPage('downloads') },
     { icon: I.search, label: 'Find in page', kbd: 'Ctrl+F', fn: openFind },
+    { icon: I.book, label: 'Reader mode', kbd: 'Ctrl+Shift+R', fn: () => openReader() },
+    { sep: true },
+    { icon: I.list, label: 'Reading list', fn: () => openPage('reading') },
+    { icon: I.activity, label: 'Task manager', fn: () => openPage('tasks') },
+    { icon: I.shield, label: 'Trackers on this page', fn: () => openTrackers() },
+    { icon: I.doc, label: 'Print page', kbd: 'Ctrl+P', fn: () => printActive() },
+    { icon: I.download, label: 'Save page as HTML', fn: () => savePageHtml() },
+    { icon: I.image, label: 'Download all images', fn: () => downloadAllImages() },
+    { icon: I.play, label: 'Float video (PiP)', fn: () => floatVideo() },
+    { icon: I.clock, label: 'Playback speed', fn: () => cyclePlaybackRate() },
+    { icon: I.globe, label: 'Guest window', fn: () => { if (api && api.window.guest) api.window.guest(); else toast('Guest windows are available in the desktop app'); } },
     { sep: true },
     { icon: I.link, label: 'Copy page link', fn: async () => { const t = activeTab(); if (t && (t.kind === 'web' || t.kind === 'image') && (await copyText(t.url))) toast('Link copied'); else toast('Nothing to copy on this page'); } },
     { icon: I.gear, label: 'Settings', kbd: 'Ctrl+,', fn: () => openPage('settings') },
@@ -1262,7 +2105,7 @@ function toggleBookmark() {
   if (!tab || (tab.kind !== 'web' && tab.kind !== 'image')) { toast('Bookmarks are available on web pages'); return; }
   const i = bookmarks.findIndex((b) => b.url === tab.url);
   if (i >= 0) { bookmarks.splice(i, 1); toast('Bookmark removed'); }
-  else { bookmarks.unshift({ url: tab.url, title: tab.title || tab.url }); toast('Bookmarked'); }
+  else { bookmarks.unshift({ url: tab.url, title: tab.title || tab.url, addedAt: Date.now(), lastOpened: 0 }); toast('Bookmarked'); }
   save(); renderChrome();
 }
 function moveTab(dir) {
@@ -1301,7 +2144,7 @@ function doAction(action) {
 document.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (e.key === 'Escape') { closeMenu(); hideSuggest(); if (!findbar.hidden) closeFind(); return; }
+  if (e.key === 'Escape') { closeMenu(); hideSuggest(); closePalette(); if (!findbar.hidden) closeFind(); return; }
   if (mod && key === 't' && e.shiftKey) { e.preventDefault(); doAction('tab:reopen'); return; }
   if (mod && key === 't') { e.preventDefault(); createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }, { activate: true }); const i = $('.nt-search-input', activeTab()?.el || document); if (i) i.focus(); return; }
   if (mod && key === 'w') { e.preventDefault(); closeTab(activeTab()); return; }
@@ -1310,6 +2153,11 @@ document.addEventListener('keydown', (e) => {
   if (mod && (key === 'l' || key === 'k')) { e.preventDefault(); focusAddress(); return; }
   if (mod && key === 'f') { e.preventDefault(); openFind(); return; }
   if (mod && key === 'd') { e.preventDefault(); toggleBookmark(); return; }
+  if (mod && e.shiftKey && key === 'r') { e.preventDefault(); openReader(); return; }
+  if (mod && e.shiftKey && key === 'd') { e.preventDefault(); const at = activeTab(); if (at && at.kind !== 'newtab') addToReading(at.url, at.title); return; }
+  if (mod && e.shiftKey && key === 'p') { e.preventDefault(); openPalette(); return; }
+  if (mod && key === 'p') { e.preventDefault(); printActive(); return; }
+  if (mod && e.shiftKey && key === 'g') { e.preventDefault(); if (api && api.window.guest) api.window.guest(); else toast('Guest windows are available in the desktop app'); return; }
   if (mod && key === 'r') { e.preventDefault(); reloadActive(); return; }
   if (mod && key === 'h') { e.preventDefault(); openPage('history'); return; }
   if (mod && key === 'j') { e.preventDefault(); openPage('downloads'); return; }
@@ -1321,9 +2169,135 @@ document.addEventListener('keydown', (e) => {
   if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); const t = activeTab(); if (t) wvCall(t, 'goForward'); return; }
 });
 
+/* ------------------------------------------------------------ tab menu */
+function showTabMenu(tab, x, y) {
+  document.querySelectorAll('.tab-menu').forEach((el) => el.remove());
+  const menu = document.createElement('div');
+  menu.className = 'tab-menu menu-pop';
+  menu.innerHTML = `
+    <button data-tm="pin">${I.pin || I.star}<span>${tab.pinned ? 'Unpin tab' : 'Pin tab'}</span></button>
+    <button data-tm="dup">${I.plus}<span>Duplicate tab</span></button>
+    <button data-tm="reload">${I.reload}<span>Reload</span></button>
+    <div class="menu-sep"></div>
+    <button data-tm="others">${I.close}<span>Close other tabs</span></button>
+    <button data-tm="close">${I.close}<span>Close tab</span></button>`;
+  document.body.appendChild(menu);
+  menu.style.left = `${Math.min(x, window.innerWidth - 210)}px`;
+  menu.style.top = `${Math.min(y, window.innerHeight - 190)}px`;
+  const remove = () => { menu.remove(); document.removeEventListener('click', onDoc, true); };
+  const onDoc = (e) => { if (!menu.contains(e.target)) remove(); };
+  setTimeout(() => document.addEventListener('click', onDoc, true), 0);
+  menu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tm]');
+    if (!b) return;
+    const act = b.dataset.tm;
+    remove();
+    if (act === 'pin') togglePin(tab);
+    else if (act === 'dup') createTab({ kind: tab.kind, url: tab.url, title: tab.title, query: tab.query || '', searchMode: tab.searchMode || 'all' }, { activate: true });
+    else if (act === 'reload' && tab.kind === 'web') wvNavigate(tab, tab.url);
+    else if (act === 'others') {
+      tabs.filter((x) => x.id !== tab.id && !x.pinned).forEach((x) => { x._forceClose = true; closeTab(x); });
+      toast('Other tabs closed');
+    } else if (act === 'close') { tab._forceClose = true; closeTab(tab); }
+  });
+}
+
+/* --------------------------------------------------------- command palette */
+let paletteItems = [];
+let paletteIndex = 0;
+function paletteCommands() {
+  const cmds = [
+    { label: 'New tab', hint: 'Ctrl+T', run: () => createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }, { activate: true }) },
+    { label: 'Reader mode', hint: 'Ctrl+Shift+R', run: () => openReader() },
+    { label: 'Add to reading list', hint: 'Ctrl+Shift+D', run: () => { const t = activeTab(); if (t && t.kind !== 'newtab') addToReading(t.url, t.title); } },
+    { label: 'Bookmark this page', hint: 'Ctrl+D', run: () => toggleBookmark() },
+    { label: 'Find in page', hint: 'Ctrl+F', run: () => openFind() },
+    { label: 'Print page', hint: 'Ctrl+P', run: () => printActive() },
+    { label: 'Save page as HTML', run: () => savePageHtml() },
+    { label: 'Download all images', run: () => downloadAllImages() },
+    { label: 'Float video (PiP)', run: () => floatVideo() },
+    { label: 'Playback speed', run: () => cyclePlaybackRate() },
+    { label: 'Guest window', hint: 'Ctrl+Shift+G', run: () => { if (api && api.window.guest) api.window.guest(); else toast('Guest windows are available in the desktop app'); } },
+    { label: 'Open history', hint: 'Ctrl+H', run: () => openPage('history') },
+    { label: 'Open bookmarks', run: () => openPage('bookmarks') },
+    { label: 'Open downloads', hint: 'Ctrl+J', run: () => openPage('downloads') },
+    { label: 'Open reading list', run: () => openPage('reading') },
+    { label: 'Open task manager', run: () => openPage('tasks') },
+    { label: 'Open settings', hint: 'Ctrl+,', run: () => openPage('settings') },
+    { label: 'Toggle focus mode', run: () => { settings.focusMode = !settings.focusMode; save(); applyPrefs(); } },
+    { label: 'Toggle bookmarks bar', hint: 'Ctrl+Shift+B', run: () => { settings.showBookmarksBar = !settings.showBookmarksBar; save(); applyPrefs(); } },
+  ];
+  for (const t of tabs) cmds.push({ label: `Switch to tab: ${t.title || 'New Tab'}`, hint: 'Tab', run: () => activateTab(t.id) });
+  return cmds;
+}
+function renderPalette(filter) {
+  const list = $('#paletteList');
+  if (!list) return;
+  const q = String(filter || '').toLowerCase();
+  paletteItems = paletteCommands().filter((c) => !q || c.label.toLowerCase().includes(q)).slice(0, 12);
+  paletteIndex = Math.min(paletteIndex, Math.max(0, paletteItems.length - 1));
+  list.innerHTML = paletteItems.length ? paletteItems.map((c, i) => `
+    <button class="palette-item ${i === paletteIndex ? 'active' : ''}" data-pi="${i}">${I.search}<span class="palette-label">${highlightMatch(c.label, filter || '')}</span><span class="palette-hint">${esc(c.hint || '')}</span></button>`).join('')
+    : '<div class="palette-empty">No matching commands</div>';
+  $$('.palette-item', list).forEach((b) => b.addEventListener('click', () => runPaletteItem(Number(b.dataset.pi))));
+}
+function runPaletteItem(i) {
+  const item = paletteItems[i];
+  closePalette();
+  if (item) item.run();
+}
+function openPalette() {
+  const box = $('#palette');
+  const input = $('#paletteInput');
+  if (!box || !input) return;
+  const icon = $('#paletteIcon');
+  if (icon) icon.innerHTML = I.search;
+  box.hidden = false;
+  input.value = '';
+  paletteIndex = 0;
+  renderPalette('');
+  setTimeout(() => input.focus(), 30);
+}
+function closePalette() {
+  const box = $('#palette');
+  if (box) box.hidden = true;
+}
+function wirePalette() {
+  const box = $('#palette');
+  const input = $('#paletteInput');
+  if (!box || !input) return;
+  box.addEventListener('click', (e) => { if (e.target === box) closePalette(); });
+  input.addEventListener('input', () => { paletteIndex = 0; renderPalette(input.value); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const d = e.key === 'ArrowDown' ? 1 : -1;
+      paletteIndex = Math.max(0, Math.min(paletteItems.length - 1, paletteIndex + d));
+      renderPalette(input.value);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      runPaletteItem(paletteIndex);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closePalette();
+    }
+  });
+}
+
 /* ------------------------------------------------------------------ prefs */
+function applyTheme() {
+  const mode = settings.theme === 'system' ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : (settings.theme || 'dark');
+  document.body.classList.toggle('theme-light', mode === 'light');
+}
+function applyZoom() {
+  document.body.style.zoom = String(settings.uiZoom || '1');
+}
 function applyPrefs() {
   document.body.classList.toggle('focus', !!settings.focusMode);
+  document.body.classList.toggle('no-anim', !settings.animations);
+  document.body.classList.toggle('tabs-hidden', !!settings.hideTabs);
+  applyTheme();
+  applyZoom();
   document.body.classList.toggle('auto-sidebar', !!settings.autoHideSidebar);
   document.body.classList.remove('no-sidebar');
   if (!settings.autoHideSidebar) document.body.classList.remove('sidebar-reveal');
@@ -1339,6 +2313,7 @@ function initStaticIcons() {
   setIcon('#navBack', I.back); setIcon('#navForward', I.forward); setIcon('#navReload', I.reload); setIcon('#navHome', I.home);
   setIcon('#omniStar', I.star); setIcon('#omniLock', I.globe);
   setIcon('#btnShield', I.shield); setIcon('#btnExtensions', I.puzzle); setIcon('#btnPanel', I.panel);
+  setIcon('#btnReader', I.book);
   setIcon('#btnAvatar', I.user); setIcon('#btnMenu', I.dots);
   setIcon('#sideLogo', logoSVG());
   setIcon('#sideHome', I.grid); setIcon('#sideBookmarks', I.bookmark); setIcon('#sideHistory', I.history);
@@ -1347,13 +2322,22 @@ function initStaticIcons() {
   setIcon('#findIcon', I.search); setIcon('#findPrev', svg('<path d="m18 15-6-6-6 6"/>')); setIcon('#findNext', svg('<path d="m6 9 6 6 6-6"/>')); setIcon('#findClose', I.close);
 }
 function wireChrome() {
+  if (api && api.isGuest) {
+    const banner = document.createElement('div');
+    banner.className = 'guest-banner';
+    banner.textContent = 'Guest window — nothing is saved here. Close the window to erase this session.';
+    document.body.appendChild(banner);
+  }
+  wirePalette();
   $('#btnNewTab').addEventListener('click', () => { createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }); const i = $('.nt-search-input', activeTab()?.el || document); if (i) i.focus(); });
   $('#navBack').addEventListener('click', () => { const t = activeTab(); if (t) wvCall(t, 'goBack'); });
   $('#navForward').addEventListener('click', () => { const t = activeTab(); if (t) wvCall(t, 'goForward'); });
   $('#navReload').addEventListener('click', reloadActive);
   $('#navHome').addEventListener('click', () => navigateInput(settings.homepage || 'byazen://newtab'));
   $('#omniStar').addEventListener('click', toggleBookmark);
-  $('#btnShield').addEventListener('click', () => { openPage('settings'); toast('Tracking protection is on'); });
+  const readerBtn = $('#btnReader');
+  if (readerBtn) readerBtn.addEventListener('click', () => openReader());
+  $('#btnShield').addEventListener('click', () => openTrackers());
   $('#btnExtensions').addEventListener('click', async () => {
     openPage('settings');
     if (api && api.extensions) {
@@ -1413,11 +2397,19 @@ function setMaxIcon(maxed) {
   el.title = maxed ? 'Restore' : 'Maximize';
 }
 
-/* ------------------------------------------------------------------ boot */
+window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').addEventListener && window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (settings.theme === 'system') applyTheme(); });
+
 (async function boot() {
   initStaticIcons();
   const { seeds, activeIndex } = await loadState();
-  seeds.forEach((s) => createTab(s, { activate: false }));
+  const retentionDays = parseInt(settings.historyRetentionDays || '0', 10);
+  if (retentionDays > 0) {
+    const cutoff = Date.now() - retentionDays * 86400000;
+    const before = history.length;
+    history = history.filter((h) => h.time >= cutoff);
+    if (history.length !== before) save();
+  }
+  seeds.forEach((s, i) => createTab({ ...s, _deferred: s.kind === 'web' && i !== activeIndex }, { activate: false }));
   if (!tabs.length) createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }, { activate: false });
   wireChrome();
   applyPrefs();

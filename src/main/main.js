@@ -25,10 +25,13 @@ const isDev = process.argv.includes('--dev');
 const isMac = process.platform === 'darwin';
 
 app.setName('ByAzen');
+// Do not leak the local IP via WebRTC (works even behind a VPN).
+app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
 let store = null;
 const downloads = new Map();
+const downloadItems = new Map(); // id -> Electron DownloadItem (pause/resume/cancel)
 const windows = new Set();
 
 /* --------------------------------------------------------------- downloads */
@@ -98,12 +101,50 @@ async function copyImageToClipboard(url) {
   }
 }
 
+function downloadCategory(filename) {
+  const ext = (path.extname(filename || '').slice(1) || '').toLowerCase();
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'bmp', 'ico'].includes(ext)) return 'Images';
+  if (['mp4', 'webm', 'mkv', 'mov', 'avi'].includes(ext)) return 'Videos';
+  if (['mp3', 'wav', 'flac', 'ogg', 'm4a'].includes(ext)) return 'Audio';
+  if (['pdf', 'doc', 'docx', 'txt', 'md', 'rtf', 'odt', 'xls', 'xlsx', 'ppt', 'pptx'].includes(ext)) return 'Documents';
+  if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return 'Archives';
+  if (['exe', 'msi', 'dmg', 'pkg', 'deb', 'appimage'].includes(ext)) return 'Apps';
+  return '';
+}
+
+function applyNameTemplate(filename, url) {
+  const template = String(netSettings.downloadTemplate || '{name}').trim() || '{name}';
+  if (template === '{name}') return filename;
+  const ext = path.extname(filename || '');
+  const base = path.basename(filename || 'download', ext);
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  let domain = '';
+  try { domain = new URL(url).hostname.replace(/^www\./, ''); } catch {}
+  let stem = template
+    .replaceAll('{name}', base)
+    .replaceAll('{ext}', ext.replace(/^\./, ''))
+    .replaceAll('{domain}', domain)
+    .replaceAll('{date}', `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`)
+    .replaceAll('{time}', `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`);
+  if (ext && !stem.toLowerCase().endsWith(ext.toLowerCase())) stem += ext;
+  return stem;
+}
+
 function setupDownloads(targetSession) {
   targetSession.on('will-download', (event, item) => {
     const id = `dl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     let savePath = '';
     try {
-      savePath = uniquePath(app.getPath('downloads'), item.getFilename());
+      let dir = app.getPath('downloads');
+      if (netSettings.downloadOrganize) {
+        const cat = downloadCategory(item.getFilename());
+        if (cat) {
+          dir = path.join(dir, cat);
+          try { fs.mkdirSync(dir, { recursive: true }); } catch {}
+        }
+      }
+      savePath = uniquePath(dir, applyNameTemplate(item.getFilename(), item.getURL()));
       item.setSavePath(savePath);
     } catch {
       savePath = item.getSavePath();
@@ -120,6 +161,7 @@ function setupDownloads(targetSession) {
       startedAt: Date.now(),
     };
     downloads.set(id, record);
+    downloadItems.set(id, item);
     emitDownloads(true);
 
     item.on('updated', (_event, state) => {
@@ -131,6 +173,7 @@ function setupDownloads(targetSession) {
     });
 
     item.once('done', (_event, state) => {
+      downloadItems.delete(id);
       record.state = state;
       record.received = item.getReceivedBytes();
       record.total = item.getTotalBytes() || record.total;
@@ -143,6 +186,55 @@ function setupDownloads(targetSession) {
 
 /* ----------------------------------------------------------------- session */
 
+/* ------------------------------------------------------- network settings */
+// Curated ad/tracker/miner hosts. Suffix-matched. Kept deliberately short so
+// pages keep working — this is a light-weight first line of defence.
+const AD_DOMAINS = [
+  'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'adservice.google.com',
+  'google-analytics.com', 'googletagmanager.com', 'connect.facebook.net', 'analytics.twitter.com',
+  'ads.yahoo.com', 'adsystem.amazon.com', 'amazon-adsystem.com', 'criteo.com', 'criteo.net',
+  'taboola.com', 'outbrain.com', 'smartadserver.com', 'pubmatic.com', 'rubiconproject.com',
+  'openx.net', 'yieldmo.com', 'adnxs.com', 'adsrvr.org', 'buysellads.com', 'servebom.com',
+  'scorecardresearch.com', 'quantserve.com', 'mathtag.com', 'ml314.com', 'agkn.com',
+  'hotjar.com', 'clarity.ms', 'fullstory.com', 'logrocket.io', 'mouseflow.com',
+  'coinhive.com', 'coinimp.com', 'cryptoloot.pro', 'minero.cc', 'webmine.cz',
+  'adshopper.com', 'adtrackers.com', 'trackersim.com',
+];
+let netSettings = { blockAds: true, httpsOnly: false, textOnly: false, downloadOrganize: false, downloadTemplate: '{name}' };
+
+function hostMatches(host, list) {
+  return list.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+let lastNetSig = '';
+function applyNetworkSettings() {
+  const s = (store && store.state && store.state.settings) || {};
+  netSettings = {
+    blockAds: s.blockAds !== false,
+    httpsOnly: !!s.httpsOnly,
+    textOnly: !!s.textOnly,
+    downloadOrganize: !!s.downloadOrganize,
+    downloadTemplate: String(s.downloadTemplate || '{name}'),
+  };
+  // state:write fires often (history/bookmarks) — only re-register the
+  // request filter when a network-relevant setting actually changed.
+  const sig = JSON.stringify(netSettings);
+  if (sig === lastNetSig) return;
+  lastNetSig = sig;
+  try {
+    session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, cb) => {
+      let host = '';
+      try { host = new URL(details.url).hostname; } catch {}
+      if (netSettings.textOnly && ['image', 'media', 'font'].includes(details.resourceType)) return cb({ cancel: true });
+      if (netSettings.httpsOnly && details.url.startsWith('http://') && !/(^localhost$|^127\.|^\[::1\]$)/.test(host)) return cb({ cancel: true });
+      if (netSettings.blockAds && host && hostMatches(host, AD_DOMAINS)) return cb({ cancel: true });
+      return cb({});
+    });
+  } catch {
+    /* webRequest unavailable — browsing continues unfiltered */
+  }
+}
+
 function setupSession() {
   const defaultSession = session.defaultSession;
 
@@ -153,7 +245,7 @@ function setupSession() {
     .replace(/\sByAzen\/[\d.]+/i, '');
   defaultSession.setUserAgent(agent);
 
-  defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+  defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
     const allowed = new Set([
       'fullscreen',
       'notifications',
@@ -163,7 +255,21 @@ function setupSession() {
       'media',
       'display-capture',
     ]);
-    callback(allowed.has(permission));
+    const granted = allowed.has(permission);
+    if (granted) {
+      try {
+        const origin = new URL((details && details.requestingUrl) || '').origin;
+        if (origin && store) {
+          const all = store.data.permissions || {};
+          const set = new Set(Array.isArray(all[origin]) ? all[origin] : []);
+          set.add(permission);
+          all[origin] = [...set];
+          store.data.permissions = all;
+          store.persist(500);
+        }
+      } catch { /* recording is best-effort */ }
+    }
+    callback(granted);
   });
 
   try {
@@ -186,7 +292,7 @@ function urlFromArgs(argv) {
   return (argv || []).find((argument) => /^https?:\/\/[^\s]+$/i.test(argument));
 }
 
-function createWindow() {
+function createWindow(options = {}) {
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -203,6 +309,7 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: false,
       webviewTag: true,
+      ...(options.guest ? { partition: `guest-${Date.now()}`, additionalArguments: ['--byazen-guest'] } : {}),
       spellcheck: true,
       // Throttle timers/rendering of hidden and background tabs so an idle
       // ByAzen window costs ~0 CPU instead of repainting every tab.
@@ -278,6 +385,17 @@ function matchShortcut(input) {
   });
 }
 
+function scriptsFolder() {
+  return path.join(app.getPath('home'), 'ByAzenScripts');
+}
+
+function userScriptMatches(code, url) {
+  const m = String(code).match(/\/\/\s*@match\s+(\S+)/);
+  if (!m) return true;
+  const pat = m[1].split('*').map((seg) => seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+  try { return new RegExp(`^${pat}$`).test(url); } catch { return true; }
+}
+
 function attachContentHooks(contents) {
   contents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url) || /^byazen:\/\//i.test(url)) {
@@ -291,6 +409,23 @@ function attachContentHooks(contents) {
   // Only pages inside webviews need the main process to translate shortcuts;
   // the ByAzen UI handles its own keyboard events in the renderer.
   if (contents.getType() !== 'webview') return;
+
+  contents.on('dom-ready', () => {
+    try {
+      const s = (store && store.state && store.state.settings) || {};
+      if (!s.userscripts) return;
+      const dir = scriptsFolder();
+      if (!fs.existsSync(dir)) return;
+      const url = contents.getURL();
+      if (!/^https?:/i.test(url)) return;
+      const files = fs.readdirSync(dir).filter((n) => /\.user\.js$|\.js$/i.test(n)).slice(0, 20);
+      for (const name of files) {
+        let code = '';
+        try { code = fs.readFileSync(path.join(dir, name), 'utf8'); } catch { continue; }
+        if (code && userScriptMatches(code, url)) contents.executeJavaScript(code).catch(() => {});
+      }
+    } catch { /* userscripts are best-effort */ }
+  });
 
   contents.on('context-menu', (_event, params) => {
     const host = contents.hostWebContents;
@@ -476,11 +611,18 @@ async function loadExtensionPath(extensionPath) {
   return ext;
 }
 
+function isGuestSender(event) {
+  try { return !!(event && event.sender && event.sender.session && event.sender.session !== session.defaultSession); }
+  catch { return false; }
+}
+
 function registerIpc() {
-  ipcMain.handle('state:read', () => store.state);
+  ipcMain.handle('state:read', (event) => (isGuestSender(event) ? null : store.state));
 
   ipcMain.handle('state:write', (event, state) => {
+    if (isGuestSender(event)) return false; // guest windows never persist
     store.setState(state);
+    applyNetworkSettings();
     const sender = event.sender;
     for (const win of BrowserWindow.getAllWindows()) {
       if (!win.isDestroyed() && win.webContents !== sender) {
@@ -509,6 +651,11 @@ function registerIpc() {
       default:
         return null;
     }
+  });
+
+  ipcMain.handle('window:guest', () => {
+    const win = createWindow({ guest: true });
+    return win.id;
   });
 
   ipcMain.handle('win:new', () => {
@@ -551,8 +698,8 @@ function registerIpc() {
     return true;
   });
 
-  ipcMain.handle('app:clear-data', async () => {
-    const target = session.defaultSession;
+  ipcMain.handle('app:clear-data', async (event) => {
+    const target = (event && event.sender && event.sender.session) || session.defaultSession;
     await target.clearStorageData();
     await target.clearCache();
     await target.clearAuthCache();
@@ -570,6 +717,166 @@ function registerIpc() {
       /* ignore malformed URLs */
     }
     return false;
+  });
+
+  ipcMain.handle('app:metrics', () => {
+    try {
+      return app.getAppMetrics().map((m) => ({
+        pid: m.pid,
+        name: m.name,
+        type: m.type,
+        cpu: m.cpuPercent != null ? +Number(m.cpuPercent).toFixed(1) : 0,
+        mem: (m.memory && m.memory.workingSetSize) || 0,
+      }));
+    } catch { return []; }
+  });
+
+  ipcMain.handle('app:kill-process', (_event, pid) => {
+    try {
+      const m = app.getAppMetrics().find((x) => x.pid === pid);
+      if (!m || m.type === 'Browser') return false;
+      process.kill(pid);
+      return true;
+    } catch { return false; }
+  });
+
+  ipcMain.handle('app:storage', async () => {
+    let total = 0; let count = 0;
+    const root = app.getPath('userData');
+    const stack = [root];
+    while (stack.length && count < 20000) {
+      const dir = stack.pop();
+      let entries = [];
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+      for (const e of entries) {
+        const fp = path.join(dir, e.name);
+        if (e.isDirectory()) stack.push(fp);
+        else if (e.isFile()) { try { total += fs.statSync(fp).size; count += 1; } catch {} }
+      }
+    }
+    let cache = 0;
+    try { cache = await session.defaultSession.getCacheSize(); } catch {}
+    return { total, cache, downloadsPath: app.getPath('downloads') };
+  });
+
+  ipcMain.handle('links:check', async (_event, urls) => {
+    const list = (Array.isArray(urls) ? urls : []).filter((u) => /^https?:\/\//i.test(u || '')).slice(0, 100);
+    const out = {};
+    const timeout = (ms) => new Promise((res) => setTimeout(() => res(null), ms));
+    await Promise.all(list.map(async (u) => {
+      try {
+        const ua = session.defaultSession.getUserAgent();
+        let r = await Promise.race([
+          net.fetch(u, { method: 'HEAD', headers: { 'User-Agent': ua }, redirect: 'follow' }),
+          timeout(8000),
+        ]);
+        if (!r || r.status === 405) {
+          r = await Promise.race([
+            net.fetch(u, { headers: { 'User-Agent': ua, Range: 'bytes=0-0' }, redirect: 'follow' }),
+            timeout(8000),
+          ]);
+        }
+        out[u] = r ? r.status : 0;
+      } catch { out[u] = 0; }
+    }));
+    return out;
+  });
+
+  ipcMain.handle('permissions:list', () => {
+    const all = (store && store.data.permissions) || {};
+    return Object.entries(all).map(([origin, permissions]) => ({ origin, permissions: Array.isArray(permissions) ? permissions : [] }));
+  });
+
+  ipcMain.handle('permissions:clear', async (_event, origin) => {
+    const clean = String(origin || '');
+    try { await session.defaultSession.clearStorageData({ origin: clean }); } catch {}
+    try {
+      const all = store.data.permissions || {};
+      delete all[clean];
+      store.data.permissions = all;
+      store.persist(200);
+    } catch {}
+    return true;
+  });
+
+  ipcMain.handle('scripts:open-folder', async () => {
+    try {
+      fs.mkdirSync(scriptsFolder(), { recursive: true });
+      const err = await shell.openPath(scriptsFolder());
+      return !err;
+    } catch { return false; }
+  });
+
+  ipcMain.handle('extensions:import-from-chrome', async () => {
+    const home = require('node:os').homedir();
+    const candidates = [];
+    if (process.platform === 'win32') candidates.push(path.join(process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'Google', 'Chrome', 'User Data'));
+    else if (process.platform === 'darwin') candidates.push(path.join(home, 'Library', 'Application Support', 'Google', 'Chrome'));
+    else candidates.push(path.join(home, '.config', 'google-chrome'));
+    const loaded = [];
+    let failed = 0;
+    for (const root of candidates) {
+      if (!fs.existsSync(root)) continue;
+      for (const profile of ['Default', 'Profile 1', 'Profile 2', 'Profile 3']) {
+        const extRoot = path.join(root, profile, 'Extensions');
+        if (!fs.existsSync(extRoot)) continue;
+        let ids = [];
+        try { ids = fs.readdirSync(extRoot); } catch { continue; }
+        for (const id of ids) {
+          const idDir = path.join(extRoot, id);
+          let versions = [];
+          try { versions = fs.readdirSync(idDir); } catch { continue; }
+          for (const v of versions) {
+            const dir = path.join(idDir, v);
+            if (!fs.existsSync(path.join(dir, 'manifest.json'))) continue;
+            try {
+              const ext = await loadExtensionPath(dir);
+              loaded.push(loadedExtensions.get(ext.id));
+            } catch { failed += 1; }
+          }
+        }
+      }
+    }
+    return { ok: true, loaded, failed };
+  });
+
+  ipcMain.handle('downloads:pause', (_event, id) => {
+    const it = downloadItems.get(id);
+    if (it && !it.isPaused()) it.pause();
+    return true;
+  });
+
+  ipcMain.handle('downloads:resume', (_event, id) => {
+    const it = downloadItems.get(id);
+    if (it) {
+      if (it.isPaused()) it.resume();
+      return true;
+    }
+    const r = downloads.get(id); // after a restart the item is gone — download again
+    if (r && r.url) {
+      session.defaultSession.downloadURL(r.url);
+      return true;
+    }
+    return false;
+  });
+
+  ipcMain.handle('downloads:cancel', (_event, id) => {
+    const it = downloadItems.get(id);
+    if (it) it.cancel();
+    return true;
+  });
+
+  ipcMain.handle('downloads:delete-file', async (_event, id) => {
+    const r = downloads.get(id);
+    if (!r || !r.savePath) return false;
+    try { await shell.trashItem(r.savePath); }
+    catch {
+      try { fs.unlinkSync(r.savePath); } catch { return false; }
+    }
+    downloads.delete(id);
+    downloadItems.delete(id);
+    emitDownloads(true);
+    return true;
   });
 
   ipcMain.handle('downloads:list', () => downloadRecords());
@@ -680,6 +987,7 @@ if (!gotLock) {
     }
 
     setupSession();
+    applyNetworkSettings();
     registerIpc();
     buildMenu();
 
