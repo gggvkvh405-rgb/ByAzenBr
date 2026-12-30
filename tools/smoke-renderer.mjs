@@ -158,6 +158,21 @@ check('restart button asks the main process for the chosen modes', () => {
   }
 });
 
+check('settings show which surface draws pages and how fast the UI runs', async () => {
+  await wait(80);
+  const live = window.document.querySelector('#renderLive');
+  if (!live) throw new Error('no live surface line');
+  const text = live.textContent || '';
+  if (!/fps/i.test(text)) throw new Error(`no frame rate in "${text}"`);
+  if (!/webview|iframe|browser/i.test(text)) throw new Error(`no page surface in "${text}"`);
+});
+
+check('pages can be restarted without the Chromium sandbox', () => {
+  click('#toggleGuestSandbox');
+  const last = relaunches[relaunches.length - 1];
+  if (!last || last.guestSandbox !== false) throw new Error(`relaunch got ${JSON.stringify(last)}`);
+});
+
 check('diagnostics can be copied from settings', async () => {
   click('#copyReport');
 });

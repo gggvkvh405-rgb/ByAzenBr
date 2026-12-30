@@ -120,12 +120,18 @@ const STR = {
     gpuRecovered: 'Graphics restarted — repairing the page', rendererRecovered: 'Page crashed — reloaded automatically',
     sRenderMode: 'Graphics mode', sRenderModeHint: 'Auto is fastest. Compatibility keeps the GPU but composites on the CPU — that is what fixes white/black pages on most Windows machines. Software rendering uses no GPU at all and is the slowest, but always draws.',
     rmAuto: 'Auto (hardware)', rmCompat: 'Compatibility (older GPU)', rmSoftware: 'Software rendering',
+    sPageSandbox: 'Page sandbox', sPageSandboxHint: 'Every page runs inside the Chromium sandbox. On hardened Windows installs (antivirus, exploit protection) the sandbox itself can stop pages from rendering while the ByAzen window still works — switch it off for pages if nothing else helped. Restarts ByAzen.',
+    sPageSandboxBtn: 'Restart without page sandbox',
+    sPageSandboxBtnOn: 'Turn the page sandbox back on',
+    sSurfaces: 'page surface', sUiFps: 'UI fps', sPageSandboxState: 'page sandbox',
+    noWebviewEngine: 'The built-in page surface (webview) is unavailable, so ByAzen fell back to frames: sites that forbid embedding — Steam, YouTube, Google — will stay blank. Copy the diagnostics report and send it.',
     sSafeMode: 'Safe mode', sSafeModeHint: 'Starts ByAzen without extensions and userscripts — use it when every page is blank and graphics changes did not help. Settings are kept; turn it off to bring them back.',
     copyReport: 'Copy diagnostics', reportCopied: 'Diagnostics copied to clipboard', copyFailed: 'Could not copy',
     compatRestart: 'Compatibility mode',
     hungTitle: 'The page is not responding', hungHint: 'The site loaded, but its renderer stopped answering — it draws nothing and no reload helps. The usual culprits are a heavy extension injected into every page, a broken graphics driver, or a page script stuck in a loop.',
     disableExt: 'Turn all extensions off', extOffDone: 'All extensions are off — reload the page',
     extWarning: '{n} extensions are loaded and run inside every page. Junk ones (games, cursors, sidebars) can eat the CPU and leave pages blank — turn them all off to check.',
+    lowFpsToast: 'ByAzen is drawing 1–3 frames per second: Windows thinks the window is hidden and Chromium throttles it. Pages will stay white until this stops. Try Settings → Rendering → Software rendering, and send the diagnostics report.',
     reportFile: 'Report file',
   },
   ru: {
@@ -177,12 +183,18 @@ const STR = {
     gpuRecovered: 'Графика перезапустилась — восстанавливаю страницу', rendererRecovered: 'Страница упала — перезагружена автоматически',
     sRenderMode: 'Режим графики', sRenderModeHint: 'Авто — самый быстрый. Совместимость оставляет растеризацию на видеокарте, но собирает кадр на процессоре — именно это лечит белые и чёрные страницы на большинстве Windows-машин. Software-рендеринг вообще не использует видеокарту: самый медленный, но рисует всегда.',
     rmAuto: 'Авто (видеокарта)', rmCompat: 'Совместимость (старая видеокарта)', rmSoftware: 'Software-рендеринг',
+    sPageSandbox: 'Песочница страниц', sPageSandboxHint: 'Каждая страница работает в песочнице Chromium. На «закалённых» сборках Windows (антивирус, защита от эксплойтов) сама песочница может мешать страницам рисоваться, хотя окно ByAzen работает — выключите её для страниц, если ничего больше не помогло. ByAzen перезапустится.',
+    sPageSandboxBtn: 'Перезапустить без песочницы страниц',
+    sPageSandboxBtnOn: 'Включить песочницу страниц обратно',
+    sSurfaces: 'поверхность страниц', sUiFps: 'кадров/с интерфейса', sPageSandboxState: 'песочница страниц',
+    noWebviewEngine: 'Встроенная поверхность страниц (webview) недоступна, ByAzen перешёл на фреймы: сайты, запрещающие встраивание — Steam, YouTube, Google — останутся белыми. Скопируйте отчёт диагностики и пришлите его.',
     sSafeMode: 'Безопасный режим', sSafeModeHint: 'Запускает ByAzen без расширений и юзерскриптов — для случая, когда все страницы пустые и смена режима графики не помогла. Настройки сохраняются, выключите тумблер, чтобы вернуть всё обратно.',
     copyReport: 'Скопировать диагностику', reportCopied: 'Диагностика скопирована в буфер', copyFailed: 'Не удалось скопировать',
     compatRestart: 'Режим совместимости',
     hungTitle: 'Страница не отвечает', hungHint: 'Сайт загрузился, но его процесс перестал отвечать: ничего не рисуется и перезагрузка не помогает. Обычные виновники — тяжёлое расширение, которое внедряется в каждую страницу, сломанный драйвер видеокарты или скрипт страницы, зацикленный намертво.',
     disableExt: 'Выключить все расширения', extOffDone: 'Все расширения выключены — обновите страницу',
     extWarning: 'Загружено расширений: {n}, и они работают внутри каждой страницы. Мусорные (игры, курсоры, сайдбары) могут съесть процессор и оставить страницы пустыми — выключите все, чтобы проверить.',
+    lowFpsToast: 'ByAzen рисует 1–3 кадра в секунду: Windows считает окно скрытым, и Chromium его тормозит. Пока это не пройдёт, страницы будут белыми. Попробуйте Настройки → Рендеринг → Software-рендеринг и пришлите отчёт диагностики.',
     reportFile: 'Файл отчёта',
   },
   de: {
@@ -234,12 +246,18 @@ const STR = {
     gpuRecovered: 'Grafik neu gestartet — Seite wird repariert', rendererRecovered: 'Seite abgestürzt — automatisch neu geladen',
     sRenderMode: 'Grafikmodus', sRenderModeHint: 'Auto ist am schnellsten. Kompatibilität lässt die GPU rastern, setzt das Bild aber auf der CPU zusammen — das behebt weiße/schwarze Seiten auf den meisten Windows-Rechnern. Software-Rendering nutzt keine GPU: am langsamsten, zeichnet aber immer.',
     rmAuto: 'Auto (Hardware)', rmCompat: 'Kompatibilität (ältere GPU)', rmSoftware: 'Software-Rendering',
+    sPageSandbox: 'Seiten-Sandbox', sPageSandboxHint: 'Jede Seite läuft in der Chromium-Sandbox. Auf gehärteten Windows-Systemen (Antivirus, Exploit-Schutz) kann die Sandbox selbst das Rendern verhindern, während das ByAzen-Fenster funktioniert — für Seiten abschalten, wenn nichts anderes half. ByAzen startet neu.',
+    sPageSandboxBtn: 'Ohne Seiten-Sandbox neu starten',
+    sPageSandboxBtnOn: 'Seiten-Sandbox wieder einschalten',
+    sSurfaces: 'Seitenfläche', sUiFps: 'UI-fps', sPageSandboxState: 'Seiten-Sandbox',
+    noWebviewEngine: 'Die eingebaute Seitenfläche (webview) ist nicht verfügbar, ByAzen nutzt Frames: Seiten, die Einbetten verbieten — Steam, YouTube, Google — bleiben leer. Diagnosebericht kopieren und senden.',
     sSafeMode: 'Abgesicherter Modus', sSafeModeHint: 'Startet ByAzen ohne Erweiterungen und Userscripts — für den Fall, dass alle Seiten leer bleiben. Die Einstellungen bleiben erhalten.',
     copyReport: 'Diagnose kopieren', reportCopied: 'Diagnose in die Zwischenablage kopiert', copyFailed: 'Kopieren fehlgeschlagen',
     compatRestart: 'Kompatibilitätsmodus',
     hungTitle: 'Die Seite antwortet nicht', hungHint: 'Die Seite wurde geladen, aber ihr Prozess antwortet nicht mehr: Es wird nichts gezeichnet und Neuladen hilft nicht. Meist sind es eine schwere Erweiterung, ein defekter Grafiktreiber oder eine hängende Seitenscript.',
     disableExt: 'Alle Erweiterungen ausschalten', extOffDone: 'Alle Erweiterungen aus — Seite neu laden',
     extWarning: '{n} Erweiterungen laufen in jeder Seite mit. Adware-artige können die CPU auslasten und Seiten leer lassen — alle ausschalten zum Prüfen.',
+    lowFpsToast: 'ByAzen zeichnet nur 1–3 Bilder pro Sekunde: Windows hält das Fenster für verborgen und Chromium drosselt es. Seiten bleiben weiß, bis das aufhört. Einstellungen → Rendering → Software-Rendering testen und den Diagnosebericht senden.',
     reportFile: 'Berichtsdatei',
   },
 };
@@ -269,7 +287,7 @@ function applyStaticI18n() {
   document.documentElement.lang = curLang();
 }
 
-const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto', hardwareAcceleration: true, renderMode: 'auto', safeMode: false };
+const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto', hardwareAcceleration: true, renderMode: 'auto', safeMode: false, guestSandbox: true };
 const ENGINES = ['byazen', 'duckduckgo', 'google', 'bing'];
 
 let bookmarks = [];
@@ -792,15 +810,81 @@ function recoverFromGpuRestart() {
   });
 }
 
+/* ------------------------------------------------------------- UI health */
+/*
+ * Chromium throttles a window it believes is occluded down to ~1 frame per
+ * second. In that state requestAnimationFrame stops, which used to leave every
+ * <webview> without its first navigation — a white page with an empty log.
+ * The renderer now measures its own frame rate, reports it, and shouts once if
+ * it is being throttled while the document claims to be visible.
+ */
+let uiFps = 0;
+let uiFrames = 0;
+let uiFpsSince = 0;
+let uiHealthLastSent = 0;
+
+function uiHealthPayload() {
+  const visibility = (typeof document !== 'undefined' && document.visibilityState) || 'unknown';
+  return {
+    fps: uiFps,
+    visibility,
+    engine: HAS_WV ? 'webview' : 'iframe',
+    windowVisible: visibility === 'visible',
+  };
+}
+
+function reportUiHealth(force = false) {
+  if (!api || !api.page || !api.page.reportUiHealth) return;
+  const now = Date.now();
+  if (!force && now - uiHealthLastSent < 4000) return;
+  uiHealthLastSent = now;
+  try { api.page.reportUiHealth(uiHealthPayload()).catch(() => {}); } catch { /* IPC gone */ }
+}
+
+function tickUiHealth(now) {
+  if (!uiFpsSince) uiFpsSince = now;
+  uiFrames += 1;
+  const elapsed = now - uiFpsSince;
+  if (elapsed >= 1000) {
+    uiFps = Math.round((uiFrames * 1000) / elapsed);
+    uiFrames = 0;
+    uiFpsSince = now;
+    reportUiHealth();
+  }
+  requestAnimationFrame(tickUiHealth);
+}
+
+function startUiHealth() {
+  requestAnimationFrame(tickUiHealth);
+  setInterval(() => reportUiHealth(true), 10000);
+  document.addEventListener('visibilitychange', () => reportUiHealth(true));
+  window.addEventListener('focus', () => reportUiHealth(true));
+}
+startUiHealth();
+
 function startWebview(tab) {
   if (!tab || tab.kind !== 'web' || !tab.wv || tab._wvStarted) return;
   tab._wvStarted = true;
-  requestAnimationFrame(() => {
-    if (!tab.wv || !tab.el || !tab.el.isConnected || !tab.el.classList.contains('active')) { tab._wvStarted = false; return; } // switched away before paint: start on activation instead
-    syncWebviewSize(tab);
+  const load = () => {
+    if (!tab.wv || !tab.el || !tab.el.isConnected) return false;
+    syncWebviewSize(tab); // the guest takes its viewport from the width/height attributes
+    tab._didStart = false;
     try { if (tab.wv.loadURL) tab.wv.loadURL(tab.url); else tab.wv.setAttribute('src', tab.url); }
     catch { try { tab.wv.setAttribute('src', tab.url); } catch {} }
-  });
+    return true;
+  };
+  // Navigate right away. Waiting for requestAnimationFrame is fatal on a machine
+  // where Chromium has throttled the window: the callback never runs and the tab
+  // stays a blank rectangle forever — which is exactly what "every page is
+  // white, nothing in the log" looks like.
+  if (!load()) { tab._wvStarted = false; return; }
+  // Timers keep ticking in a throttled window even when rAF does not, so this
+  // watchdog can still rescue a guest that never reported a navigation.
+  clearTimeout(tab._loadWatchdog);
+  tab._loadWatchdog = setTimeout(() => {
+    if (!tab.wv || tab._didStart || tab.loading || tab.kind !== 'web') return;
+    try { tab.wv.reload(); } catch {}
+  }, 1500);
 }
 function syncActiveWebviewSize() {
   const t = tabs.find((x) => x.id === activeId);
@@ -984,7 +1068,7 @@ function buildTabElement(tab) {
       tab._wvStarted = false; // src is set only once the tab is visible — a webview started while hidden locks in the default 300x150 guest size
       wv.setAttribute('allowpopups', '');
       tab.wv = wv;
-      wv.addEventListener('did-start-loading', () => { tab.loading = true; renderTabs(); showLoadbar(true, tab); });
+      wv.addEventListener('did-start-loading', () => { tab._didStart = true; tab.loading = true; renderTabs(); showLoadbar(true, tab); });
       wv.addEventListener('did-stop-loading', () => { tab.loading = false; renderTabs(); showLoadbar(false, tab); updateNavButtons(); });
       wv.addEventListener('did-navigate', (e) => onWebNavigate(tab, e.url));
       wv.addEventListener('did-navigate-in-page', (e) => { if (e.isMainFrame) onWebNavigate(tab, e.url); });
@@ -2600,6 +2684,8 @@ function renderSettingsPage(tab) {
         </select></div>
       <div class="card-row"><div><div class="label">${t('sSafeMode')}</div><div class="hint">${t('sSafeModeHint')}</div></div>
         <button class="switch ${settings.safeMode ? 'on' : ''}" id="setSafeMode" aria-label="${t('sSafeMode')}"></button></div>
+      <div class="card-row"><div><div class="label">${t('sPageSandbox')}</div><div class="hint">${t('sPageSandboxHint')}</div></div>
+        <button class="btn" id="toggleGuestSandbox">${t('sPageSandboxBtn')}</button></div>
       <div class="card-row" id="extWarningRow" hidden><div><div class="label">${t('sExtensionsSec')}</div><div class="hint" id="extWarningHint"></div></div>
         <button class="btn danger" id="disableAllExt">${t('disableExt')}</button></div>
       <div class="card-row"><div><div class="label">${t('sRenderInfo')}</div><div class="hint" id="renderHint">${t('sRenderHint')}</div></div>
@@ -2702,6 +2788,32 @@ function renderSettingsPage(tab) {
       if (info.safeMode) parts.push(t('sSafeMode'));
       if (compositing) parts.push(`compositing: ${compositing}`);
       renderHint.textContent = `${t('sRenderHint')} ${parts.join(' · ')}`;
+      // Live line: which surface draws pages, and how fast the UI runs. A 1 fps
+      // window is why pages stay white — the user can see it here, not only in
+      // a diagnostics report.
+      let liveTimer = null;
+      const live = document.createElement('div');
+      live.className = 'hint';
+      live.id = 'renderLive';
+      renderHint.after(live);
+      const paintLive = () => {
+        if (!live.isConnected) { clearInterval(liveTimer); return; }
+        const engine = HAS_WV ? 'webview' : (api ? 'iframe (fallback)' : 'browser');
+        live.textContent = `${t('sSurfaces')}: ${engine} · ${t('sUiFps')}: ${uiFps} · ${t('sPageSandboxState')}: ${info.guestSandbox === false ? 'off' : 'on'}`;
+      };
+      liveTimer = setInterval(paintLive, 1000);
+      paintLive();
+      const sandboxBtn = $('#toggleGuestSandbox', tab.el);
+      if (sandboxBtn) {
+        // The button always does the opposite of the current state.
+        sandboxBtn.textContent = info.guestSandbox === false ? t('sPageSandboxBtnOn') : t('sPageSandboxBtn');
+      }
+      if (sandboxBtn) sandboxBtn.addEventListener('click', () => {
+        if (!api || !api.app || !api.app.relaunch) return;
+        const next = info.guestSandbox === false;
+        settings.guestSandbox = next; save();
+        api.app.relaunch({ renderMode: settings.renderMode || 'auto', safeMode: !!settings.safeMode, guestSandbox: next });
+      });
     }).catch(() => {});
   }
   const themeSel = $('#setTheme', tab.el);
@@ -3570,10 +3682,18 @@ window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').addEvent
       renderDownloadPanel(downloadsCache);
     } catch {}
     api.tabs.onOpenUrl((url) => openUrlSmart(url));
-    if (api.ui && api.ui.onToast) api.ui.onToast((msg) => { if (msg) toast(String(msg)); });
+    // Messages that start with "@" are i18n keys chosen by the main process.
+    if (api.ui && api.ui.onToast) api.ui.onToast((msg) => {
+      if (!msg) return;
+      const text = String(msg);
+      toast(text.startsWith('@') ? t(text.slice(1)) : text);
+    });
     refreshExtBadge();
     api.tabs.onSearch((text) => { const t = activeTab(); if (t) navigateInput(text, t); else openInputInNewTab(text); });
     api.tabs.onShortcut((action) => doAction(action));
     if (api.render && api.render.onRecover) api.render.onRecover(() => recoverFromGpuRestart());
+    // Being quiet about a broken page surface is how a browser ends up looking
+    // like it "just shows white pages": say it out loud, once.
+    if (!HAS_WV) setTimeout(() => toast(t('noWebviewEngine')), 1200);
   }
 })();

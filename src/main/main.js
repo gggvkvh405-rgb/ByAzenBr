@@ -30,6 +30,24 @@ app.setName('ByAzen');
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
+/*
+ * Chromium throttles any window it believes is occluded to about one frame per
+ * second: requestAnimationFrame stops firing, guest <webview>s never receive
+ * their first navigation and every page stays white — while the UI itself still
+ * looks fine in a screenshot. An FPS overlay showing "1 fps" is the fingerprint.
+ * These three switches keep the renderer awake no matter what Windows reports.
+ */
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+
+// Pages rendered without the Chromium sandbox: the last resort when the sandbox
+// itself is what keeps every page blank on a hardened Windows install.
+const guestUnsandboxed = () =>
+  bootSettings.guestSandbox === false ||
+  process.argv.includes('--byazen-guest-unsandboxed') ||
+  renderMode === 'software';
+
 /* ------------------------------------------------------ rendering wellbeing */
 /*
  * "Black / empty page" bugs in an Electron browser almost always come from the
@@ -133,11 +151,15 @@ function relaunchApp(options) {
   if (mode === 'auto' || mode === 'compat' || mode === 'software') {
     patch.renderMode = mode;
     patch.hardwareAcceleration = mode !== 'software';
-    if (mode === 'software') extraArgs = ['--disable-gpu'];
+    if (mode === 'software') extraArgs.push('--disable-gpu');
   }
   if (typeof requested.safeMode === 'boolean') {
     patch.safeMode = requested.safeMode;
-    if (requested.safeMode) extraArgs = ['--safe-mode'];
+    if (requested.safeMode) extraArgs.push('--safe-mode');
+  }
+  if (typeof requested.guestSandbox === 'boolean') {
+    patch.guestSandbox = requested.guestSandbox;
+    if (!requested.guestSandbox) extraArgs.push('--byazen-guest-unsandboxed');
   }
   if (Object.keys(patch).length) patchSettings(patch);
   try {
@@ -152,6 +174,18 @@ function nextRenderMode(mode) {
   if (mode === 'auto') return 'compat';
   if (mode === 'compat') return 'software';
   return null;
+}
+
+/* --------------------------------------------------- renderer self-reporting */
+// The UI measures its own frame rate and visibility; a stuck 1 fps window is
+// the difference between "the site is broken" and "the browser is asleep".
+const uiHealth = { fps: 0, visibility: 'unknown', engine: 'unknown', at: '', windowVisible: true };
+let lastThrottleIssue = 0;
+
+// Guests we attached by hand, so the throttling cure above can reach them.
+const guestContents = new Set();
+function webContentsGuests() {
+  return Array.from(guestContents).filter((wc) => { try { return !wc.isDestroyed(); } catch { return false; } });
 }
 
 /* ------------------------------------------------------------- diagnostics */
@@ -265,6 +299,8 @@ function diagnosticsReport() {
     `time: ${new Date().toISOString()}`,
     `platform: ${process.platform} ${process.arch} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`,
     `renderMode: ${renderMode} · software rendering: ${softwareRendering} · safe mode: ${safeMode} · GPU crashes: ${gpuCrashes}`,
+    `pages: ${guestUnsandboxed() ? 'no Chromium sandbox' : 'sandboxed'} · guest background throttling: off`,
+    `tab engine: ${uiHealth.engine} · UI ${uiHealth.fps} fps · document ${uiHealth.visibility} · window ${uiHealth.windowVisible ? 'visible' : 'hidden'}${uiHealth.at ? ` (reported ${uiHealth.at})` : ' (renderer never reported)'}`,
     `gpu features: ${Object.entries(gpu).map(([key, value]) => `${key}=${value}`).join(', ') || 'n/a'}`,
     `extensions (${extensions.length}, enabled ${enabledExtensionCount()}): ${extensions.join(', ') || 'none'}`,
     `processes: ${(app.getAppMetrics() || [])
@@ -613,9 +649,11 @@ function createWindow(options = {}) {
       webviewTag: true,
       ...(options.guest ? { partition: `guest-${Date.now()}`, additionalArguments: ['--byazen-guest'] } : {}),
       spellcheck: true,
-      // Throttle timers/rendering of hidden and background tabs so an idle
-      // ByAzen window costs ~0 CPU instead of repainting every tab.
-      backgroundThrottling: true,
+      // Never throttle the ByAzen UI itself. Chromium's throttling depends on a
+      // window-occlusion guess that is wrong on plenty of Windows machines, and
+      // when it is wrong the whole browser stops painting (pages stay white).
+      // Background *tabs* are still throttled by their own guests.
+      backgroundThrottling: false,
     },
   });
 
@@ -646,8 +684,20 @@ function createWindow(options = {}) {
     delete webPreferences.preload;
     webPreferences.nodeIntegration = false;
     webPreferences.contextIsolation = true;
-    webPreferences.sandbox = true;
+    // The ByAzen window itself runs unsandboxed, but every page used to be
+    // forced into the Chromium sandbox. On machines where the sandbox is broken
+    // (antivirus, exploit-protection rules, hardened Windows images) that means
+    // *only the pages* fail to render while the UI stays fine. Users can drop
+    // the guest sandbox from Settings → Rendering when nothing else helps.
+    webPreferences.sandbox = !guestUnsandboxed();
     webPreferences.webSecurity = true;
+  });
+
+  win.webContents.on('did-attach-webview', (_event, guest) => {
+    guestContents.add(guest);
+    // A throttled guest never paints. Keep every page awake while it is loaded.
+    try { guest.setBackgroundThrottling(false); } catch { /* older Electron */ }
+    guest.once('destroyed', () => guestContents.delete(guest));
   });
 
   win.loadFile(RENDERER);
@@ -1335,6 +1385,33 @@ function registerIpc() {
     return { ok: true, count, extensions: [...loadedExtensions.values()] };
   });
 
+  ipcMain.handle('page:report-ui-health', (_event, payload) => {
+    if (!payload || typeof payload !== 'object') return false;
+    uiHealth.fps = Number(payload.fps) || 0;
+    uiHealth.visibility = String(payload.visibility || 'unknown');
+    uiHealth.engine = String(payload.engine || 'unknown');
+    uiHealth.windowVisible = payload.windowVisible !== false;
+    uiHealth.at = new Date().toISOString().slice(11, 19);
+    const mainWin = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
+    const onScreen = !!mainWin && mainWin.isVisible() && !mainWin.isMinimized();
+    // A window Chromium has throttled draws 1-3 fps no matter what the page does.
+    // Main knows whether the window is actually on screen, so the call is made here.
+    const throttled = onScreen && uiHealth.fps > 0 && uiHealth.fps <= 3;
+    if (throttled && Date.now() - lastThrottleIssue > 60000) {
+      lastThrottleIssue = Date.now();
+      recordIssue('ui', `UI throttled to ${uiHealth.fps} fps while the document is visible`);
+      // Runtime cure for the same problem the command-line switches prevent: the
+      // host view must never be backgrounded, or nothing in it can paint.
+      try { for (const w of BrowserWindow.getAllWindows()) w.webContents.setBackgroundThrottling(false); } catch { /* shutting down */ }
+      for (const guess of webContentsGuests()) {
+        try { guess.setBackgroundThrottling?.(false); } catch { /* not supported */ }
+      }
+      // "@key" is an i18n key for the renderer, which knows the user's language.
+      if (mainWin) sendToWindow(mainWin, 'ui:toast', '@lowFpsToast');
+    }
+    return true;
+  });
+
   ipcMain.handle('page:report-blank', (_event, url) => {
     noteBlankPage(url);
     return true;
@@ -1378,6 +1455,9 @@ function registerIpc() {
       softwareRendering,
       hardwareAcceleration: !softwareRendering,
       chrome: process.versions.chrome,
+      guestSandbox: !guestUnsandboxed(),
+      uiFps: uiHealth.fps,
+      tabEngine: uiHealth.engine,
       gpu,
     };
   });
