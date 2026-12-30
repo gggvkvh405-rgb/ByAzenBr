@@ -693,6 +693,7 @@ function webviewSizeOf(tab) {
 
 function applyWebviewSize(tab, { force = false } = {}) {
   const wv = tab && tab.wv;
+  ensureGuestFillsHost(wv); // idempotent: repairs a shadow root Electron reset
   const size = webviewSizeOf(tab);
   if (!wv || !size) return false;
   const curW = parseInt(wv.getAttribute('width'), 10) || 0;
@@ -703,6 +704,15 @@ function applyWebviewSize(tab, { force = false } = {}) {
     wv.setAttribute('height', String(size.h));
   } catch { return false; }
   try { wv.style.removeProperty('width'); wv.style.removeProperty('height'); } catch {}
+  // The guest lives in Electron's internal <iframe>; give that frame the exact
+  // pixel size of the host, so the page's viewport can never be the 150px default.
+  try {
+    const frame = wv.shadowRoot && wv.shadowRoot.querySelector ? wv.shadowRoot.querySelector('iframe') : null;
+    if (frame && frame.style) {
+      frame.style.width = `${size.w}px`;
+      frame.style.height = `${size.h}px`;
+    }
+  } catch { /* shadow root gone */ }
   tab._guestSize = size;
   return true;
 }
@@ -814,7 +824,7 @@ function noteSurfaceSize(tab, captured) {
   repairClippedSurface(tab);
 }
 
-function verifyGuestViewport(tab) {
+function verifyGuestViewport(tab, retry = 0) {
   if (!tab || !tab.wv || tab.kind !== 'web' || typeof tab.wv.executeJavaScript !== 'function') return;
   const size = webviewSizeOf(tab);
   if (!size) return;
@@ -833,6 +843,9 @@ function verifyGuestViewport(tab) {
       if (!px || (px.w >= size.w - 4 && px.h >= size.h - 4)) hideSurfaceHud();
       return;
     }
+    // Layout right after load can still be in flight — a second probe half a
+    // second later avoids rebuilding a surface that was about to be fine.
+    if (retry === 0) { setTimeout(() => verifyGuestViewport(tab, 1), 600); return; }
     showSurfaceHud(`surface ${size.w}x${size.h} · guest ${gw}x${gh}`);
     repairClippedSurface(tab);
   }).catch(() => {});
@@ -1342,6 +1355,41 @@ function newtabHTML() {
  * everything below the 150px line is blank white. Building it right the first
  * time removes that failure mode.
  */
+/*
+ * The actual cause of every "site is cut off" screenshot, found in Electron
+ * 45's own renderer source (lib/renderer/web-view/web-view-impl.ts):
+ *
+ *   createInternalElement() {
+ *     const iframeElement = document.createElement('iframe');
+ *     iframeElement.style.flex = '1 1 auto';
+ *     iframeElement.style.width = '100%';
+ *     iframeElement.style.border = '0';   // <- and no height, ever
+ *   }
+ *
+ * The guest lives in that internal iframe, and an <iframe> without a height
+ * keeps the UA default of 150px. So the guest viewport was always 1440x150 no
+ * matter what width/height attributes we set: the page laid out in a 150px tall
+ * viewport, painted its fixed header (100vw wide) and everything below the 150px
+ * line fell outside — the white area was the element's own background.
+ *
+ * The shadow root is `mode: 'open'`, so the app can finish the job Electron
+ * started: make the guest frame fill the host, always.
+ */
+function ensureGuestFillsHost(wv) {
+  const root = wv && wv.shadowRoot;
+  if (!root || !root.appendChild) return false;
+  try {
+    if (root.querySelector('style[data-byazen-guest]')) return true;
+    const style = document.createElement('style');
+    style.setAttribute('data-byazen-guest', '');
+    // No `!important` on purpose: the precise pixel size is written inline on the
+    // frame by applyWebviewSize(), and inline declarations must be able to win.
+    style.textContent = 'iframe { display: block; width: 100%; height: 100%; min-height: 100%; border: 0; }';
+    root.appendChild(style);
+    return true;
+  } catch { return false; }
+}
+
 function createWebviewElement(tab) {
   const wv = document.createElement('webview');
   wv.classList.add('tab-view', 'webview');
@@ -1352,6 +1400,7 @@ function createWebviewElement(tab) {
     try { wv.setAttribute('width', String(stage.clientWidth)); wv.setAttribute('height', String(stage.clientHeight)); } catch {}
   }
   tab.wv = wv;
+  ensureGuestFillsHost(wv); // the guest frame must fill the host, or it stays 150px tall
   wv.addEventListener('did-start-loading', () => { tab._didStart = true; tab.loading = true; renderTabs(); showLoadbar(true, tab); });
   wv.addEventListener('did-stop-loading', () => { tab.loading = false; renderTabs(); showLoadbar(false, tab); updateNavButtons(); });
   wv.addEventListener('did-navigate', (e) => onWebNavigate(tab, e.url));

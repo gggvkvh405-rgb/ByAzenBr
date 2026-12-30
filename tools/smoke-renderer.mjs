@@ -267,19 +267,32 @@ check('resizing re-applies the guest size', () => {
   }
 });
 
+check('the guest frame is forced to fill its host', () => {
+  const host = window.document.createElement('div');
+  const root = host.attachShadow({ mode: 'open' });
+  const iframe = window.document.createElement('iframe'); // Electron's internal guest frame
+  root.appendChild(iframe);
+  if (!window.ensureGuestFillsHost({ shadowRoot: root })) throw new Error('no style injected');
+  const style = root.querySelector('style[data-byazen-guest]');
+  if (!style) throw new Error('missing guest style');
+  if (!/height:\s*100%/.test(style.textContent)) throw new Error('guest frame height not forced');
+  window.ensureGuestFillsHost({ shadowRoot: root }); // idempotent
+  if (root.querySelectorAll('style[data-byazen-guest]').length !== 1) throw new Error('style injected twice');
+});
+
 check('a guest that kept the default viewport is repaired once', async () => {
   // Guest reports 150px of viewport while the element is 800px tall.
   const wv = fakeGuest({ w: 1200, h: 800, guestH: 150 });
   const tab = { wv, kind: 'web', url: 'https://cut-off.example/' };
   window.verifyGuestViewport(tab);
-  await wait(700); // the repair is delayed by 300 ms
+  await wait(1400); // second probe after 600 ms, repair after another 300 ms
   // No tab element here, so the rebuild falls back to a plain reload.
   if (wv.reloads !== 1) throw new Error(`expected one repair reload, got ${wv.reloads}`);
   const hud = window.document.querySelector('#surfaceHud');
   if (!hud || hud.hidden) throw new Error('the cut-off surface was not reported on screen');
   if (!/guest 1200x150/.test(hud.textContent)) throw new Error(`badge says "${hud.textContent}"`);
   window.verifyGuestViewport(tab); // same URL: must not repair in a loop
-  await wait(700);
+  await wait(1400);
   if (wv.reloads !== 1) throw new Error(`second check reloaded again (${wv.reloads})`);
 });
 
