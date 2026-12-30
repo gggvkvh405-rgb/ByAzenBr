@@ -73,6 +73,11 @@ contextBridge.exposeInMainWorld('byazen', {
     onToast: (callback) => subscribe('ui:toast', callback),
   },
 
+  // One host's refused/blocked requests — the evidence behind a site's own error page.
+  net: {
+    failures: (payload) => ipcRenderer.invoke('net:failures', payload),
+  },
+
   page: {
     // Returns { blank, dominant, suspicious } — whether the guest composited anything at all.
     paintCheck: (contentsId) => ipcRenderer.invoke('page:paint-check', contentsId),
