@@ -177,6 +177,8 @@ check('Ctrl+Shift+A is wired in the renderer', /mod && e\.shiftKey && key === 'a
 check('the settings page offers a local model picker', /id="setAiEndpoint"/.test(appSource) && /id="aiDetectApi"/.test(appSource));
 check('the assistant reports itself in diagnostics', /function aiDiagnosticsLine/.test(appSource) && /ai: \(typeof aiDiagnosticsLine/.test(appSource));
 check('tool calls are executed in the renderer', /function aiExecuteTool/.test(appSource));
+check('a broken page is described to the model, not ordered about', /page_state: site-error/.test(appSource) && !/Tell the user the site failed/.test(appSource));
+check('the model is told which language the user writes in', /answer in \$\{language\}/.test(appSource));
 check('the microphone records 16 kHz WAV', /encodeWav16k/.test(appSource) && /16000/.test(appSource));
 
 console.log(`\n${passed}/${passed + failures.length} checks passed`);

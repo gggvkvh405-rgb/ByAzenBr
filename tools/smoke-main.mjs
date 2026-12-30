@@ -41,7 +41,7 @@ const state = { net: {}, handlers: new Map(), switches: [], disabled: false, sof
 const fakeSession = {
   // Mirrors Electron's own default: app token + Electron token + Chrome.
   setUserAgent(ua) { state.sessionUserAgent = ua; },
-  getUserAgent: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ByAzen/2.5.2 Chrome/156.0.8078.159 Electron/45.8.2 Safari/537.36',
+  getUserAgent: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ByAzen/2.5.3 Chrome/156.0.8078.159 Electron/45.8.2 Safari/537.36',
   setPermissionRequestHandler() {},
   setSpellCheckerLanguages() {},
   on() {},
