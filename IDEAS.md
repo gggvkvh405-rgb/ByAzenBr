@@ -304,3 +304,7 @@
 
 > **Статус (v2.5.1):** вход в Google — UA без Electron + Sec-CH-UA с брендом
 > «Google Chrome» через onBeforeSendHeaders; в превью-фреймах Google по-прежнему блокирует.
+
+> **Статус (v2.5.2):** Google sign-in — дополнительно Sec-CH-UA-Full-Version-List и
+> спуф navigator.userAgentData в гостях google.* (main-world инъекция в attachContentHooks);
+> в превью — экран-подсказка вместо мёртвой страницы входа.

@@ -591,6 +591,7 @@ function setupSession() {
   if (!setupSession._uaHintsInstalled) {
     setupSession._uaHintsInstalled = true;
     const chromeMajor = String(process.versions.chrome || '140').split('.')[0];
+    const chromeFull = String(process.versions.chrome || '140.0.0.0');
     const chPlatform = process.platform === 'darwin' ? '"macOS"' : process.platform === 'win32' ? '"Windows"' : '"Linux"';
     const cleanAgent = defaultSession.getUserAgent();
     try {
@@ -602,6 +603,7 @@ function setupSession() {
         };
         setH('User-Agent', cleanAgent);
         setH('sec-ch-ua', `"Google Chrome";v="${chromeMajor}", "Chromium";v="${chromeMajor}", "Not_A Brand";v="99"`);
+        setH('sec-ch-ua-full-version-list', `"Google Chrome";v="${chromeFull}", "Chromium";v="${chromeFull}", "Not_A Brand";v="99.0.0.0"`);
         setH('sec-ch-ua-mobile', '?0');
         setH('sec-ch-ua-platform', chPlatform);
         for (const k of Object.keys(h)) if (k.toLowerCase() === 'x-requested-with') delete h[k];
@@ -785,6 +787,29 @@ function userScriptMatches(code, url) {
   try { return new RegExp(`^${pat}$`).test(url); } catch { return true; }
 }
 
+function uaChSpoofScript() {
+  const full = String(process.versions.chrome || '140.0.0.0');
+  const major = full.split('.')[0];
+  const platform = process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : 'Linux';
+  return `(() => { try {
+    const full = ${JSON.stringify(full)}, major = ${JSON.stringify(major)}, plat = ${JSON.stringify(platform)};
+    const brands = [{ brand: 'Google Chrome', version: major }, { brand: 'Chromium', version: major }, { brand: 'Not_A Brand', version: '99' }];
+    const fullList = [{ brand: 'Google Chrome', version: full }, { brand: 'Chromium', version: full }, { brand: 'Not_A Brand', version: '99.0.0.0' }];
+    const ud = {
+      brands, mobile: false, platform: plat,
+      getHighEntropyValues: async (hints) => {
+        const all = { brands, mobile: false, platform: plat, architecture: 'x86', bitness: '64', model: '', platformVersion: plat === 'Windows' ? '15.0.0' : plat === 'macOS' ? '14.5.0' : '6.1.0', uaFullVersion: full, fullVersionList: fullList, wow64: false };
+        const out = {};
+        for (const h of hints || []) if (h in all) out[h] = all[h];
+        return out;
+      },
+      toJSON: () => ({ brands, mobile: false, platform: plat }),
+    };
+    try { Object.defineProperty(navigator, 'userAgentData', { value: ud, configurable: true }); } catch (e) {}
+    if (!window.chrome) { try { window.chrome = { runtime: {}, app: {}, csi: () => ({}), loadTimes: () => ({}) }; } catch (e) {} }
+  } catch (e) {} })();`;
+}
+
 function attachContentHooks(contents) {
   contents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url) || /^byazen:\/\//i.test(url)) {
@@ -798,6 +823,17 @@ function attachContentHooks(contents) {
   // Only pages inside webviews need the main process to translate shortcuts;
   // the ByAzen UI handles its own keyboard events in the renderer.
   if (contents.getType() !== 'webview') return;
+
+  // Google sign-in reads navigator.userAgentData inside the page; Electron
+  // guests report only the "Chromium" brand and get blocked as insecure.
+  const injectGoogleUA = () => {
+    let host = '';
+    try { host = new URL(contents.getURL()).hostname; } catch {}
+    if (!host.includes('google.')) return;
+    contents.executeJavaScript(uaChSpoofScript()).catch(() => {});
+  };
+  contents.on('dom-ready', injectGoogleUA);
+  contents.on('did-finish-load', injectGoogleUA);
 
   // A crashed guest renderer looks exactly like a black page, and reloading it
   // from the tab strip does nothing — Electron has to reload the contents.
