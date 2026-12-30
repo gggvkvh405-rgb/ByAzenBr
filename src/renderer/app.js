@@ -229,7 +229,6 @@ let history = [];
 let settings = { ...DEFAULT_SETTINGS };
 let closedStack = [];
 let downloadsCache = [];
-let frameHintDismissed = false;
 let reading = [];
 let searchHistory = [];
 const dlPrev = new Map(); // download id -> { t, bytes } for speed/ETA
@@ -450,11 +449,20 @@ const viewsEl = $('#views');
 
 const HAS_WV = (() => { try { const el = document.createElement('webview'); return typeof el.loadURL === 'function'; } catch { return false; } })();
 
+function frameSrcFor(url) {
+  // Browser preview (no Electron): route pages through the local preview
+  // proxy so sites open fully, without embedding warnings — like the app.
+  try {
+    if (!api && /^https?:/i.test(window.location.protocol)) {
+      return `${window.location.origin}/proxy?url=${encodeURIComponent(url)}`;
+    }
+  } catch {}
+  return url;
+}
 function loadFrame(tab) {
   if (!tab.frame || !tab.url) return;
-  try { if (tab.frame.getAttribute('src') !== tab.url) tab.frame.src = tab.url; } catch {}
-  const a = tab.frame.closest('.web-frame-wrap')?.querySelector('.web-frame-hint a');
-  if (a) a.href = tab.url;
+  const src = frameSrcFor(tab.url);
+  try { if (tab.frame.getAttribute('src') !== src) tab.frame.src = src; } catch {}
 }
 function wvNavigate(tab, url) {
   tab.url = url;
@@ -646,21 +654,8 @@ function buildTabElement(tab) {
     }
     const el = document.createElement('div');
     el.className = 'tab-view';
-    el.innerHTML = `<div class="web-frame-wrap">
-      <div class="web-frame-hint">${I.globe}<span>${esc(t('hintEmbed'))} <a href="${esc(tab.url)}" target="_blank" rel="noreferrer">${esc(t('hintOpenExt'))} →</a> · ${esc(t('hintDesktop'))}</span><button class="hint-x" title="Dismiss" aria-label="Dismiss">${I.close}</button></div>
-      <iframe class="web-frame" title="${esc(tab.title || tab.url)}" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" referrerpolicy="no-referrer"></iframe>
-    </div>`;
+    el.innerHTML = `<div class="web-frame-wrap"><iframe class="web-frame" title="${esc(tab.title || tab.url)}" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" referrerpolicy="no-referrer"></iframe></div>`;
     tab.frame = $('iframe', el);
-    {
-      const hint = $('.web-frame-hint', el);
-      if (hint) {
-        if (frameHintDismissed) hint.style.display = 'none';
-        const x = $('.hint-x', hint);
-        if (x) x.addEventListener('click', () => { frameHintDismissed = true; hint.style.display = 'none'; });
-        setTimeout(() => { if (!frameHintDismissed) hint.classList.add('hint-faded'); }, 8000);
-        hint.addEventListener('mouseenter', () => hint.classList.remove('hint-faded'));
-      }
-    }
     tab.frame.addEventListener('load', () => { tab.loading = false; renderTabs(); updateNavButtons(); });
     return el;
   }
