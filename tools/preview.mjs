@@ -38,6 +38,66 @@ const PROXY_STRIP_HEADERS = new Set([
   'content-length', 'transfer-encoding', 'connection', 'keep-alive',
 ]);
 
+function rewriteCssUrls(css, finalUrl) {
+  const prox = (u) => `/proxy?url=${encodeURIComponent(u)}`;
+  const resolve = (u) => { try { return new URL(u, finalUrl).href; } catch { return null; } };
+  let out = css.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi, (m, dq, sq, bare) => {
+    const u = (dq ?? sq ?? bare ?? '').trim();
+    if (!u || /^(data:|blob:|#)/i.test(u)) return m;
+    const abs = resolve(u);
+    return abs && /^https?:/i.test(abs) ? `url("${prox(abs)}")` : m;
+  });
+  out = out.replace(/@import\s+(?:"([^"]*)"|'([^']*)')/gi, (m, dq, sq) => {
+    const u = (dq ?? sq ?? '').trim();
+    if (!u || /^data:/i.test(u)) return m;
+    const abs = resolve(u);
+    return abs && /^https?:/i.test(abs) ? `@import "${prox(abs)}"` : m;
+  });
+  return out;
+}
+
+function rewriteHtml(html, finalUrl) {
+  const prox = (u) => `/proxy?url=${encodeURIComponent(u)}`;
+  const resolve = (u) => { try { return new URL(u, finalUrl).href; } catch { return null; } };
+  const skip = (u) => !u || /^(#|javascript:|mailto:|tel:|data:|blob:|about:)/i.test(u);
+  const proxied = (u) => {
+    const abs = resolve(u);
+    return abs && /^https?:/i.test(abs) ? prox(abs) : null;
+  };
+  let out = html.replace(/\b(src|href|action|poster|data-src|data-href|background)(\s*=\s*)("([^"]*)"|'([^']*)')/gi,
+    (m, attr, eq, _q, dq, sq) => {
+      const u = (dq ?? sq ?? '').trim();
+      if (skip(u)) return m;
+      const p = proxied(u);
+      return p ? `${attr}${eq}"${p}"` : m;
+    });
+  out = out.replace(/\b(srcset|imagesrcset|data-srcset)(\s*=\s*)("([^"]*)"|'([^']*)')/gi,
+    (m, attr, eq, _q, dq, sq) => {
+      const v = dq ?? sq ?? '';
+      if (!v || v.includes('data:')) return m;
+      const rewritten = v.split(',').map((part) => {
+        const mm = part.trim().match(/^(\S+)(\s+.*)?$/s);
+        if (!mm) return part;
+        const p = proxied(mm[1].trim());
+        return p ? ` ${p}${mm[2] || ''}` : part;
+      }).join(',');
+      return `${attr}${eq}"${rewritten}"`;
+    });
+  out = out.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi,
+    (m, css) => m.replace(css, () => rewriteCssUrls(css, finalUrl)));
+  out = out.replace(/\b(style)(\s*=\s*)("([^"]*)"|'([^']*)')/gi,
+    (m, attr, eq, _q, dq, sq) => {
+      const v = dq ?? sq ?? '';
+      return `${attr}${eq}"${rewriteCssUrls(v, finalUrl)}"`;
+    });
+  if (!/<base\s/i.test(out)) {
+    if (/<head[^>]*>/i.test(out)) out = out.replace(/<head[^>]*>/i, (m) => `${m}<base href="${finalUrl}">`);
+    else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, (m) => `${m}<head><base href="${finalUrl}"></head>`);
+    else out = `<base href="${finalUrl}">` + out;
+  }
+  return out;
+}
+
 async function handleProxy(req, res, url) {
   const target = url.searchParams.get('url') || '';
   if (!/^https?:\/\//i.test(target)) { res.writeHead(400, { 'content-type': 'text/plain' }).end('Missing url'); return; }
@@ -64,15 +124,15 @@ async function handleProxy(req, res, url) {
     headers['access-control-allow-origin'] = '*';
     const ct = upstream.headers.get('content-type') || '';
     if (ct.includes('text/html')) {
-      let html = await upstream.text();
-      const finalUrl = upstream.url;
-      if (!/<base\s/i.test(html)) {
-        if (/<head[^>]*>/i.test(html)) html = html.replace(/<head[^>]*>/i, (m) => `${m}<base href="${finalUrl}">`);
-        else if (/<html[^>]*>/i.test(html)) html = html.replace(/<html[^>]*>/i, (m) => `${m}<head><base href="${finalUrl}"></head>`);
-        else html = `<base href="${finalUrl}">` + html;
-      }
+      const html = rewriteHtml(await upstream.text(), upstream.url);
       res.writeHead(upstream.status, headers);
       res.end(html);
+      return;
+    }
+    if (ct.includes('text/css')) {
+      const css = rewriteCssUrls(await upstream.text(), upstream.url);
+      res.writeHead(upstream.status, headers);
+      res.end(css);
       return;
     }
     res.writeHead(upstream.status, headers);

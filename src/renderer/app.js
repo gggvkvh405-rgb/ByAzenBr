@@ -107,7 +107,7 @@ const STR = {
     extInstalled: 'Installed extensions', extOpenLibrary: 'Open library', extNone: 'No extensions yet.',
     tLinkCopied: 'Link copied', tImageCopied: 'Image copied to clipboard', tCopyFailed: 'Could not copy image',
     tDownloadStarted: 'Download started', tAddedReading: 'Added to reading list', tAlreadyReading: 'Already in your reading list',
-    tTabPinned: 'Tab pinned', tTabUnpinned: 'Tab unpinned', readerLight: 'Light', readerDark: 'Dark', hintEmbed: 'Some sites block embedding.', hintOpenExt: 'Open externally', hintDesktop: 'In the desktop app every site opens in full.',
+    tTabPinned: 'Tab pinned', tTabUnpinned: 'Tab unpinned', readerLight: 'Light', readerDark: 'Dark', hintEmbed: 'Some sites block embedding.', hintOpenExt: 'Open externally', hintDesktop: 'In the desktop app every site opens in full.', extManage: 'Manage extensions', extOn: 'On', extOff: 'Off',
     readerSave: 'Reading list', readerOriginal: 'Original',
     extPageSub: 'Your extensions, in ByAzen style. Add unpacked folders or .crx files, import from Chrome, or browse the Chrome Web Store.',
     extHowTo: 'How to add: open the Chrome Web Store, enable Developer mode on the Extensions page there, download an unpacked build — or use “Add extension” here. Import from Chrome pulls everything from your Chrome profile.',
@@ -148,7 +148,7 @@ const STR = {
     extInstalled: 'Установленные расширения', extOpenLibrary: 'Открыть библиотеку', extNone: 'Расширений пока нет.',
     tLinkCopied: 'Ссылка скопирована', tImageCopied: 'Изображение скопировано в буфер обмена', tCopyFailed: 'Не удалось скопировать изображение',
     tDownloadStarted: 'Загрузка началась', tAddedReading: 'Добавлено в список чтения', tAlreadyReading: 'Уже в списке чтения',
-    tTabPinned: 'Вкладка закреплена', tTabUnpinned: 'Вкладка откреплена', readerLight: 'Светлая', readerDark: 'Тёмная', hintEmbed: 'Некоторые сайты запрещают встраивание.', hintOpenExt: 'Открыть снаружи', hintDesktop: 'В десктопном приложении сайты открываются полностью.',
+    tTabPinned: 'Вкладка закреплена', tTabUnpinned: 'Вкладка откреплена', readerLight: 'Светлая', readerDark: 'Тёмная', hintEmbed: 'Некоторые сайты запрещают встраивание.', hintOpenExt: 'Открыть снаружи', hintDesktop: 'В десктопном приложении сайты открываются полностью.', extManage: 'Управление расширениями', extOn: 'Вкл', extOff: 'Выкл',
     readerSave: 'Список чтения', readerOriginal: 'Оригинал',
     extPageSub: 'Ваши расширения в стиле ByAzen. Добавляйте unpacked-папки и .crx, импортируйте из Chrome или заходите в Chrome Web Store.',
     extHowTo: 'Как добавить: откройте Chrome Web Store, включите режим разработчика на странице расширений там и скачайте unpacked-сборку — или нажмите «Добавить расширение» здесь. Импорт из Chrome подтянет всё из вашего профиля Chrome.',
@@ -189,7 +189,7 @@ const STR = {
     extInstalled: 'Installierte Erweiterungen', extOpenLibrary: 'Bibliothek öffnen', extNone: 'Noch keine Erweiterungen.',
     tLinkCopied: 'Link kopiert', tImageCopied: 'Bild in Zwischenablage kopiert', tCopyFailed: 'Bild konnte nicht kopiert werden',
     tDownloadStarted: 'Download gestartet', tAddedReading: 'Zur Leseliste hinzugefügt', tAlreadyReading: 'Bereits in der Leseliste',
-    tTabPinned: 'Tab angepinnt', tTabUnpinned: 'Tab gelöst', readerLight: 'Hell', readerDark: 'Dunkel', hintEmbed: 'Manche Seiten blockieren Einbettung.', hintOpenExt: 'Extern öffnen', hintDesktop: 'In der Desktop-App öffnen sich alle Seiten vollständig.',
+    tTabPinned: 'Tab angepinnt', tTabUnpinned: 'Tab gelöst', readerLight: 'Hell', readerDark: 'Dunkel', hintEmbed: 'Manche Seiten blockieren Einbettung.', hintOpenExt: 'Extern öffnen', hintDesktop: 'In der Desktop-App öffnen sich alle Seiten vollständig.', extManage: 'Erweiterungen verwalten', extOn: 'An', extOff: 'Aus',
     readerSave: 'Leseliste', readerOriginal: 'Original',
     extPageSub: 'Ihre Erweiterungen im ByAzen-Stil. Entpackte Ordner oder .crx hinzufügen, aus Chrome importieren oder den Chrome Web Store besuchen.',
     extHowTo: 'So geht’s: Chrome Web Store öffnen, Entwicklermodus auf der Erweiterungsseite dort aktivieren und einen entpackten Build laden — oder hier „Erweiterung hinzufügen“ nutzen. Der Chrome-Import zieht alles aus Ihrem Chrome-Profil.',
@@ -1595,7 +1595,7 @@ function renderExtensionsPage(tab) {
     const list = await api.extensions.list().catch(() => []);
     if (!grid.isConnected) return;
     grid.innerHTML = list.length ? list.map((e) => `
-      <div class="ext-card">
+      <div class="ext-card ${e.enabled === false ? 'ext-off' : ''}">
         <div class="ext-card-head">
           ${e.icon ? `<img class="ext-icon" src="${esc(fileUrl(e.icon))}" alt="">` : `<span class="ext-icon ext-letter">${esc((e.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}
           <div class="ext-card-titles"><div class="ext-name" title="${esc(e.name || '')}">${esc(e.name || e.id)}</div>
@@ -1604,6 +1604,7 @@ function renderExtensionsPage(tab) {
         ${e.description ? `<div class="ext-desc">${esc(e.description)}</div>` : ''}
         <div class="ext-path">${esc(e.path || '')}</div>
         <div class="ext-card-actions">
+          <button class="switch ${e.enabled === false ? '' : 'on'}" data-ext-toggle="${esc(e.id)}" title="${t('extManage')}" aria-label="${esc(e.name || 'Extension')}"></button>
           <button class="btn" data-ext-reload="${esc(e.id)}">${I.reload} ${t('extReload')}</button>
           <button class="btn danger" data-ext-remove="${esc(e.id)}">${I.close} ${t('extRemove')}</button>
         </div>
@@ -1613,9 +1614,16 @@ function renderExtensionsPage(tab) {
       await api.extensions.remove(b.dataset.extRemove).catch(() => {});
       toast('Extension removed'); renderList();
     }));
+    $$('[data-ext-toggle]', grid).forEach((b) => b.addEventListener('click', async () => {
+      const want = !b.classList.contains('on');
+      const res = api.extensions.setEnabled ? await api.extensions.setEnabled(b.dataset.extToggle, want).catch(() => null) : null;
+      if (res && res.ok) { toast(want ? t('extOn') : t('extOff')); refreshExtBadge(); renderList(); }
+      else toast('Could not change extension');
+    }));
     $$('[data-ext-reload]', grid).forEach((b) => b.addEventListener('click', async () => {
       const res = api.extensions.reload ? await api.extensions.reload(b.dataset.extReload).catch(() => null) : null;
       toast(res && res.ok ? 'Extension reloaded' : 'Could not reload extension');
+      if (res && res.ok) refreshExtBadge();
       renderList();
     }));
   };
@@ -1638,6 +1646,101 @@ function renderExtensionsPage(tab) {
   });
   const storeBtn = $('#extPageStore', tab.el);
   if (storeBtn) storeBtn.addEventListener('click', () => openInputInNewTab('https://chromewebstore.google.com/category/extensions'));
+}
+
+/* ------------------------------------------------- extensions toolbar */
+let extPanelEl = null;
+function closeExtensionsPanel() {
+  if (extPanelEl) { extPanelEl.remove(); extPanelEl = null; }
+  document.removeEventListener('click', extPanelOutside, true);
+}
+function extPanelOutside(e) {
+  const btn = $('#btnExtensions');
+  if (extPanelEl && !extPanelEl.contains(e.target) && !(btn && btn.contains(e.target))) closeExtensionsPanel();
+}
+async function refreshExtBadge() {
+  const btn = $('#btnExtensions');
+  if (!btn || !api || !api.extensions) return;
+  let badge = $('.ext-badge', btn);
+  if (!badge) { badge = document.createElement('span'); badge.className = 'ext-badge'; badge.hidden = true; btn.appendChild(badge); }
+  try {
+    const list = (await api.extensions.list()) || [];
+    const on = list.filter((e) => e.enabled !== false).length;
+    badge.hidden = on === 0;
+    badge.textContent = String(on);
+    btn.classList.toggle('has-ext', on > 0);
+  } catch {}
+}
+function extRowHTML(e) {
+  const on = e.enabled !== false;
+  return `<div class="ext-row ${on ? '' : 'off'}" data-extid="${esc(e.id)}">
+    ${e.icon ? `<img class="ext-row-icon" src="${esc(fileUrl(e.icon))}" alt="">` : `<span class="ext-row-icon ext-letter">${esc((e.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}
+    <span class="ext-row-main"><span class="ext-row-name" title="${esc(e.name || '')}">${esc(e.name || e.id)}</span>
+    <span class="ext-row-sub">${e.version ? 'v' + esc(e.version) + ' · ' : ''}${on ? t('extOn') : t('extOff')}</span></span>
+    <button class="switch ${on ? 'on' : ''}" data-ext-toggle="${esc(e.id)}" aria-label="${esc(e.name || 'Extension')}"></button>
+    <button class="mini-btn" data-ext-remove="${esc(e.id)}" title="${t('extRemove')}" aria-label="${t('extRemove')}">${I.close}</button>
+  </div>`;
+}
+async function renderExtPanelBody(panel) {
+  const body = $('.ext-panel-body', panel);
+  if (!body) return;
+  const list = await api.extensions.list().catch(() => []);
+  if (!panel.isConnected) return;
+  body.innerHTML = list.length
+    ? list.map(extRowHTML).join('')
+    : `<div class="ext-panel-empty">${t('extNone')}<br><span>Add extensions in the library below.</span></div>`;
+  const head = $('.ext-panel-count', panel);
+  if (head) head.textContent = list.length ? `${list.filter((e) => e.enabled !== false).length}/${list.length}` : '';
+  $$('[data-ext-toggle]', body).forEach((b) => b.addEventListener('click', async () => {
+    const row = b.closest('[data-extid]');
+    const id = b.dataset.extToggle;
+    const want = !b.classList.contains('on');
+    b.classList.toggle('on', want);
+    b.disabled = true;
+    const res = api.extensions.setEnabled ? await api.extensions.setEnabled(id, want).catch(() => null) : null;
+    b.disabled = false;
+    if (res && res.ok) {
+      toast(want ? t('extOn') : t('extOff'));
+      refreshExtBadge();
+      renderExtPanelBody(panel);
+      const lib = tabs.find((x) => x.kind === 'extensions');
+      if (lib) renderExtensionsPage(lib);
+    } else {
+      b.classList.toggle('on', !want);
+      toast('Could not change extension');
+    }
+  }));
+  $$('[data-ext-remove]', body).forEach((b) => b.addEventListener('click', async () => {
+    await api.extensions.remove(b.dataset.extRemove).catch(() => {});
+    refreshExtBadge();
+    renderExtPanelBody(panel);
+    const lib = tabs.find((x) => x.kind === 'extensions');
+    if (lib) renderExtensionsPage(lib);
+  }));
+}
+function toggleExtensionsPanel() {
+  if (extPanelEl) { closeExtensionsPanel(); return; }
+  const btn = $('#btnExtensions');
+  if (!btn) return;
+  const panel = document.createElement('div');
+  panel.className = 'ext-panel menu-pop';
+  panel.innerHTML = `<div class="ext-panel-head">${I.puzzle}<span>${t('page_extensions')}</span><span class="ext-panel-count"></span></div>
+    <div class="ext-panel-body"><div class="ext-panel-empty">Loading…</div></div>
+    <div class="ext-panel-foot">
+      <button class="btn" id="extPanelManage">${I.gear} ${t('extManage')}</button>
+      <button class="btn" id="extPanelStore">${I.external} ${t('extStore')}</button>
+    </div>`;
+  document.body.appendChild(panel);
+  extPanelEl = panel;
+  const r = btn.getBoundingClientRect();
+  panel.style.top = `${r.bottom + 8}px`;
+  panel.style.right = `${Math.max(8, document.documentElement.clientWidth - r.right)}px`;
+  setTimeout(() => document.addEventListener('click', extPanelOutside, true), 0);
+  renderExtPanelBody(panel);
+  const manage = $('#extPanelManage', panel);
+  if (manage) manage.addEventListener('click', () => { closeExtensionsPanel(); openPage('extensions'); });
+  const store = $('#extPanelStore', panel);
+  if (store) store.addEventListener('click', () => { closeExtensionsPanel(); openInputInNewTab('https://chromewebstore.google.com/category/extensions'); });
 }
 
 function renderPage(tab) {
@@ -2550,7 +2653,7 @@ function doAction(action) {
 document.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (e.key === 'Escape') { closeMenu(); hideSuggest(); closePalette(); if (!findbar.hidden) closeFind(); return; }
+  if (e.key === 'Escape') { closeMenu(); hideSuggest(); closePalette(); closeExtensionsPanel(); if (!findbar.hidden) closeFind(); return; }
   if (mod && key === 't' && e.shiftKey) { e.preventDefault(); doAction('tab:reopen'); return; }
   if (mod && key === 't') { e.preventDefault(); createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }, { activate: true }); const i = $('.nt-search-input', activeTab()?.el || document); if (i) i.focus(); return; }
   if (mod && key === 'w') { e.preventDefault(); closeTab(activeTab()); return; }
@@ -2748,14 +2851,10 @@ function wireChrome() {
   const readerBtn = $('#btnReader');
   if (readerBtn) readerBtn.addEventListener('click', () => openReader());
   $('#btnShield').addEventListener('click', () => openTrackers());
-  $('#btnExtensions').addEventListener('click', async () => {
-    openPage('settings');
-    if (api && api.extensions) {
-      try {
-        const list = (await api.extensions.list()) || [];
-        toast(list.length ? `${list.length} extension(s) loaded` : 'Add Chrome extensions in Settings → Extensions');
-      } catch {}
-    }
+  $('#btnExtensions').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (api && api.extensions) toggleExtensionsPanel();
+    else openPage('extensions');
   });
   $('#btnPanel').addEventListener('click', () => {
     settings.autoHideSidebar = !settings.autoHideSidebar; save(); applyPrefs();
@@ -2836,6 +2935,7 @@ window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').addEvent
     } catch {}
     api.tabs.onOpenUrl((url) => openUrlSmart(url));
     if (api.ui && api.ui.onToast) api.ui.onToast((msg) => { if (msg) toast(String(msg)); });
+    refreshExtBadge();
     api.tabs.onSearch((text) => { const t = activeTab(); if (t) navigateInput(text, t); else openInputInNewTab(text); });
     api.tabs.onShortcut((action) => doAction(action));
   }

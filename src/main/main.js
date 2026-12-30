@@ -659,7 +659,7 @@ const loadedExtensions = new Map(); // id -> { id, name, version, path }
 function persistExtensionPaths() {
   if (!store) return;
   try {
-    store.data.extensions = [...loadedExtensions.values()].map((e) => e.path);
+    store.data.extensions = [...loadedExtensions.values()].map((e) => ({ path: e.path, enabled: e.enabled !== false }));
     store.persist(200);
   } catch {
     /* ignore */
@@ -693,9 +693,37 @@ async function loadExtensionPath(extensionPath) {
     description: meta.description,
     icon: meta.icon,
     path: extensionPath,
+    enabled: true,
   });
   persistExtensionPaths();
   return ext;
+}
+
+function registerDisabledExtension(extensionPath) {
+  const meta = extensionManifestInfo(extensionPath);
+  let name = '';
+  let version = '';
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(extensionPath, 'manifest.json'), 'utf8'));
+    name = String(manifest.name || '');
+    if (name.startsWith('__MSG_')) name = '';
+    version = String(manifest.version || '');
+  } catch { /* keep fallbacks */ }
+  if (!name) {
+    const parts = String(extensionPath).split(/[\\/]/).filter(Boolean);
+    name = parts[parts.length - 2] || parts[parts.length - 1] || 'Extension';
+  }
+  const id = `off:${extensionPath}`;
+  loadedExtensions.set(id, {
+    id,
+    name,
+    version,
+    description: meta.description,
+    icon: meta.icon,
+    path: extensionPath,
+    enabled: false,
+  });
+  return id;
 }
 
 function isGuestSender(event) {
@@ -1018,10 +1046,44 @@ function registerIpc() {
      paths is persisted so extensions come back after a restart. */
   ipcMain.handle('extensions:list', () => [...loadedExtensions.values()]);
 
+  ipcMain.handle('extensions:set-enabled', async (_event, id, enabled) => {
+    const key = String(id || '');
+    const rec = loadedExtensions.get(key);
+    if (!rec) return { ok: false, error: 'Extension not found' };
+    const want = !!enabled;
+    try {
+      if (want) {
+        let already = false;
+        try { already = !!(session.defaultSession.extensions.getExtension && session.defaultSession.extensions.getExtension(key)); } catch {}
+        if (already) {
+          rec.enabled = true;
+        } else {
+          const ext = await session.defaultSession.loadExtension(rec.path, { allowFileAccess: true });
+          loadedExtensions.delete(key);
+          loadedExtensions.set(ext.id, {
+            ...rec,
+            id: ext.id,
+            name: ext.name || rec.name,
+            version: ext.version || rec.version,
+            enabled: true,
+          });
+        }
+      } else {
+        try { await session.defaultSession.removeExtension(key); } catch {}
+        rec.enabled = false;
+      }
+      persistExtensionPaths();
+      return { ok: true, enabled: want };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message ? err.message : err) };
+    }
+  });
+
   ipcMain.handle('extensions:reload', async (_event, id) => {
     const rec = loadedExtensions.get(id);
     if (!rec) return { ok: false, error: 'Extension not loaded' };
-    try { await session.defaultSession.removeExtension(id); } catch {}
+    loadedExtensions.delete(String(id));
+    try { await session.defaultSession.removeExtension(String(id)); } catch {}
     try {
       const ext = await loadExtensionPath(rec.path);
       return { ok: true, extension: loadedExtensions.get(ext.id) || null };
@@ -1096,8 +1158,14 @@ if (!gotLock) {
     app.on('web-contents-created', (_event, contents) => attachContentHooks(contents));
 
     const savedExtensions = store && Array.isArray(store.data.extensions) ? store.data.extensions : [];
-    for (const extPath of savedExtensions) {
-      try { await loadExtensionPath(extPath); } catch { /* extension moved or broken — skip */ }
+    for (const entry of savedExtensions) {
+      const extPath = typeof entry === 'string' ? entry : entry && entry.path;
+      const enabled = typeof entry === 'string' ? true : !entry || entry.enabled !== false;
+      if (!extPath) continue;
+      try {
+        if (enabled) await loadExtensionPath(extPath);
+        else registerDisabledExtension(extPath);
+      } catch { /* extension moved or broken — skip */ }
     }
 
     const win = createWindow();
