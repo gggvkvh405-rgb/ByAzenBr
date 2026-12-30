@@ -250,6 +250,22 @@ if (renderArg === 'software') {
   });
 }
 
+check('the browser window is never background-throttled', () => {
+  for (const name of ['disable-backgrounding-occluded-windows', 'disable-renderer-backgrounding', 'disable-background-timer-throttling']) {
+    if (!switchNames.includes(name)) throw new Error(`missing --${name}`);
+  }
+  const win = state.windows.find((w) => w.options && w.options.webPreferences && w.options.webPreferences.preload);
+  if (!win) throw new Error('no main window was created');
+  if (win.options.webPreferences.backgroundThrottling !== false) {
+    throw new Error(`backgroundThrottling = ${win.options.webPreferences.backgroundThrottling}`);
+  }
+});
+
+const uiHealth = state.handlers.get('page:report-ui-health');
+check('the UI can report its own frame rate', () => {
+  if (typeof uiHealth !== 'function') throw new Error('handler missing');
+});
+
 const paintCheck = state.handlers.get('page:paint-check');
 check('page:paint-check handler registered', () => {
   if (typeof paintCheck !== 'function') throw new Error('handler missing');
@@ -311,7 +327,20 @@ if (diagnostics) {
     if (!report.includes('recent page issues:')) throw new Error('no issues section');
     if (!report.includes('processes:')) throw new Error('no process metrics');
     if (!report.includes('extensions (')) throw new Error('no extension list');
+    if (!report.includes('tab engine:')) throw new Error('no tab engine line');
+    if (!report.includes('pages:')) throw new Error('no page sandbox line');
   });
+
+  if (uiHealth) {
+    check('a throttled UI is written into the report', () => {
+      // Throttling counts only while the window is really on screen.
+      for (const win of state.windows) win.show();
+      uiHealth({}, { fps: 1, visibility: 'visible', engine: 'webview', windowVisible: true });
+      const report = diagnostics({});
+      if (!report.includes('UI 1 fps')) throw new Error(report.split('\n').find((l) => l.startsWith('tab engine:')) || report);
+      if (!report.includes('UI throttled')) throw new Error('the throttled UI was not recorded as an issue');
+    });
+  }
   const reportBlank = state.handlers.get('page:report-blank');
   if (reportBlank) {
     reportBlank({}, 'https://blank-one.example/');

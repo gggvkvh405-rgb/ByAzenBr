@@ -68,6 +68,8 @@ contextBridge.exposeInMainWorld('byazen', {
     paintCheck: (contentsId) => ipcRenderer.invoke('page:paint-check', contentsId),
     // Tells the main process a page drew nothing, so it can offer a safer renderer.
     reportBlank: (url) => ipcRenderer.invoke('page:report-blank', url),
+    // The UI's own frame rate and visibility — a 1 fps window is a diagnosis.
+    reportUiHealth: (payload) => ipcRenderer.invoke('page:report-ui-health', payload),
   },
 
   render: {
