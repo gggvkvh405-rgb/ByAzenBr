@@ -601,6 +601,7 @@ body.auto-sidebar:not(.focus) .sidebar-zone { display: block; }
 @keyframes dlShimmer { from { background-position: 120% 0; } to { background-position: -60% 0; } }
 .dl-card.done .dl-progress-bar { background: #7ee2a0; }
 .dl-card-actions { display: flex; gap: 4px; flex: none; }
+.dl-more { justify-content: center; color: var(--muted); font-size: 12px; font-weight: 600; padding: 9px 14px; }
 body.dl-activeNow #sideDownloads { animation: dlPulse 1.6s ease-in-out infinite; }
 @keyframes dlPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,.0); } 50% { box-shadow: 0 0 0 5px rgba(255,255,255,.10); } }
 /* extensions library */

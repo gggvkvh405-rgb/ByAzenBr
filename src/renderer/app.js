@@ -107,7 +107,7 @@ const STR = {
     extInstalled: 'Installed extensions', extOpenLibrary: 'Open library', extNone: 'No extensions yet.',
     tLinkCopied: 'Link copied', tImageCopied: 'Image copied to clipboard', tCopyFailed: 'Could not copy image',
     tDownloadStarted: 'Download started', tAddedReading: 'Added to reading list', tAlreadyReading: 'Already in your reading list',
-    tTabPinned: 'Tab pinned', tTabUnpinned: 'Tab unpinned', readerLight: 'Light', readerDark: 'Dark', hintEmbed: 'Some sites block embedding.', hintOpenExt: 'Open externally', hintDesktop: 'In the desktop app every site opens in full.', extManage: 'Manage extensions', errTitle: 'This page failed to load', suggestWeb: 'Search suggestion', ctxCopyImage: 'Copy image', ctxDownloadImage: 'Download image', ctxCopyAddress: 'Copy image address', ctxOpenImage: 'Open image in new tab', ctxOpenLink: 'Open link in new tab', ctxCopyLink: 'Copy link address', ctxDownloadLink: 'Download linked file', errOpenExt: 'Open in default browser', extOn: 'On', extOff: 'Off',
+    tTabPinned: 'Tab pinned', tTabUnpinned: 'Tab unpinned', readerLight: 'Light', readerDark: 'Dark', hintEmbed: 'Some sites block embedding.', hintOpenExt: 'Open externally', hintDesktop: 'In the desktop app every site opens in full.', extManage: 'Manage extensions', errTitle: 'This page failed to load', suggestWeb: 'Search suggestion', ctxCopyImage: 'Copy image', ctxDownloadImage: 'Download image', ctxCopyAddress: 'Copy image address', ctxOpenImage: 'Open image in new tab', ctxOpenLink: 'Open link in new tab', ctxCopyLink: 'Copy link address', ctxDownloadLink: 'Download linked file', errOpenExt: 'Open in default browser', dlCompleted: 'Completed', extOn: 'On', extOff: 'Off',
     readerSave: 'Reading list', readerOriginal: 'Original',
     extPageSub: 'Your extensions, in ByAzen style. Add unpacked folders or .crx files, import from Chrome, or browse the Chrome Web Store.',
     extHowTo: 'How to add: open the Chrome Web Store, enable Developer mode on the Extensions page there, download an unpacked build — or use “Add extension” here. Import from Chrome pulls everything from your Chrome profile.',
@@ -148,7 +148,7 @@ const STR = {
     extInstalled: 'Установленные расширения', extOpenLibrary: 'Открыть библиотеку', extNone: 'Расширений пока нет.',
     tLinkCopied: 'Ссылка скопирована', tImageCopied: 'Изображение скопировано в буфер обмена', tCopyFailed: 'Не удалось скопировать изображение',
     tDownloadStarted: 'Загрузка началась', tAddedReading: 'Добавлено в список чтения', tAlreadyReading: 'Уже в списке чтения',
-    tTabPinned: 'Вкладка закреплена', tTabUnpinned: 'Вкладка откреплена', readerLight: 'Светлая', readerDark: 'Тёмная', hintEmbed: 'Некоторые сайты запрещают встраивание.', hintOpenExt: 'Открыть снаружи', hintDesktop: 'В десктопном приложении сайты открываются полностью.', extManage: 'Управление расширениями', errTitle: 'Страница не загрузилась', suggestWeb: 'Подсказка поиска', ctxCopyImage: 'Копировать изображение', ctxDownloadImage: 'Скачать изображение', ctxCopyAddress: 'Копировать адрес изображения', ctxOpenImage: 'Открыть изображение в новой вкладке', ctxOpenLink: 'Открыть ссылку в новой вкладке', ctxCopyLink: 'Копировать адрес ссылки', ctxDownloadLink: 'Скачать файл по ссылке', errOpenExt: 'Открыть в браузере по умолчанию', extOn: 'Вкл', extOff: 'Выкл',
+    tTabPinned: 'Вкладка закреплена', tTabUnpinned: 'Вкладка откреплена', readerLight: 'Светлая', readerDark: 'Тёмная', hintEmbed: 'Некоторые сайты запрещают встраивание.', hintOpenExt: 'Открыть снаружи', hintDesktop: 'В десктопном приложении сайты открываются полностью.', extManage: 'Управление расширениями', errTitle: 'Страница не загрузилась', suggestWeb: 'Подсказка поиска', ctxCopyImage: 'Копировать изображение', ctxDownloadImage: 'Скачать изображение', ctxCopyAddress: 'Копировать адрес изображения', ctxOpenImage: 'Открыть изображение в новой вкладке', ctxOpenLink: 'Открыть ссылку в новой вкладке', ctxCopyLink: 'Копировать адрес ссылки', ctxDownloadLink: 'Скачать файл по ссылке', errOpenExt: 'Открыть в браузере по умолчанию', dlCompleted: 'Завершено', extOn: 'Вкл', extOff: 'Выкл',
     readerSave: 'Список чтения', readerOriginal: 'Оригинал',
     extPageSub: 'Ваши расширения в стиле ByAzen. Добавляйте unpacked-папки и .crx, импортируйте из Chrome или заходите в Chrome Web Store.',
     extHowTo: 'Как добавить: откройте Chrome Web Store, включите режим разработчика на странице расширений там и скачайте unpacked-сборку — или нажмите «Добавить расширение» здесь. Импорт из Chrome подтянет всё из вашего профиля Chrome.',
@@ -189,7 +189,7 @@ const STR = {
     extInstalled: 'Installierte Erweiterungen', extOpenLibrary: 'Bibliothek öffnen', extNone: 'Noch keine Erweiterungen.',
     tLinkCopied: 'Link kopiert', tImageCopied: 'Bild in Zwischenablage kopiert', tCopyFailed: 'Bild konnte nicht kopiert werden',
     tDownloadStarted: 'Download gestartet', tAddedReading: 'Zur Leseliste hinzugefügt', tAlreadyReading: 'Bereits in der Leseliste',
-    tTabPinned: 'Tab angepinnt', tTabUnpinned: 'Tab gelöst', readerLight: 'Hell', readerDark: 'Dunkel', hintEmbed: 'Manche Seiten blockieren Einbettung.', hintOpenExt: 'Extern öffnen', hintDesktop: 'In der Desktop-App öffnen sich alle Seiten vollständig.', extManage: 'Erweiterungen verwalten', errTitle: 'Die Seite konnte nicht geladen werden', suggestWeb: 'Suchvorschlag', ctxCopyImage: 'Bild kopieren', ctxDownloadImage: 'Bild herunterladen', ctxCopyAddress: 'Bildadresse kopieren', ctxOpenImage: 'Bild in neuem Tab öffnen', ctxOpenLink: 'Link in neuem Tab öffnen', ctxCopyLink: 'Linkadresse kopieren', ctxDownloadLink: 'Verknüpfte Datei herunterladen', errOpenExt: 'Im Standardbrowser öffnen', extOn: 'An', extOff: 'Aus',
+    tTabPinned: 'Tab angepinnt', tTabUnpinned: 'Tab gelöst', readerLight: 'Hell', readerDark: 'Dunkel', hintEmbed: 'Manche Seiten blockieren Einbettung.', hintOpenExt: 'Extern öffnen', hintDesktop: 'In der Desktop-App öffnen sich alle Seiten vollständig.', extManage: 'Erweiterungen verwalten', errTitle: 'Die Seite konnte nicht geladen werden', suggestWeb: 'Suchvorschlag', ctxCopyImage: 'Bild kopieren', ctxDownloadImage: 'Bild herunterladen', ctxCopyAddress: 'Bildadresse kopieren', ctxOpenImage: 'Bild in neuem Tab öffnen', ctxOpenLink: 'Link in neuem Tab öffnen', ctxCopyLink: 'Linkadresse kopieren', ctxDownloadLink: 'Verknüpfte Datei herunterladen', errOpenExt: 'Im Standardbrowser öffnen', dlCompleted: 'Fertig', extOn: 'An', extOff: 'Aus',
     readerSave: 'Leseliste', readerOriginal: 'Original',
     extPageSub: 'Ihre Erweiterungen im ByAzen-Stil. Entpackte Ordner oder .crx hinzufügen, aus Chrome importieren oder den Chrome Web Store besuchen.',
     extHowTo: 'So geht’s: Chrome Web Store öffnen, Entwicklermodus auf der Erweiterungsseite dort aktivieren und einen entpackten Build laden — oder hier „Erweiterung hinzufügen“ nutzen. Der Chrome-Import zieht alles aus Ihrem Chrome-Profil.',
@@ -1583,17 +1583,25 @@ function openSlideshow(list) {
 /* ----------------------------------------------------- download panel */
 const dlCompletedAt = new Map();
 let dlPanelTimer = null;
+const dlActiveIds = new Set(); // ids seen progressing in THIS session (panel shows only these completions)
 function renderDownloadPanel(list) {
   const panel = $('#dlPanel');
   if (!panel) return;
   const now = Date.now();
   const all = list || [];
+  for (const d of all) {
+    if (['progressing', 'paused', 'interrupted'].includes(d.state)) dlActiveIds.add(d.id);
+  }
+  for (const id of [...dlActiveIds]) {
+    if (!all.some((d) => d.id === id)) dlActiveIds.delete(id);
+  }
   for (const id of [...dlCompletedAt.keys()]) {
     const d = all.find((x) => x.id === id);
     if (!d || d.state !== 'completed') dlCompletedAt.delete(id);
   }
   const items = all.filter((d) => {
     if (d.state === 'completed') {
+      if (!dlActiveIds.has(d.id)) return false; // restored from a previous session — never pop up at launch
       if (!dlCompletedAt.has(d.id)) dlCompletedAt.set(d.id, now);
       return now - dlCompletedAt.get(d.id) < 6000;
     }
@@ -1601,9 +1609,12 @@ function renderDownloadPanel(list) {
   });
   document.body.classList.toggle('dl-activeNow', all.some((d) => d.state === 'progressing'));
   if (!items.length) { panel.hidden = true; panel.innerHTML = ''; return; }
+  const activeFirst = [...items.filter((d) => d.state !== 'completed'), ...items.filter((d) => d.state === 'completed')];
+  const shown = activeFirst.slice(0, 4);
+  const extra = items.length - shown.length;
   panel.hidden = false;
   const nowMs = Date.now();
-  panel.innerHTML = items.map((d) => {
+  panel.innerHTML = shown.map((d) => {
     const pct = d.total ? Math.min(100, Math.round((d.received / d.total) * 100)) : 0;
     const prev = dlPrev.get(d.id);
     const rate = prev && nowMs > prev.t && d.state === 'progressing' ? Math.max(0, (d.received - prev.bytes) / ((nowMs - prev.t) / 1000)) : 0;
@@ -1611,7 +1622,7 @@ function renderDownloadPanel(list) {
     const eta = rate > 0 && d.total > d.received ? ` · ~${Math.ceil((d.total - d.received) / rate)}s` : '';
     const done = d.state === 'completed';
     const meta = done
-      ? `${fmtBytes(d.received)} · ${t('page_downloads')}`
+      ? `${fmtBytes(d.received)} · ${t('dlCompleted')}`
       : `${pct}% · ${fmtBytes(d.received)}${d.total ? ' / ' + fmtBytes(d.total) : ''}${rate ? ` · ${fmtRate(rate)}${eta}` : ''}${d.state === 'paused' ? ` · ${t('dPauseAll').split(' ')[0]}` : ''}`;
     const controls = done
       ? `<button class="mini-btn" data-dp-open="${esc(d.id)}" title="Open file">${I.external}</button><button class="mini-btn" data-dp-reveal="${esc(d.id)}" title="Show in folder">${I.folder}</button>`
@@ -1625,7 +1636,7 @@ function renderDownloadPanel(list) {
       <span class="dl-progress"><span class="dl-progress-bar ${d.state === 'progressing' ? 'live' : ''}" style="width:${pct}%"></span></span></span>
       <span class="dl-card-actions">${controls}</span>
     </div>`;
-  }).join('');
+  }).join('') + (extra > 0 ? `<div class="dl-card dl-more" data-dl-more>+${extra} · ${esc(t('page_downloads'))}</div>` : '');
   if (api) {
     $$('[data-dp-open]', panel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); api.downloads.open(b.dataset.dpOpen); }));
     $$('[data-dp-reveal]', panel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); api.downloads.reveal(b.dataset.dpReveal); }));
