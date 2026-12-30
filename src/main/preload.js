@@ -45,6 +45,16 @@ contextBridge.exposeInMainWorld('byazen', {
     openExternal: (url) => ipcRenderer.invoke('shell:external', url),
   },
 
+  // Local AI: the model server is reached from the main process, so pages with a
+  // strict CSP cannot block it and no CORS headers are needed.
+  ai: {
+    detect: (payload) => ipcRenderer.invoke('ai:detect', payload),
+    models: (payload) => ipcRenderer.invoke('ai:models', payload),
+    chat: (payload) => ipcRenderer.invoke('ai:chat', payload),
+    transcribe: (payload) => ipcRenderer.invoke('ai:transcribe', payload),
+    endpoints: () => ipcRenderer.invoke('ai:endpoints'),
+  },
+
   downloads: {
     list: () => ipcRenderer.invoke('downloads:list'),
     open: (id) => ipcRenderer.invoke('downloads:open', id),

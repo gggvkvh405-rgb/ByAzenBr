@@ -57,6 +57,10 @@ const I = {
   copy: svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
   book: svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-17A2.5 2.5 0 0 1 6.5 2z"/>'),
   activity: svg('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
+  sparkles: svg('<path d="M12 3l1.8 4.9L18.7 9.7 13.8 11.5 12 16.4 10.2 11.5 5.3 9.7 10.2 7.9z"/><path d="M18.5 3.5l.8 2.1 2.2.8-2.2.9-.8 2.1-.8-2.1-2.1-.9 2.1-.8z"/><path d="M6 15.5l.7 1.9 2 .7-2 .7-.7 1.9-.7-1.9-2-.7 2-.7z"/>'),
+  send: svg('<path d="M4.5 12.5 20 4l-4.5 16-4-6z"/><path d="m11.5 14 8.5-10"/>'),
+  mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>'),
+  stop: svg('<rect x="7" y="7" width="10" height="10" rx="2"/>'),
   list: svg('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>'),
 };
 const logoSVG = () =>
@@ -76,6 +80,19 @@ const STR = {
     searchOrUrl: 'Search or enter a URL', minimize: 'Minimize', maximize: 'Maximize', closeW: 'Close',
     findPh: 'Find in page',
     sideHome: 'Home', sideBookmarks: 'Bookmarks', sideHistory: 'History', sideDownloads: 'Downloads', sideFocus: 'Focus mode', sideSettings: 'Settings',
+    sideAssistant: 'AI assistant (local)',
+    aiTitle: 'Assistant', aiReady: 'Ready', aiThinking: 'Thinking…', aiDetecting: 'Looking for a local model…',
+    aiNoneFound: 'No local model server found', aiFound: 'Connected to {name} — {models} model(s) available.',
+    aiNotConfigured: 'Pick a local model in Settings → AI to start.', aiNoStt: 'Speech-to-text is not configured: set a Whisper endpoint in Settings → AI.',
+    aiListening: 'Listening… tap the mic again to send.', aiTranscribing: 'Transcribing…', aiTranscribeFailed: 'Could not transcribe',
+    aiMicFailed: 'Microphone unavailable', aiChatFailed: 'The model did not answer', aiUnavailable: 'The assistant is only available in the ByAzen app',
+    aiOpenOllama: 'Get Ollama', aiOpenLmStudio: 'Get LM Studio', aiOpenSettings: 'Open settings',
+    aiEmptyHint: 'Ask a question, or say “open steam and find a sale”. The model runs on this machine.',
+    sAiSection: 'AI assistant', sAiEndpoint: 'Model server', sAiEndpointHint: 'OpenAI-compatible address of a local server — Ollama, LM Studio, llama.cpp. Detected automatically.',
+    sAiModel: 'Model', sAiModelHint: 'Which model the assistant should use. Reload the list after starting a server.',
+    sAiStt: 'Speech-to-text server', sAiSttHint: 'OpenAI-compatible Whisper endpoint for voice input (speaches, faster-whisper-server, whisper.cpp /inference).',
+    sAiVoiceOut: 'Speak answers', sAiVoiceOutHint: 'Read the assistant\'s replies aloud with the system voice.',
+    sAiDetect: 'Find servers', sAiReload: 'Reload models', sAiTest: 'Test', sAiStatus: 'Status',
     mNewTab: 'New tab', mNewWindow: 'New window', mGuest: 'Guest window', mHistory: 'History', mBookmarks: 'Bookmarks',
     mDownloads: 'Downloads', mFind: 'Find in page', mReader: 'Reader mode', mReading: 'Reading list', mTasks: 'Task manager',
     mTrackers: 'Trackers on this page', mPrint: 'Print page', mSaveHtml: 'Save page as HTML', mAllImages: 'Download all images',
@@ -144,6 +161,19 @@ const STR = {
     searchOrUrl: 'Поиск или URL', minimize: 'Свернуть', maximize: 'Развернуть', closeW: 'Закрыть',
     findPh: 'Найти на странице',
     sideHome: 'Главная', sideBookmarks: 'Закладки', sideHistory: 'История', sideDownloads: 'Загрузки', sideFocus: 'Фокус-режим', sideSettings: 'Настройки',
+    sideAssistant: 'ИИ-помощник (локальный)',
+    aiTitle: 'Помощник', aiReady: 'Готов', aiThinking: 'Думаю…', aiDetecting: 'Ищу локальную модель…',
+    aiNoneFound: 'Локальный сервер модели не найден', aiFound: 'Подключено: {name} — моделей доступно: {models}.',
+    aiNotConfigured: 'Выберите локальную модель в Настройках → ИИ.', aiNoStt: 'Распознавание речи не настроено: укажите адрес Whisper в Настройках → ИИ.',
+    aiListening: 'Слушаю… нажмите микрофон ещё раз, чтобы отправить.', aiTranscribing: 'Распознаю…', aiTranscribeFailed: 'Не удалось распознать',
+    aiMicFailed: 'Микрофон недоступен', aiChatFailed: 'Модель не ответила', aiUnavailable: 'Помощник работает только в приложении ByAzen',
+    aiOpenOllama: 'Скачать Ollama', aiOpenLmStudio: 'Скачать LM Studio', aiOpenSettings: 'Открыть настройки',
+    aiEmptyHint: 'Спросите что-нибудь или скажите «открой Steam и найди скидки». Модель работает на этом компьютере.',
+    sAiSection: 'ИИ-помощник', sAiEndpoint: 'Сервер модели', sAiEndpointHint: 'OpenAI-совместимый адрес локального сервера — Ollama, LM Studio, llama.cpp. Определяется автоматически.',
+    sAiModel: 'Модель', sAiModelHint: 'Какую модель использовать. Обновите список после запуска сервера.',
+    sAiStt: 'Сервер распознавания речи', sAiSttHint: 'OpenAI-совместимый Whisper для голосового ввода (speaches, faster-whisper-server, whisper.cpp /inference).',
+    sAiVoiceOut: 'Озвучивать ответы', sAiVoiceOutHint: 'Проговаривать ответы помощника системным голосом.',
+    sAiDetect: 'Найти серверы', sAiReload: 'Обновить модели', sAiTest: 'Проверить', sAiStatus: 'Статус',
     mNewTab: 'Новая вкладка', mNewWindow: 'Новое окно', mGuest: 'Гостевое окно', mHistory: 'История', mBookmarks: 'Закладки',
     mDownloads: 'Загрузки', mFind: 'Найти на странице', mReader: 'Режим чтения', mReading: 'Список чтения', mTasks: 'Диспетчер задач',
     mTrackers: 'Трекеры на этой странице', mPrint: 'Печать страницы', mSaveHtml: 'Сохранить страницу как HTML', mAllImages: 'Скачать все картинки',
@@ -212,6 +242,19 @@ const STR = {
     searchOrUrl: 'Suchen oder URL eingeben', minimize: 'Minimieren', maximize: 'Maximieren', closeW: 'Schließen',
     findPh: 'Auf Seite suchen',
     sideHome: 'Start', sideBookmarks: 'Lesezeichen', sideHistory: 'Verlauf', sideDownloads: 'Downloads', sideFocus: 'Fokusmodus', sideSettings: 'Einstellungen',
+    sideAssistant: 'KI-Assistent (lokal)',
+    aiTitle: 'Assistent', aiReady: 'Bereit', aiThinking: 'Denke…', aiDetecting: 'Suche lokales Modell…',
+    aiNoneFound: 'Kein lokaler Modellserver gefunden', aiFound: 'Verbunden mit {name} — {models} Modell(e) verfügbar.',
+    aiNotConfigured: 'Lokales Modell unter Einstellungen → KI wählen.', aiNoStt: 'Spracherkennung ist nicht eingerichtet: Whisper-Adresse unter Einstellungen → KI angeben.',
+    aiListening: 'Höre zu… Mikrofon erneut tippen zum Senden.', aiTranscribing: 'Transkribiere…', aiTranscribeFailed: 'Transkription fehlgeschlagen',
+    aiMicFailed: 'Mikrofon nicht verfügbar', aiChatFailed: 'Das Modell hat nicht geantwortet', aiUnavailable: 'Der Assistent ist nur in der ByAzen-App verfügbar',
+    aiOpenOllama: 'Ollama holen', aiOpenLmStudio: 'LM Studio holen', aiOpenSettings: 'Einstellungen öffnen',
+    aiEmptyHint: 'Stellen Sie eine Frage oder sagen Sie „öffne Steam und finde Angebote“. Das Modell läuft auf diesem Rechner.',
+    sAiSection: 'KI-Assistent', sAiEndpoint: 'Modellserver', sAiEndpointHint: 'OpenAI-kompatible Adresse eines lokalen Servers — Ollama, LM Studio, llama.cpp. Wird automatisch erkannt.',
+    sAiModel: 'Modell', sAiModelHint: 'Welches Modell genutzt wird. Liste nach dem Start des Servers neu laden.',
+    sAiStt: 'Spracherkennungsserver', sAiSttHint: 'OpenAI-kompatibler Whisper-Endpunkt für Spracheingabe (speaches, faster-whisper-server, whisper.cpp /inference).',
+    sAiVoiceOut: 'Antworten vorlesen', sAiVoiceOutHint: 'Antworten des Assistenten mit der Systemstimme vorlesen.',
+    sAiDetect: 'Server suchen', sAiReload: 'Modelle laden', sAiTest: 'Testen', sAiStatus: 'Status',
     mNewTab: 'Neuer Tab', mNewWindow: 'Neues Fenster', mGuest: 'Gastfenster', mHistory: 'Verlauf', mBookmarks: 'Lesezeichen',
     mDownloads: 'Downloads', mFind: 'Auf Seite suchen', mReader: 'Lesemodus', mReading: 'Leseliste', mTasks: 'Task-Manager',
     mTrackers: 'Tracker auf dieser Seite', mPrint: 'Seite drucken', mSaveHtml: 'Seite als HTML speichern', mAllImages: 'Alle Bilder herunterladen',
@@ -296,13 +339,13 @@ function applyStaticI18n() {
   setTitle('#btnExtensions', 'mExtensions'); setTitle('#btnPanel', 'sAutoSidebar'); setTitle('#btnMenu', 'mSettings');
   setTitle('#winMin', 'minimize'); setTitle('#winMax', 'maximize'); setTitle('#winClose', 'closeW');
   setTitle('#sideHome', 'sideHome'); setTitle('#sideBookmarks', 'sideBookmarks'); setTitle('#sideHistory', 'sideHistory');
-  setTitle('#sideDownloads', 'sideDownloads'); setTitle('#sideFocus', 'sideFocus'); setTitle('#sideSettings', 'sideSettings');
+  setTitle('#sideDownloads', 'sideDownloads'); setTitle('#sideAssistant', 'sideAssistant'); setTitle('#sideFocus', 'sideFocus'); setTitle('#sideSettings', 'sideSettings');
   const omni = $('#omniInput'); if (omni) omni.placeholder = t('searchOrUrl');
   const find = $('#findInput'); if (find) find.placeholder = t('findPh');
   document.documentElement.lang = curLang();
 }
 
-const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto', hardwareAcceleration: true, renderMode: 'auto', safeMode: false, guestSandbox: true };
+const DEFAULT_SETTINGS = { aiEndpoint: '', aiModel: '', aiSttEndpoint: '', aiSttModel: '', aiVoiceOut: false, engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto', hardwareAcceleration: true, renderMode: 'auto', safeMode: false, guestSandbox: true };
 const ENGINES = ['byazen', 'duckduckgo', 'google', 'bing'];
 
 let bookmarks = [];
@@ -1163,6 +1206,7 @@ function uiHealthPayload() {
     })(),
     windowVisible: visibility === 'visible',
     surface: webviewSizeReport(),
+    ai: (typeof aiDiagnosticsLine === 'function' ? aiDiagnosticsLine() : ''),
   };
 }
 
@@ -3086,6 +3130,19 @@ function renderSettingsPage(tab) {
         <button class="btn" id="extOpenLib">${I.puzzle} ${t('extOpenLibrary')}</button></div>
       <div id="extList"><div class="card-row"><div><div class="hint">Loading…</div></div></div></div>
     </div>
+    <div class="section-title">${t('sAiSection')}</div>
+    <div class="card">
+      <div class="card-row"><div><div class="label">${t('sAiEndpoint')}</div><div class="hint">${t('sAiEndpointHint')}</div></div>
+        <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><input class="text-input" id="setAiEndpoint" type="text" value="${esc(settings.aiEndpoint || '')}" placeholder="http://127.0.0.1:11434/v1" spellcheck="false"><button class="btn" id="aiDetectApi">${t('sAiDetect')}</button></span></div>
+      <div class="card-row"><div><div class="label">${t('sAiModel')}</div><div class="hint">${t('sAiModelHint')}</div></div>
+        <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><select class="select" id="setAiModel"><option value="">${esc(settings.aiModel || '—')}</option></select><button class="btn" id="aiReloadModels">${t('sAiReload')}</button></span></div>
+      <div class="card-row"><div><div class="label">${t('sAiStt')}</div><div class="hint">${t('sAiSttHint')}</div></div>
+        <input class="text-input" id="setAiStt" type="text" value="${esc(settings.aiSttEndpoint || '')}" placeholder="http://127.0.0.1:8000/v1/audio/transcriptions" spellcheck="false"></div>
+      <div class="card-row"><div><div class="label">${t('sAiVoiceOut')}</div><div class="hint">${t('sAiVoiceOutHint')}</div></div>
+        <button class="switch ${settings.aiVoiceOut ? 'on' : ''}" id="setAiVoiceOut" aria-label="${t('sAiVoiceOut')}"></button></div>
+      <div class="card-row"><div><div class="label">${t('sAiStatus')}</div><div class="hint" id="aiCfgStatus">${esc(aiDiagnosticsLine())}</div></div>
+        <button class="btn" id="aiOpenPanel">${t('aiTitle')}</button></div>
+    </div>
     <div class="section-title">${t('sRendering')}</div>
     <div class="card">
       <div class="card-row"><div><div class="label">${t('sRenderMode')}</div><div class="hint">${t('sRenderModeHint')}</div></div>
@@ -3132,6 +3189,57 @@ function renderSettingsPage(tab) {
   bindSwitch('#setDiscard', 'discardTabs');
   bindSwitch('#setDlOrganize', 'downloadOrganize');
   bindSwitch('#setUserscripts', 'userscripts');
+
+  /* AI assistant — a local model server, plus a local speech-to-text one. */
+  const aiEpInput = $('#setAiEndpoint', tab.el);
+  const aiModelSel = $('#setAiModel', tab.el);
+  const aiSttInput = $('#setAiStt', tab.el);
+  const aiStatusHint = $('#aiCfgStatus', tab.el);
+  const aiBridge = api && api.ai ? api.ai : null;
+  const aiSyncStatus = (text) => { if (aiStatusHint) aiStatusHint.textContent = text || aiDiagnosticsLine(); };
+  const aiFillModels = (models) => {
+    if (!aiModelSel) return;
+    const list = (models || []).filter((id) => typeof id === 'string' && id);
+    if (!list.length) { aiModelSel.innerHTML = `<option value="">${t('aiNoneFound')}</option>`; aiSyncStatus(t('aiNoneFound')); return; }
+    if (!settings.aiModel || !list.includes(settings.aiModel)) settings.aiModel = list[0];
+    aiModelSel.innerHTML = list.map((id) => `<option value="${esc(id)}" ${id === settings.aiModel ? 'selected' : ''}>${esc(id)}</option>`).join('');
+    aiModelSel.value = settings.aiModel;
+    save();
+    aiSyncStatus();
+  };
+  const aiLoadModels = async (base) => {
+    if (!aiBridge) { aiSyncStatus(t('aiUnavailable')); return; }
+    aiSyncStatus(t('aiDetecting'));
+    const res = await aiBridge.models({ base }).catch(() => null);
+    if (!res || !res.ok) { aiSyncStatus(`✗ ${t('aiNoneFound')}`); return; }
+    aiFillModels(res.models);
+  };
+  if (aiEpInput) aiEpInput.addEventListener('change', () => { settings.aiEndpoint = aiEpInput.value.trim(); save(); aiLoadModels(settings.aiEndpoint); });
+  if (aiModelSel) aiModelSel.addEventListener('change', () => { settings.aiModel = aiModelSel.value; save(); aiSyncStatus(); });
+  if (aiSttInput) aiSttInput.addEventListener('change', () => { settings.aiSttEndpoint = aiSttInput.value.trim(); save(); aiSyncStatus(); });
+  bindSwitch('#setAiVoiceOut', 'aiVoiceOut');
+  const aiDetectBtn = $('#aiDetectApi', tab.el);
+  if (aiDetectBtn) aiDetectBtn.addEventListener('click', async () => {
+    if (!aiBridge) { aiSyncStatus(t('aiUnavailable')); return; }
+    aiSyncStatus(t('aiDetecting'));
+    const found = await aiBridge.detect({ base: settings.aiEndpoint || '' }).catch(() => null);
+    if (!found || !found.found || !found.found.length) { aiSyncStatus(`✗ ${t('aiNoneFound')}`); return; }
+    const best = found.best;
+    settings.aiEndpoint = best.base;
+    if (aiEpInput) aiEpInput.value = best.base;
+    if (!settings.aiSttEndpoint && found.stt && found.stt.length) settings.aiSttEndpoint = found.stt[0].url || '';
+    if (aiSttInput) aiSttInput.value = settings.aiSttEndpoint || '';
+    save();
+    aiFillModels(best.models);
+    aiSyncStatus(`${best.name} · ${best.base} — ${found.found.length}/${found.tried}`);
+  });
+  const aiReloadBtn = $('#aiReloadModels', tab.el);
+  if (aiReloadBtn) aiReloadBtn.addEventListener('click', () => { aiLoadModels(settings.aiEndpoint); });
+  const aiOpenBtn = $('#aiOpenPanel', tab.el);
+  if (aiOpenBtn) aiOpenBtn.addEventListener('click', () => { if (!assistantOpen()) openAssistant(); });
+  const aiVoiceSwitch = $('#setAiVoiceOut', tab.el);
+  if (aiVoiceSwitch) aiVoiceSwitch.addEventListener('click', () => { aiVoiceSwitch.classList.toggle('on', !!settings.aiVoiceOut); aiSyncStatus(); });
+  if (aiBridge && settings.aiEndpoint && !settings.aiModel) aiLoadModels(settings.aiEndpoint);
   const renderSel = $('#setRenderMode', tab.el);
   if (renderSel) {
     renderSel.value = settings.renderMode || 'auto';
@@ -3806,6 +3914,7 @@ function doAction(action) {
   else if (action === 'page:settings') openPage('settings');
   else if (action === 'bookmarks-bar:toggle') { settings.showBookmarksBar = !settings.showBookmarksBar; save(); applyPrefs(); }
   else if (action === 'find:open') openFind();
+  else if (action === 'assistant:toggle') toggleAssistant();
   else if (action === 'overlay:close') { closeMenu(); hideSuggest(); if (!findbar.hidden) closeFind(); }
 }
 
@@ -3821,6 +3930,7 @@ document.addEventListener('keydown', (e) => {
   if (mod && (key === 'l' || key === 'k')) { e.preventDefault(); focusAddress(); return; }
   if (mod && key === 'f') { e.preventDefault(); openFind(); return; }
   if (mod && key === 'd') { e.preventDefault(); toggleBookmark(); return; }
+  if (mod && e.shiftKey && key === 'a') { e.preventDefault(); toggleAssistant(); return; }
   if (mod && e.shiftKey && key === 'r') { e.preventDefault(); openReader(); return; }
   if (mod && e.shiftKey && key === 'd') { e.preventDefault(); const at = activeTab(); if (at && at.kind !== 'newtab') addToReading(at.url, at.title); return; }
   if (mod && e.shiftKey && key === 'p') { e.preventDefault(); openPalette(); return; }
@@ -3989,6 +4099,7 @@ function initStaticIcons() {
   setIcon('#sideLogo', logoSVG());
   setIcon('#sideHome', I.grid); setIcon('#sideBookmarks', I.bookmark); setIcon('#sideHistory', I.history);
   setIcon('#sideDownloads', `${I.download}<span class="side-badge" id="dlBadge" hidden></span>`);
+  setIcon('#sideAssistant', I.sparkles);
   setIcon('#sideFocus', I.moon); setIcon('#sideSettings', I.gear);
   setIcon('#findIcon', I.search); setIcon('#findPrev', svg('<path d="m18 15-6-6-6 6"/>')); setIcon('#findNext', svg('<path d="m6 9 6 6 6-6"/>')); setIcon('#findClose', I.close);
 }
@@ -4068,6 +4179,675 @@ function setMaxIcon(maxed) {
 
 window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').addEventListener && window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (settings.theme === 'system') applyTheme(); });
 
+/* ==================================================================== AI */
+/*
+ * A local assistant: chat with a model server running on this machine (Ollama,
+ * LM Studio, llama.cpp …) and let it *act* — open pages, switch tabs, read the
+ * current page, search history — plus speak to it, because typing is slow.
+ *
+ * Everything is local by default: the bridge in the main process talks to
+ * 127.0.0.1, and speech-to-text goes to a local Whisper-compatible server.
+ */
+
+const AI_DEFAULTS = {
+  aiEndpoint: '',
+  aiModel: '',
+  aiSttEndpoint: '',
+  aiSttModel: '',
+  aiVoiceOut: false,
+};
+
+/** The actions the assistant may take. Executed in the renderer, never in main. */
+const AI_TOOLS = [
+  {
+    type: 'function',
+    function: {
+      name: 'open_url',
+      description: 'Open a URL in byazen. Use for navigating the active tab or opening a site.',
+      parameters: {
+        type: 'object',
+        properties: {
+          url: { type: 'string', description: 'Absolute http(s) URL or search text' },
+          new_tab: { type: 'boolean', description: 'Open in a new tab instead of the current one' },
+        },
+        required: ['url'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'search',
+      description: 'Search the web for a query and show the results page.',
+      parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'new_tab',
+      description: 'Open a new empty tab (or a URL when provided).',
+      parameters: { type: 'object', properties: { url: { type: 'string' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'close_tab',
+      description: 'Close a tab. Defaults to the active tab.',
+      parameters: { type: 'object', properties: { index: { type: 'number', description: '1-based tab number' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'switch_tab',
+      description: 'Activate a tab by its 1-based number or by part of its title.',
+      parameters: { type: 'object', properties: { index: { type: 'number' }, title: { type: 'string' } } },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_tabs',
+      description: 'List the open tabs with their numbers, titles and addresses.',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'read_page',
+      description: 'Read the visible text of the active page. Use it before summarising or answering questions about the page.',
+      parameters: {
+        type: 'object',
+        properties: { max_chars: { type: 'number', description: 'How much text to read, default 4000' } },
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'find_in_page',
+      description: 'Highlight and jump to text on the current page.',
+      parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'bookmark_page',
+      description: 'Add the current page to bookmarks.',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'history_search',
+      description: 'Search the browsing history.',
+      parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'zoom',
+      description: 'Set the page zoom of the active tab (0.5 – 2.0).',
+      parameters: { type: 'object', properties: { level: { type: 'number' } }, required: ['level'] },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'reload_page',
+      description: 'Reload the active tab.',
+      parameters: { type: 'object', properties: {} },
+    },
+  },
+];
+
+const AI_SYSTEM_PROMPT = [
+  'You are the built-in assistant of the ByAzen web browser. You run locally on the user\'s machine.',
+  'Answer in the language the user writes in, briefly and concretely.',
+  'You can act on the browser through the provided tools: navigate, open/close/switch tabs, read the page, find text, bookmarks, history, zoom.',
+  'When the user asks for something that changes the browser, call a tool instead of describing what you would do. After the tool result, tell the user in one short sentence what happened.',
+  'If you need a page\'s content to answer, call read_page first instead of guessing.',
+  'Never invent URLs you were not given and never claim you did something you did not do.',
+].join(' ');
+
+/* --------------------------------------------------------- audio helpers */
+/** Encode mono float samples as 16 kHz PCM WAV, which every Whisper server eats. */
+function encodeWav16k(samples, inputRate, targetRate = 16000) {
+  const ratio = inputRate && inputRate !== targetRate ? inputRate / targetRate : 1;
+  const length = Math.max(1, Math.floor((samples.length || 0) / ratio));
+  const out = new Int16Array(length);
+  for (let i = 0; i < length; i += 1) {
+    const index = Math.floor(i * ratio);
+    let value = samples[index] || 0;
+    // Simple low-pass first, otherwise 48k → 16k aliases into noise.
+    if (ratio > 1) {
+      const next = samples[index + 1];
+      if (typeof next === 'number') value = (value + next) / 2;
+    }
+    value = Math.max(-1, Math.min(1, value));
+    out[i] = value < 0 ? value * 0x8000 : value * 0x7fff;
+  }
+  const bytes = new Uint8Array(44 + out.length * 2);
+  const view = new DataView(bytes.buffer);
+  const ascii = (offset, text) => { for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i)); };
+  ascii(0, 'RIFF');
+  view.setUint32(4, 36 + out.length * 2, true);
+  ascii(8, 'WAVE');
+  ascii(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);          // PCM
+  view.setUint16(22, 1, true);          // mono
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  ascii(36, 'data');
+  view.setUint32(40, out.length * 2, true);
+  for (let i = 0; i < out.length; i += 1) view.setInt16(44 + i * 2, out[i], true);
+  return bytes;
+}
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+/** Microphone recorder: collects raw float samples, stops into a WAV. */
+function createMicRecorder() {
+  let ctx = null;
+  let stream = null;
+  let source = null;
+  let processor = null;
+  let chunks = [];
+  let rate = 48000;
+  // Fallback path, for the day createScriptProcessor disappears from Chromium.
+  let recorder = null;
+  let parts = [];
+
+  const release = () => {
+    try { if (recorder && recorder.state !== 'inactive') recorder.stop(); } catch {}
+    try { if (processor) processor.disconnect(); } catch {}
+    try { if (source) source.disconnect(); } catch {}
+    try { if (stream) stream.getTracks().forEach((track) => track.stop()); } catch {}
+    try { if (ctx && ctx.state !== 'closed') ctx.close(); } catch {}
+    processor = null; source = null; stream = null; ctx = null; recorder = null; parts = [];
+  };
+
+  const AudioCtor = () => window.AudioContext || window.webkitAudioContext;
+
+  return {
+    get active() { return !!ctx || !!recorder; },
+    async start() {
+      const media = navigator.mediaDevices;
+      if (!media || !media.getUserMedia) throw new Error('no microphone API');
+      stream = await media.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      const Ctor = AudioCtor();
+      if (Ctor) {
+        try {
+          ctx = new Ctor();
+          rate = ctx.sampleRate || 48000;
+          source = ctx.createMediaStreamSource(stream);
+          processor = ctx.createScriptProcessor ? ctx.createScriptProcessor(4096, 1, 1) : null;
+        } catch { processor = null; }
+        if (processor) {
+          chunks = [];
+          processor.onaudioprocess = (event) => {
+            const input = event.inputBuffer.getChannelData(0);
+            chunks.push(new Float32Array(input));
+          };
+          source.connect(processor);
+          processor.connect(ctx.destination);
+          return true;
+        }
+      }
+      // No script processor: let MediaRecorder capture, decode and resample later.
+      if (typeof MediaRecorder !== 'function') throw new Error('no audio recorder');
+      parts = [];
+      recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = (event) => { if (event.data && event.data.size) parts.push(event.data); };
+      recorder.start();
+      return true;
+    },
+    async stop() {
+      if (recorder) {
+        const current = recorder;
+        const mime = current.mimeType || 'audio/webm';
+        await new Promise((resolve) => {
+          current.onstop = () => resolve();
+          try { current.stop(); } catch { resolve(); }
+          setTimeout(resolve, 1200);
+        });
+        const blob = new Blob(parts, { type: mime });
+        release();
+        const Ctor = AudioCtor();
+        if (!Ctor) return null;
+        const buffer = await new Ctor().decodeAudioData(await blob.arrayBuffer());
+        const channels = buffer.numberOfChannels || 1;
+        const mono = new Float32Array(buffer.length);
+        for (let c = 0; c < channels; c += 1) {
+          const data = buffer.getChannelData(c);
+          for (let i = 0; i < data.length; i += 1) mono[i] += data[i] / channels;
+        }
+        return encodeWav16k(mono, buffer.sampleRate || 48000);
+      }
+      const total = chunks.reduce((sum, part) => sum + part.length, 0);
+      const merged = new Float32Array(total);
+      let offset = 0;
+      for (const part of chunks) { merged.set(part, offset); offset += part.length; }
+      const wav = encodeWav16k(merged, rate);
+      release();
+      return wav;
+    },
+    cancel() { chunks = []; release(); },
+  };
+}
+
+/* ----------------------------------------------------------- panel state */
+const aiState = {
+  log: [],
+  busy: false,
+  recorder: null,
+  recording: false,
+  detected: null,
+  status: { text: '', kind: '' },
+};
+
+const aiEndpoint = () => String(settings.aiEndpoint || '').trim();
+const aiSttEndpoint = () => String(settings.aiSttEndpoint || '').trim();
+
+function aiSetStatus(text, kind = '') {
+  aiState.status = { text: String(text || ''), kind };
+  const el = $('#aiStatus');
+  if (el) { el.textContent = aiState.status.text; el.className = `ai-status ${kind}`; }
+  aiUpdateHint();
+}
+
+function aiUpdateHint() {
+  const hint = $('#aiHint');
+  if (!hint) return;
+  hint.textContent = !aiConfigured() ? t('aiNotConfigured') : aiState.log.length ? '' : t('aiEmptyHint');
+}
+
+const aiConfigured = () => !!aiEndpoint() && !!settings.aiModel;
+
+function aiMessage(role, text, extra = {}) {
+  aiState.log.push({ role, text: String(text == null ? '' : text), ...extra });
+  aiRenderLog();
+}
+
+function aiRenderLog() {
+  const log = $('#aiLog');
+  if (!log) return;
+  log.innerHTML = aiState.log.map((item) => {
+    const cls = item.role === 'assistant' ? 'assistant' : item.role === 'tool' ? 'tool' : item.role === 'system' ? 'system' : item.role === 'error' ? 'error' : 'user';
+    return `<div class="ai-msg ${cls}">${esc(item.text)}</div>`;
+  }).join('');
+  log.scrollTop = log.scrollHeight;
+  aiUpdateHint();
+}
+
+function aiClearActions() {
+  const box = $('#aiActions');
+  if (!box) return;
+  box.hidden = true;
+  box.innerHTML = '';
+}
+
+function aiOfferActions(actions) {
+  const box = $('#aiActions');
+  if (!box || !actions || !actions.length) return;
+  box.hidden = false;
+  box.innerHTML = '';
+  for (const action of actions) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn';
+    button.textContent = action.label;
+    button.addEventListener('click', () => { aiClearActions(); action.run(); });
+    box.appendChild(button);
+  }
+}
+
+function assistantOpen() {
+  const panel = $('#aiPanel');
+  return !!panel && !panel.hidden;
+}
+
+function openAssistant() {
+  const panel = $('#aiPanel');
+  if (!panel) return;
+  panel.hidden = false;
+  ensureAiReady();
+  const input = $('#aiInput');
+  if (input) setTimeout(() => input.focus(), 30);
+  syncActiveWebviewSize();
+}
+
+function closeAssistant() {
+  const panel = $('#aiPanel');
+  if (!panel) return;
+  panel.hidden = true;
+  syncActiveWebviewSize();
+}
+
+function toggleAssistant() { if (assistantOpen()) closeAssistant(); else openAssistant(); }
+
+/** First open: figure out which local server is running, so nothing needs typing. */
+async function ensureAiReady() {
+  if (!api || !api.ai) { aiSetStatus(t('aiUnavailable'), 'err'); return; }
+  if (aiEndpoint() && settings.aiModel) {
+    aiSetStatus(`${hostOf(aiEndpoint())} · ${settings.aiModel}`, 'ok');
+    return;
+  }
+  aiSetStatus(t('aiDetecting'), 'warn');
+  const result = await api.ai.detect({ base: aiEndpoint() }).catch(() => null);
+  aiState.detected = result;
+  if (!result || !result.best) {
+    aiSetStatus(t('aiNoneFound'), 'err');
+    aiOfferActions([
+      { label: t('aiOpenOllama'), run: () => api.shell.openExternal('https://ollama.com/download') },
+      { label: t('aiOpenLmStudio'), run: () => api.shell.openExternal('https://lmstudio.ai/') },
+      { label: t('aiOpenSettings'), run: () => openPage('settings') },
+    ]);
+    return;
+  }
+  if (!settings.aiEndpoint) settings.aiEndpoint = result.best.base;
+  if (!settings.aiModel && result.best.models.length) settings.aiModel = result.best.models[0];
+  save();
+  aiSetStatus(`${result.best.name} · ${settings.aiModel || '—'}`, 'ok');
+  aiMessage('system', t('aiFound').replace('{name}', result.best.name).replace('{models}', String(result.best.models.length)));
+}
+
+/* --------------------------------------------------------------- tools */
+function aiActiveTab() { return activeTab(); }
+
+async function aiReadPage(tab, maxChars = 4000) {
+  if (!tab || !tab.wv || typeof tab.wv.executeJavaScript !== 'function') return '';
+  const script = `(() => { try { return document.body ? document.body.innerText : ''; } catch (error) { return ''; } })()`;
+  let text = '';
+  try { text = await withTimeout(tab.wv.executeJavaScript(script, false), 4000, ''); } catch { text = ''; }
+  const clean = String(text || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const limit = Math.max(200, Math.min(12000, Number(maxChars) || 4000));
+  return clean.length > limit ? `${clean.slice(0, limit)}…` : clean;
+}
+
+async function aiExecuteTool(name, args) {
+  const tab = aiActiveTab();
+  const a = args || {};
+  switch (name) {
+    case 'open_url': {
+      const url = String(a.url || '').trim();
+      if (!url) return 'nothing to open';
+      if (a.new_tab) openInputInNewTab(url); else navigateInput(url, tab);
+      return `opened ${url}`;
+    }
+    case 'search': {
+      const query = String(a.query || '').trim();
+      if (!query) return 'empty query';
+      navigateInput(query, tab);
+      return `searching for "${query}"`;
+    }
+    case 'new_tab': {
+      if (a.url) openInputInNewTab(String(a.url)); else createTab({ kind: 'newtab', url: 'byazen://newtab' }, { activate: true });
+      return 'new tab opened';
+    }
+    case 'close_tab': {
+      const target = Number(a.index) >= 1 ? tabs[Number(a.index) - 1] : tab;
+      if (!target) return 'no such tab';
+      closeTab(target);
+      return `closed "${target.title || target.url}"`;
+    }
+    case 'switch_tab': {
+      let target = null;
+      if (Number(a.index) >= 1) target = tabs[Number(a.index) - 1] || null;
+      else if (a.title) {
+        const needle = String(a.title).toLowerCase();
+        target = tabs.find((item) => (item.title || '').toLowerCase().includes(needle) || (item.url || '').toLowerCase().includes(needle)) || null;
+      }
+      if (!target) return 'no matching tab';
+      activateTab(target.id);
+      return `switched to "${target.title || target.url}"`;
+    }
+    case 'list_tabs':
+      return tabs.map((item, index) => `${index + 1}. ${item.title || 'Tab'} — ${item.url}`).join('\n') || 'no tabs';
+    case 'read_page': {
+      const text = await aiReadPage(tab, a.max_chars);
+      if (!text) return 'the active page has no readable text (internal page, or the tab is not a web page)';
+      return `${tab ? tab.url : ''}\n\n${text}`;
+    }
+    case 'find_in_page': {
+      const text = String(a.text || '').trim();
+      if (!text) return 'nothing to find';
+      openFind();
+      findInput.value = text;
+      doFind(true);
+      return `searching the page for "${text}"`;
+    }
+    case 'bookmark_page': {
+      if (!tab || !tab.url) return 'nothing to bookmark';
+      if (isBookmarked(tab.url)) return 'already bookmarked';
+      toggleBookmark();
+      return 'bookmarked';
+    }
+    case 'history_search': {
+      const needle = String(a.query || '').toLowerCase();
+      const hits = history.filter((entry) => `${entry.title} ${entry.url}`.toLowerCase().includes(needle)).slice(0, 8);
+      return hits.length ? hits.map((hit) => `${hit.title} — ${hit.url}`).join('\n') : 'nothing in history';
+    }
+    case 'zoom': {
+      const level = Math.max(0.5, Math.min(2, Number(a.level) || 1));
+      if (!tab || !tab.wv || typeof tab.wv.setZoomFactor !== 'function') return 'zoom is not available on this tab';
+      try { tab.wv.setZoomFactor(level); } catch { return 'zoom failed'; }
+      return `zoom ${Math.round(level * 100)}%`;
+    }
+    case 'reload_page': {
+      if (tab && tab.wv) { try { tab.wv.reload(); } catch {} return 'reloaded'; }
+      return 'nothing to reload';
+    }
+    default:
+      return `unknown action "${name}"`;
+  }
+}
+
+/* ----------------------------------------------------------- chat loop */
+function aiHistory() {
+  const messages = [{ role: 'system', content: AI_SYSTEM_PROMPT }];
+  for (const item of aiState.log) {
+    if (item.role === 'user' || item.role === 'assistant') messages.push({ role: item.role, content: item.text });
+  }
+  return messages;
+}
+
+async function aiSendText(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text || aiState.busy) return;
+  if (!api || !api.ai) { aiMessage('error', t('aiUnavailable')); return; }
+  if (!aiEndpoint() || !settings.aiModel) {
+    await ensureAiReady();
+    if (!aiEndpoint() || !settings.aiModel) { aiMessage('error', t('aiNotConfigured')); return; }
+  }
+  aiClearActions();
+  aiMessage('user', text);
+  aiState.busy = true;
+  aiSetStatus(t('aiThinking'), 'warn');
+
+  let messages = aiHistory();
+  const tools = AI_TOOLS;
+  try {
+    for (let round = 0; round < 4; round += 1) {
+      const result = await api.ai.chat({
+        base: aiEndpoint(),
+        model: settings.aiModel,
+        messages,
+        tools: round === 0 ? tools : tools,
+        temperature: 0.3,
+      });
+      if (!result || !result.ok) {
+        aiMessage('error', `${t('aiChatFailed')}: ${(result && result.error) || 'unknown error'}`);
+        break;
+      }
+      const message = result.message || {};
+      const calls = Array.isArray(message.toolCalls) ? message.toolCalls : [];
+      if (message.content) aiMessage('assistant', message.content);
+      if (!calls.length) {
+        // A model without tool support may still answer with a JSON action.
+        const action = parseActionFromText(message.content);
+        if (action) {
+          const output = await aiExecuteTool(action.name, action.args);
+          aiMessage('tool', `${action.name} → ${output}`);
+          messages = messages.concat([
+            { role: 'assistant', content: message.content },
+            { role: 'user', content: `Tool result (${action.name}): ${output}` },
+          ]);
+          continue;
+        }
+        break;
+      }
+      const assistantTurn = {
+        role: 'assistant',
+        content: message.content || '',
+        tool_calls: calls.map((call) => ({
+          id: call.id,
+          type: 'function',
+          function: { name: call.name, arguments: JSON.stringify(call.args || {}) },
+        })),
+      };
+      messages = messages.concat([assistantTurn]);
+      for (const call of calls) {
+        const output = await aiExecuteTool(call.name, call.args);
+        aiMessage('tool', `${call.name}${call.args && Object.keys(call.args).length ? `(${JSON.stringify(call.args)})` : ''} → ${output}`);
+        messages = messages.concat([{ role: 'tool', tool_call_id: call.id, name: call.name, content: output }]);
+      }
+    }
+  } catch (error) {
+    aiMessage('error', `${t('aiChatFailed')}: ${(error && error.message) || error}`);
+  } finally {
+    aiState.busy = false;
+    aiSetStatus(aiConfigured() ? `${hostOf(aiEndpoint())} · ${settings.aiModel}` : t('aiNotConfigured'), aiConfigured() ? 'ok' : 'warn');
+    const last = [...aiState.log].reverse().find((item) => item.role === 'assistant');
+    if (settings.aiVoiceOut && last && last.text) aiSpeak(last.text);
+  }
+}
+
+function aiSpeak(text) {
+  try {
+    if (!window.speechSynthesis) return;
+    const clean = String(text).replace(/```[\s\S]*?```/g, ' ').replace(/[*_#`>]/g, ' ').slice(0, 600);
+    const utterance = new SpeechSynthesisUtterance(clean);
+    const lang = settings.language && settings.language !== 'auto' ? settings.language : (navigator.language || 'ru-RU');
+    utterance.lang = lang;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  } catch { /* no voices installed */ }
+}
+
+/* --------------------------------------------------------------- voice */
+async function aiToggleRecording() {
+  const mic = $('#aiMic');
+  if (aiState.recording) {
+    const wav = aiState.recorder ? await aiState.recorder.stop() : null;
+    aiState.recording = false;
+    aiState.recorder = null;
+    if (mic) mic.classList.remove('rec');
+    if (!wav || !wav.length) return;
+    if (!aiSttEndpoint()) {
+      aiMessage('error', t('aiNoStt'));
+      aiOfferActions([{ label: t('aiOpenSettings'), run: () => openPage('settings') }]);
+      return;
+    }
+    aiSetStatus(t('aiTranscribing'), 'warn');
+    const payload = {
+      endpoint: aiSttEndpoint(),
+      model: settings.aiSttModel || '',
+      audio: bytesToBase64(wav),
+      mime: 'audio/wav',
+      language: settings.language && settings.language !== 'auto' ? settings.language : '',
+    };
+    const result = await api.ai.transcribe(payload).catch(() => null);
+    if (!result || !result.ok) {
+      aiMessage('error', `${t('aiTranscribeFailed')}: ${(result && result.error) || 'unknown'}`);
+      aiSetStatus(t('aiNotConfigured'), 'warn');
+      return;
+    }
+    aiSetStatus(t('aiReady'), 'ok');
+    const input = $('#aiInput');
+    if (input) input.value = result.text;
+    await aiSendText(result.text);
+    if (input) input.value = '';
+    return;
+  }
+  try {
+    aiState.recorder = createMicRecorder();
+    await aiState.recorder.start();
+    aiState.recording = true;
+    if (mic) mic.classList.add('rec');
+    aiSetStatus(t('aiListening'), 'warn');
+  } catch (error) {
+    aiState.recording = false;
+    aiState.recorder = null;
+    if (mic) mic.classList.remove('rec');
+    aiMessage('error', `${t('aiMicFailed')}: ${(error && error.message) || error}`);
+  }
+}
+
+/* ------------------------------------------------------------ wiring */
+function wireAssistant() {
+  if (!api) return; // the assistant needs the main process
+  const button = $('#sideAssistant');
+  if (button) button.addEventListener('click', toggleAssistant);
+  const close = $('#aiClose');
+  if (close) close.addEventListener('click', closeAssistant);
+  const fresh = $('#aiNewChat');
+  if (fresh) fresh.addEventListener('click', () => { aiState.log = []; aiRenderLog(); aiClearActions(); aiSetStatus(t('aiReady'), 'ok'); });
+  const form = $('#aiForm');
+  const input = $('#aiInput');
+  if (form && input) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const value = input.value;
+      input.value = '';
+      input.style.height = '';
+      await aiSendText(value);
+    });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+      }
+    });
+    input.addEventListener('input', () => {
+      input.style.height = 'auto';
+      input.style.height = `${Math.min(132, input.scrollHeight)}px`;
+    });
+  }
+  const mic = $('#aiMic');
+  if (mic) mic.addEventListener('click', () => { aiToggleRecording(); });
+  if ($('#aiSend')) $('#aiSend').innerHTML = I.send || '';
+  if (mic) mic.innerHTML = I.mic || '';
+  if ($('#aiNewChat')) $('#aiNewChat').innerHTML = I.plus || '';
+  if ($('#aiClose')) $('#aiClose').innerHTML = I.close || '';
+  aiRenderLog();
+  aiSetStatus(aiConfigured() ? `${hostOf(aiEndpoint())} · ${settings.aiModel}` : t('aiReady'), aiConfigured() ? 'ok' : '');
+}
+
+/** Reported to the diagnostics so a bad endpoint is visible without DevTools. */
+function aiDiagnosticsLine() {
+  if (!api || !api.ai) return 'not available';
+  const chat = aiEndpoint() ? `${hostOf(aiEndpoint())} · ${settings.aiModel || 'no model'}` : 'endpoint not set';
+  const voice = aiSttEndpoint() ? `stt ${hostOf(aiSttEndpoint())}` : 'stt not set';
+  return `${chat} · ${voice} · voice out ${settings.aiVoiceOut ? 'on' : 'off'}`;
+}
+
 (async function boot() {
   initStaticIcons();
   // Wait for Electron to hand us the real page surface before the first tab is
@@ -4085,6 +4865,7 @@ window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').addEvent
   seeds.forEach((s, i) => createTab({ ...s, _deferred: s.kind === 'web' && i !== activeIndex }, { activate: false }));
   if (!tabs.length) createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }, { activate: false });
   wireChrome();
+  wireAssistant();
   applyPrefs();
   activateTab(tabs[Math.min(activeIndex, tabs.length - 1)].id);
   updateGreeting();

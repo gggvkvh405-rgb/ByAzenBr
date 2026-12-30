@@ -24,6 +24,7 @@ virtualConsole.on('error', (...args) => errors.push(`console.error: ${args.join(
 
 const state = { settings: {}, bookmarks: [], history: [], tabs: [], reading: [], searchHistory: [] };
 const relaunches = [];
+let aiChatCalls = 0;
 let copies = 0;
 let disabledAll = 0;
 state.extensions = Array.from({ length: 19 }, (_unused, index) => ({ id: `ext-${index}`, name: `Extension ${index}`, enabled: true }));
@@ -51,6 +52,23 @@ const bridge = new Proxy({}, {
       };
     }
     if (area === 'render') return { onRecover: () => () => {} };
+    if (area === 'ai') {
+      // A model server that is running but out of reach for detect(), plus a
+      // scripted answer that asks the browser to do something.
+      return {
+        detect: async () => null,
+        models: async () => null,
+        chat: async () => {
+          aiChatCalls += 1;
+          if (aiChatCalls === 1) {
+            return { ok: true, local: true, message: { role: 'assistant', content: '', toolCalls: [{ id: 'call_1', name: 'open_url', args: { url: 'https://youtube.example/feed' } }] } };
+          }
+          return { ok: true, local: true, message: { role: 'assistant', content: 'Открыл YouTube.', toolCalls: [] } };
+        },
+        transcribe: async () => ({ ok: true, text: 'открой ютуб' }),
+        endpoints: async () => ({ chat: [], stt: [] }),
+      };
+    }
     if (area === 'app') {
       return {
         info: async () => ({ version: '2.4.4', electron: '45.0.0', chrome: '138.0.0' }),
@@ -312,6 +330,135 @@ check('the Google rejection page is recognised, and only it', () => {
     'not a url',
   ];
   for (const url of no) if (window.isGoogleSignInRejection(url)) throw new Error(`wrongly matched ${url}`);
+});
+
+/* ------------------------------------------------------- local AI assistant */
+await wait(60);
+click('#sideAssistant');
+await wait(250);
+
+check('the assistant panel opens from the sidebar', () => {
+  const panel = window.document.querySelector('#aiPanel');
+  if (!panel) throw new Error('no #aiPanel');
+  if (panel.hidden) throw new Error('panel stayed hidden');
+});
+
+check('the assistant says what it is doing, even with no server running', () => {
+  const text = (window.document.querySelector('#aiStatus') || {}).textContent || '';
+  if (!text.trim()) throw new Error('empty status line');
+});
+
+check('with no local model it offers the download links instead of guessing', () => {
+  const buttons = [...window.document.querySelectorAll('#aiActions button')].map((b) => b.textContent.trim());
+  if (buttons.length < 2) throw new Error(`only ${buttons.length} action(s)`);
+  if (!buttons.some((label) => /Ollama|LM Studio/i.test(label))) throw new Error(`unexpected actions: ${buttons.join(', ')}`);
+});
+
+check('the composer has a mic, a text field and a send button', () => {
+  for (const selector of ['#aiMic', '#aiInput', '#aiSend']) {
+    if (!window.document.querySelector(selector)) throw new Error(`missing ${selector}`);
+  }
+  // the icons are painted by wireAssistant(), so an unwired panel shows blanks
+  if (!window.document.querySelector('#aiMic').innerHTML.trim()) throw new Error('mic button has no icon');
+  if (!window.document.querySelector('#aiSend').innerHTML.trim()) throw new Error('send button has no icon');
+});
+
+check('an unconfigured assistant says where to pick the model', () => {
+  const hint = (window.document.querySelector('#aiHint') || {}).textContent || '';
+  if (!/Settings|Настройк|Einstellungen/i.test(hint)) throw new Error(`hint was: ${hint}`);
+});
+
+click('#aiMic');
+await wait(80);
+await window.aiSendText('привет').catch(() => {});
+check('without a model it says so instead of hanging', () => {
+  const messages = [...window.document.querySelectorAll('#aiLog .ai-msg')].map((el) => el.textContent);
+  if (!messages.some((line) => /Settings|Настройк|Einstellungen/i.test(line))) throw new Error(messages.join(' | '));
+});
+
+check('the mic explains itself when there is no microphone', () => {
+  const messages = [...window.document.querySelectorAll('#aiLog .ai-msg.error')].map((el) => el.textContent);
+  if (!messages.length) throw new Error('nothing was reported');
+  if (!/Microphone|микрофон|Mikrofon/i.test(messages[0])) throw new Error(messages[0]);
+});
+
+check('the panel closes from its own button', () => {
+  click('#aiClose');
+  const panel = window.document.querySelector('#aiPanel');
+  if (!panel.hidden) throw new Error('panel stayed open');
+});
+
+check('Ctrl+Shift+A opens the assistant', () => {
+  window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'a', ctrlKey: true, shiftKey: true, bubbles: true }));
+  const panel = window.document.querySelector('#aiPanel');
+  if (panel.hidden) throw new Error('shortcut did nothing');
+  click('#aiClose');
+});
+
+const aiOpened = await window.aiExecuteTool('open_url', { url: 'https://byazen.test/assistant' }).catch((error) => `threw: ${error.message}`);
+check('the assistant opens a page in the current tab', () => {
+  if (!/opened https:\/\/byazen\.test\/assistant/.test(String(aiOpened))) throw new Error(String(aiOpened));
+});
+
+const aiTabs = await window.aiExecuteTool('list_tabs').catch((error) => `threw: ${error.message}`);
+check('the assistant can list the open tabs', () => {
+  if (!/byazen\.test\/assistant/.test(String(aiTabs))) throw new Error(String(aiTabs));
+});
+
+const aiUnknown = await window.aiExecuteTool('format_disk', {}).catch((error) => `threw: ${error.message}`);
+check('an unknown action is refused, not executed', () => {
+  if (!/unknown|not allowed|unsupported|threw/i.test(String(aiUnknown))) throw new Error(String(aiUnknown));
+});
+
+check('settings can point the assistant at a local server', () => {
+  click('#sideSettings');
+  const endpoint = window.document.querySelector('#setAiEndpoint');
+  if (!endpoint) throw new Error('no endpoint field');
+  if (!window.document.querySelector('#aiDetectApi')) throw new Error('no detect button');
+  if (!window.document.querySelector('#setAiStt')) throw new Error('no speech-to-text field');
+  if (!window.document.querySelector('#aiCfgStatus')) throw new Error('no assistant status line');
+});
+
+/* -------------------------------------- a whole voice-style turn, end to end */
+click('#sideSettings');
+await wait(80);
+const aiEndpointField = window.document.querySelector('#setAiEndpoint');
+aiEndpointField.value = 'http://127.0.0.1:11434/v1';
+aiEndpointField.dispatchEvent(new window.Event('change', { bubbles: true }));
+const aiModelField = window.document.querySelector('#setAiModel');
+aiModelField.innerHTML = '<option value="llama3.1">llama3.1</option>';
+aiModelField.value = 'llama3.1';
+aiModelField.dispatchEvent(new window.Event('change', { bubbles: true }));
+await wait(80);
+
+check('the settings page keeps the chosen server', () => {
+  const field = window.document.querySelector('#setAiEndpoint');
+  if (!field || field.value !== 'http://127.0.0.1:11434/v1') throw new Error(`field is ${field && field.value}`);
+  const status = (window.document.querySelector('#aiCfgStatus') || {}).textContent || '';
+  if (!status.trim()) throw new Error('status line went blank');
+});
+
+check('diagnostics name the server and the model', () => {
+  const line = window.aiDiagnosticsLine();
+  if (!/127\.0\.0\.1/.test(line) || !/llama3\.1/.test(line)) throw new Error(line);
+});
+
+await window.aiSendText('открой ютуб').catch(() => {});
+
+check('a spoken sentence becomes an answered turn', () => {
+  const messages = [...window.document.querySelectorAll('#aiLog .ai-msg')].map((el) => el.textContent);
+  if (!messages.includes('открой ютуб')) throw new Error('the request was not logged');
+  if (!messages.some((line) => /Открыл YouTube/.test(line))) throw new Error(messages.join(' | '));
+});
+
+check("the model's action was executed in the browser", () => {
+  const messages = [...window.document.querySelectorAll('#aiLog .ai-msg.tool')].map((el) => el.textContent);
+  if (!messages.some((line) => /open_url/.test(line) && /youtube\.example/.test(line))) throw new Error(messages.join(' | '));
+});
+
+const aiTabsAfter = await window.aiExecuteTool('list_tabs').catch((error) => `threw: ${error.message}`);
+check('the page really moved, not just the chat log', () => {
+  if (!/youtube\.example/.test(String(aiTabsAfter))) throw new Error(String(aiTabsAfter));
 });
 
 const failed = checks.filter((line) => line.startsWith('FAIL'));

@@ -34,6 +34,9 @@ jobs:
       - name: Smoke test the main process
         run: node tools/smoke-main.mjs
 
+      - name: Smoke test the local AI bridge
+        run: node tools/smoke-ai.mjs
+
       - name: Build ByAzen for Windows
         run: npx electron-builder --win nsis portable --x64 --publish never
         env:
