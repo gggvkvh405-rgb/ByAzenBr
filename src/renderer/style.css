@@ -162,7 +162,7 @@ body.no-sidebar .sidebar { display: none; }
 
 /* ---------------- stage / views ---------------- */
 .stage { flex: 1 1 auto; position: relative; min-width: 0; min-height: 0; background: #050505; }
-.views { position: absolute; inset: 0; }
+.views { position: absolute; inset: 0; overflow: hidden; }
 .tab-view { position: absolute; inset: 0; display: none; }
 .tab-view.active { display: block; }
 webview.tab-view.active { display: block; }
@@ -422,7 +422,7 @@ body.focus.focus-reveal .body-row { padding-top: 88px; }
 .header { transition: transform .25s ease, opacity .25s ease; }
 .sidebar { transition: transform .32s cubic-bezier(.22,1,.36,1), opacity .3s ease, box-shadow .3s ease; }
 .stage { isolation: isolate; }
-.page-view { contain: layout paint style; }
+.page-view { /* no contain: it must size to parent and scroll its content */ }
 
 @keyframes viewIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -633,7 +633,7 @@ body.dl-activeNow #sideDownloads { animation: dlPulse 1.6s ease-in-out infinite;
 .tabs.crowded .tab-close { opacity: .55; }
 .tabs.crowded .tab:hover .tab-close, .tabs.crowded .tab.active .tab-close { opacity: 1; }
 /* page load error overlay (never a blank white page) */
-.tab-view { position: relative; }
+/* .tab-view stays position:absolute (line ~166) — position:relative here broke percentage heights (150px webview, unscrollable pages) */
 .web-error { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: #0a0a0b; color: var(--text); animation: viewIn .25s ease backwards; }
 .web-error[hidden] { display: none; }
 .web-error-box { text-align: center; max-width: 440px; padding: 24px; }

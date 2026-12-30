@@ -521,7 +521,11 @@ function syncWebviewSize(tab) {
   if (!wv || !stage) return;
   const w = stage.clientWidth;
   const h = stage.clientHeight;
-  if (w > 0 && h > 0) { wv.style.width = `${w}px`; wv.style.height = `${h}px`; }
+  if (w > 0 && h > 0) {
+    try { wv.setAttribute('width', String(w)); wv.setAttribute('height', String(h)); } catch {} // guest viewport size comes from these attributes (height defaults to 150!)
+    wv.style.width = `${w}px`;
+    wv.style.height = `${h}px`;
+  }
 }
 function startWebview(tab) {
   if (!tab || tab.kind !== 'web' || !tab.wv || tab._wvStarted) return;
