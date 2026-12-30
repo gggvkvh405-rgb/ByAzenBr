@@ -125,6 +125,8 @@ const STR = {
     sPageSandboxBtnOn: 'Turn the page sandbox back on',
     sSurfaces: 'page surface', sUiFps: 'UI fps', sPageSandboxState: 'page sandbox',
     noWebviewEngine: 'The built-in page surface (webview) is unavailable, so ByAzen fell back to frames: sites that forbid embedding — Steam, YouTube, Google — will stay blank. Copy the diagnostics report and send it.',
+    frameFallback: 'Fallback mode: sites that forbid embedding (Steam, YouTube, Google) cannot be shown here.',
+    openInBrowser: 'Open in browser',
     sSafeMode: 'Safe mode', sSafeModeHint: 'Starts ByAzen without extensions and userscripts — use it when every page is blank and graphics changes did not help. Settings are kept; turn it off to bring them back.',
     copyReport: 'Copy diagnostics', reportCopied: 'Diagnostics copied to clipboard', copyFailed: 'Could not copy',
     compatRestart: 'Compatibility mode',
@@ -188,6 +190,8 @@ const STR = {
     sPageSandboxBtnOn: 'Включить песочницу страниц обратно',
     sSurfaces: 'поверхность страниц', sUiFps: 'кадров/с интерфейса', sPageSandboxState: 'песочница страниц',
     noWebviewEngine: 'Встроенная поверхность страниц (webview) недоступна, ByAzen перешёл на фреймы: сайты, запрещающие встраивание — Steam, YouTube, Google — останутся белыми. Скопируйте отчёт диагностики и пришлите его.',
+    frameFallback: 'Резервный режим: сайты, запрещающие встраивание (Steam, YouTube, Google), здесь не откроются.',
+    openInBrowser: 'Открыть в браузере',
     sSafeMode: 'Безопасный режим', sSafeModeHint: 'Запускает ByAzen без расширений и юзерскриптов — для случая, когда все страницы пустые и смена режима графики не помогла. Настройки сохраняются, выключите тумблер, чтобы вернуть всё обратно.',
     copyReport: 'Скопировать диагностику', reportCopied: 'Диагностика скопирована в буфер', copyFailed: 'Не удалось скопировать',
     compatRestart: 'Режим совместимости',
@@ -251,6 +255,8 @@ const STR = {
     sPageSandboxBtnOn: 'Seiten-Sandbox wieder einschalten',
     sSurfaces: 'Seitenfläche', sUiFps: 'UI-fps', sPageSandboxState: 'Seiten-Sandbox',
     noWebviewEngine: 'Die eingebaute Seitenfläche (webview) ist nicht verfügbar, ByAzen nutzt Frames: Seiten, die Einbetten verbieten — Steam, YouTube, Google — bleiben leer. Diagnosebericht kopieren und senden.',
+    frameFallback: 'Ersatzmodus: Seiten, die Einbetten verbieten (Steam, YouTube, Google), können hier nicht angezeigt werden.',
+    openInBrowser: 'Im Browser öffnen',
     sSafeMode: 'Abgesicherter Modus', sSafeModeHint: 'Startet ByAzen ohne Erweiterungen und Userscripts — für den Fall, dass alle Seiten leer bleiben. Die Einstellungen bleiben erhalten.',
     copyReport: 'Diagnose kopieren', reportCopied: 'Diagnose in die Zwischenablage kopiert', copyFailed: 'Kopieren fehlgeschlagen',
     compatRestart: 'Kompatibilitätsmodus',
@@ -513,7 +519,78 @@ let activeId = null;
 const activeTab = () => tabs.find((t) => t.id === activeId) || tabs[0] || null;
 const viewsEl = $('#views');
 
-const HAS_WV = (() => { try { const el = document.createElement('webview'); return typeof el.loadURL === 'function'; } catch { return false; } })();
+/*
+ * The page surface: <webview> when Electron gives us one, an <iframe> only as a
+ * last resort (an iframe cannot show Steam, YouTube or Google at all).
+ *
+ * Electron defines the <webview> custom element from a task it schedules after
+ * the renderer's first document exists (shell/renderer/renderer_client_base.cc →
+ * SetupMainWorldOverrides → RequestExecuteV8Function). A tiny local file:// page
+ * reaches its own scripts *before* that task runs, so probing once at parse time
+ * said "no webview" forever — and every site silently fell back to an <iframe>,
+ * which is exactly "every page is white, nothing in the log".
+ */
+const webviewProbe = () => {
+  try {
+    const el = document.createElement('webview');
+    return typeof el.loadURL === 'function' || typeof el.getWebContentsId === 'function';
+  } catch { return false; }
+};
+let HAS_WV = webviewProbe();
+let wvWaiters = [];
+const settleWebview = (ok) => {
+  HAS_WV = ok;
+  const waiters = wvWaiters;
+  wvWaiters = [];
+  waiters.forEach((fn) => { try { fn(ok); } catch {} });
+};
+
+/** Resolves as soon as <webview> is usable; never waits in the browser preview. */
+function whenWebviewReady(timeoutMs = 1200) {
+  if (HAS_WV) return Promise.resolve(true);
+  if (!api) return Promise.resolve(false); // browser preview: iframes are the intended surface
+  if (window.__byazenNoWebviewWait) return Promise.resolve(false); // UI smoke test: no Electron here
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearInterval(poll);
+      clearTimeout(timer);
+      if (ok && !HAS_WV) settleWebview(true);
+      resolve(ok);
+    };
+    const poll = setInterval(() => { if (webviewProbe()) finish(true); }, 40);
+    const timer = setTimeout(() => finish(webviewProbe()), timeoutMs);
+    try {
+      if (typeof customElements !== 'undefined' && customElements.whenDefined) {
+        customElements.whenDefined('webview').then(() => finish(webviewProbe())).catch(() => {});
+      }
+    } catch {}
+  });
+}
+
+/** The element can appear after boot; swap frames already on screen for real pages. */
+function upgradeWebTab(tab) {
+  if (!HAS_WV || !tab || tab.kind !== 'web' || tab.wv) return false;
+  const wasActive = tab.id === activeId;
+  const old = tab.el;
+  tab.frame = null;
+  tab._frameLoaded = false;
+  const el = buildTabElement(tab);
+  tab.el = el;
+  if (old && old.parentNode) old.parentNode.replaceChild(el, old);
+  else viewsEl.appendChild(el);
+  el.classList.toggle('active', wasActive);
+  if (wasActive) { startWebview(tab); syncWebviewSize(tab); }
+  return true;
+}
+function upgradeWebTabs() {
+  let changed = 0;
+  for (const tab of tabs.slice()) if (upgradeWebTab(tab)) changed += 1;
+  if (changed) { renderTabs(); updateNavButtons(); }
+  return changed;
+}
 
 function frameSrcFor(url) {
   // Browser preview (no Electron): route pages through the local preview
@@ -828,7 +905,15 @@ function uiHealthPayload() {
   return {
     fps: uiFps,
     visibility,
-    engine: HAS_WV ? 'webview' : 'iframe',
+    engine: HAS_WV ? 'webview' : (api ? 'iframe' : 'browser'),
+    webviewProbe: (() => {
+      try {
+        const defined = typeof customElements !== 'undefined' && customElements.get ? !!customElements.get('webview') : false;
+        const el = document.createElement('webview');
+        const methods = ['loadURL', 'reload', 'getWebContentsId', 'executeJavaScript'].filter((m) => typeof el[m] === 'function');
+        return `customElements=${defined ? 'defined' : 'missing'} methods=${methods.join('+') || 'none'}`;
+      } catch (error) { return `error: ${error && error.message}`; }
+    })(),
     windowVisible: visibility === 'visible',
   };
 }
@@ -1211,7 +1296,10 @@ function activateTab(id, { focusNewtab = false } = {}) {
   if (!tab) return;
   activeId = id;
   tabs.forEach((t) => t.el && t.el.classList.toggle('active', t.id === id));
+  // A frame built before <webview> existed becomes a real page surface here.
+  if (tab.kind === 'web' && !tab.wv && HAS_WV) upgradeWebTab(tab);
   if (tab.kind === 'web' && tab.wv) {
+    syncWebviewSize(tab);
     if (tab._deferred || tab._discarded) { tab._deferred = false; tab._discarded = false; tab._wvStarted = false; }
     startWebview(tab);
     requestAnimationFrame(() => syncWebviewSize(tab));
@@ -3658,6 +3746,10 @@ window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').addEvent
 
 (async function boot() {
   initStaticIcons();
+  // Wait for Electron to hand us the real page surface before the first tab is
+  // built: a tab made a few milliseconds too early would silently become an
+  // <iframe> and never show a single site.
+  await whenWebviewReady();
   const { seeds, activeIndex } = await loadState();
   const retentionDays = parseInt(settings.historyRetentionDays || '0', 10);
   if (retentionDays > 0) {
@@ -3695,5 +3787,8 @@ window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').addEvent
     // Being quiet about a broken page surface is how a browser ends up looking
     // like it "just shows white pages": say it out loud, once.
     if (!HAS_WV) setTimeout(() => toast(t('noWebviewEngine')), 1200);
+    // Electron can define <webview> a moment after boot; take it as soon as it
+    // lands and replace any frame that is already on screen.
+    whenWebviewReady(6000).then((ok) => { if (ok) upgradeWebTabs(); });
   }
 })();
