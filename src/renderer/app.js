@@ -105,6 +105,11 @@ const STR = {
     sBmBar: 'Bookmarks bar', sAutoSidebar: 'Auto-hide sidebar', sAnimations: 'Animations', sHideTabs: 'Hide tab strip',
     sTheme: 'Theme', sZoom: 'Interface zoom', sClock: 'New-tab clock', sQuote: 'Daily quote', sWallpaperMode: 'Wallpaper',
     sWallpaperUrl: 'Wallpaper image URL', sTiles: 'Start-page tiles', sPrivacy: 'Privacy', sBlockAds: 'Block ads & trackers',
+    sAdExceptions: 'Sites without blocking', sAdExceptionsHint: 'Ad blocking is off for these sites. It is the first thing to try when a site shows its own error.',
+    sAdExceptionsClear: 'Block everywhere again',
+    siteErrorTitle: 'The site showed an error', siteErrorWhat: '{host} drew this error itself — ByAzen is not showing a blank page here.',
+    siteErrorRefused: 'Requests that were refused or blocked', siteErrorNoFailures: 'No refused requests: they went through, so the site decided to show this error (usually its client check).',
+    siteErrorUnblock: 'Allow ads here and reload', siteErrorUnblocked: 'Ad blocking off for',
     sHttps: 'HTTPS-only mode', sTextOnly: 'Text-only loading', sDiscard: 'Auto-discard idle tabs', sRetention: 'Keep history for',
     sPermissions: 'Site permissions', sStorage: 'Storage used', sDownloadsSec: 'Downloads', sOrganize: 'Organize into folders',
     sTemplate: 'File name template', sExtensionsSec: 'Extensions', sUserscripts: 'Userscripts', sClearData: 'Clear browsing data',
@@ -186,6 +191,11 @@ const STR = {
     sBmBar: 'Панель закладок', sAutoSidebar: 'Авто-скрытие панели', sAnimations: 'Анимации', sHideTabs: 'Скрыть полосу вкладок',
     sTheme: 'Тема', sZoom: 'Масштаб интерфейса', sClock: 'Часы на новой вкладке', sQuote: 'Цитата дня', sWallpaperMode: 'Обои',
     sWallpaperUrl: 'URL картинки обоев', sTiles: 'Плитки на стартовой', sPrivacy: 'Приватность', sBlockAds: 'Блокировать рекламу и трекеры',
+    sAdExceptions: 'Сайты без блокировки', sAdExceptionsHint: 'На этих сайтах блокировка рекламы выключена. Это первое, что стоит попробовать, если сайт показывает свою ошибку.',
+    sAdExceptionsClear: 'Блокировать везде',
+    siteErrorTitle: 'Сайт показал ошибку', siteErrorWhat: '{host} нарисовал эту ошибку сам — это не пустая страница ByAzen.',
+    siteErrorRefused: 'Отклонённые или заблокированные запросы', siteErrorNoFailures: 'Отказов нет: запросы прошли, значит ошибку нарисовал сам сайт (обычно это его проверка клиента).',
+    siteErrorUnblock: 'Разрешить рекламу здесь и обновить', siteErrorUnblocked: 'Блокировка выключена для',
     sHttps: 'Только HTTPS', sTextOnly: 'Только текст', sDiscard: 'Выгружать простаивающие вкладки', sRetention: 'Хранить историю',
     sPermissions: 'Разрешения сайтов', sStorage: 'Занято места', sDownloadsSec: 'Загрузки', sOrganize: 'Сортировать по папкам',
     sTemplate: 'Шаблон имени файла', sExtensionsSec: 'Расширения', sUserscripts: 'Юзерскрипты', sClearData: 'Очистить данные браузера',
@@ -267,6 +277,11 @@ const STR = {
     sBmBar: 'Lesezeichenleiste', sAutoSidebar: 'Sidebar automatisch ausblenden', sAnimations: 'Animationen', sHideTabs: 'Tab-Leiste ausblenden',
     sTheme: 'Design', sZoom: 'Oberflächen-Zoom', sClock: 'Uhr auf neuer Tab-Seite', sQuote: 'Spruch des Tages', sWallpaperMode: 'Hintergrund',
     sWallpaperUrl: 'Bild-URL für Hintergrund', sTiles: 'Kacheln auf Startseite', sPrivacy: 'Datenschutz', sBlockAds: 'Werbung & Tracker blockieren',
+    sAdExceptions: 'Seiten ohne Blockierung', sAdExceptionsHint: 'Auf diesen Seiten ist der Werbeblocker aus. Das ist der erste Versuch, wenn eine Seite ihren eigenen Fehler zeigt.',
+    sAdExceptionsClear: 'Überall wieder blockieren',
+    siteErrorTitle: 'Die Seite zeigt einen Fehler', siteErrorWhat: '{host} hat diesen Fehler selbst gezeichnet — hier ist keine leere ByAzen-Seite.',
+    siteErrorRefused: 'Abgelehnte oder blockierte Anfragen', siteErrorNoFailures: 'Keine abgelehnten Anfragen: sie kamen durch, die Seite zeigt den Fehler also selbst (meist ihre Client-Prüfung).',
+    siteErrorUnblock: 'Werbung hier erlauben und neu laden', siteErrorUnblocked: 'Werbeblocker aus für',
     sHttps: 'Nur HTTPS', sTextOnly: 'Nur Text', sDiscard: 'Untätige Tabs entladen', sRetention: 'Verlauf behalten',
     sPermissions: 'Website-Berechtigungen', sStorage: 'Speicherverbrauch', sDownloadsSec: 'Downloads', sOrganize: 'In Ordner sortieren',
     sTemplate: 'Dateinamen-Vorlage', sExtensionsSec: 'Erweiterungen', sUserscripts: 'Userscripts', sClearData: 'Browserverlaufsdaten löschen',
@@ -345,7 +360,7 @@ function applyStaticI18n() {
   document.documentElement.lang = curLang();
 }
 
-const DEFAULT_SETTINGS = { aiEndpoint: '', aiModel: '', aiSttEndpoint: '', aiSttModel: '', aiVoiceOut: false, engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto', hardwareAcceleration: true, renderMode: 'auto', safeMode: false, guestSandbox: true };
+const DEFAULT_SETTINGS = { aiEndpoint: '', aiModel: '', aiSttEndpoint: '', aiSttModel: '', aiVoiceOut: false, adBlockExceptions: [], engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto', hardwareAcceleration: true, renderMode: 'auto', safeMode: false, guestSandbox: true };
 const ENGINES = ['byazen', 'duckduckgo', 'google', 'bing'];
 
 let bookmarks = [];
@@ -729,6 +744,93 @@ function showGoogleBlockCard(tab) {
   });
   const r = $('[data-gb="retry"]', ov);
   if (r) r.addEventListener('click', () => { hideWebError(tab); wvNavigate(tab, tab.url); });
+}
+
+/*
+ * A site that renders its own error screen is not a blank page — but from the
+ * outside it looks exactly like one, and the user cannot tell whether ByAzen
+ * broke something. YouTube's "Something went wrong. Refresh or try again later."
+ * is the usual suspect: the shell draws, the data requests do not. Say what is
+ * known (which requests were refused or blocked) and offer the levers we have.
+ */
+const SITE_ERROR_HOST = /(^|\.)youtube\.com$/i;
+
+function isSiteErrorHost(url) {
+  try { return SITE_ERROR_HOST.test(new URL(String(url || '')).hostname); } catch { return false; }
+}
+
+const SITE_ERROR_PROBE = `(() => {
+  try {
+    const text = (document.body && document.body.innerText || '').slice(0, 8000);
+    const patterns = [/Something went wrong/i, /Что-то пошло не так/i, /Что-то не так/i, /Ein Fehler ist aufgetreten/i, /Algo salió mal/i];
+    // A playing video is never this error: YouTube prints the same words inside
+    // some player toasts, and covering a working page would be worse than useless.
+    const playing = !!document.querySelector('video');
+    return { error: patterns.some((re) => re.test(text)) && !playing, length: text.length };
+  } catch (error) { return { error: false, length: 0 }; }
+})()`;
+
+async function watchSiteError(tab) {
+  if (!tab || !tab.wv || !isSiteErrorHost(tab.url)) return;
+  const signature = tab.url;
+  await new Promise((resolve) => setTimeout(resolve, 2200));
+  if (!tab.wv || tab.url !== signature) return;
+  let probe = null;
+  try { probe = await withTimeout(tab.wv.executeJavaScript(SITE_ERROR_PROBE, false), 4000, null); } catch { probe = null; }
+  if (!probe || !probe.error || probe.length < 200) return;
+  await showSiteErrorCard(tab);
+}
+
+async function showSiteErrorCard(tab) {
+  if (!tab || !tab.el) return;
+  let host = '';
+  try { host = new URL(tab.url).hostname; } catch { return; }
+  let failures = [];
+  try {
+    failures = (api && api.net && api.net.failures ? await api.net.failures({ host }) : []) || [];
+  } catch { failures = []; }
+  const evidence = failures.length
+    ? `${t('siteErrorRefused')}: ${failures.slice(0, 4).map((item) => `${item.path} → ${item.status}`).join(' · ')}`
+    : t('siteErrorNoFailures');
+  let ov = $('.web-error', tab.el);
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'web-error';
+    tab.el.appendChild(ov);
+  }
+  ov.innerHTML = `<div class="web-error-box">${I.globe}
+    <h2>${esc(t('siteErrorTitle'))}</h2>
+    <p class="web-error-desc">${esc(t('siteErrorWhat').replace('{host}', host))}</p>
+    <p class="web-error-desc">${esc(evidence)}</p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <button class="btn primary" data-se="reload">${I.reload} ${esc(t('reload'))}</button>
+      <button class="btn" data-se="unblock">${I.shield} ${esc(t('siteErrorUnblock'))}</button>
+      <button class="btn" data-se="ext">${I.external} ${esc(t('errOpenExt'))}</button>
+    </div></div>`;
+  ov.hidden = false;
+  const reload = $('[data-se="reload"]', ov);
+  if (reload) reload.addEventListener('click', () => { hideWebError(tab); wvNavigate(tab, tab.url); });
+  const unblock = $('[data-se="unblock"]', ov);
+  if (unblock) unblock.addEventListener('click', () => {
+    const root = host.replace(/^[a-z0-9-]+\.(?=[a-z0-9-]+\.[a-z]{2,}$)/i, '');
+    const list = new Set(Array.isArray(settings.adBlockExceptions) ? settings.adBlockExceptions : []);
+    list.add(root);
+    settings.adBlockExceptions = [...list];
+    save();
+    // Keep an already-open Settings page honest without a re-render.
+    const row = $('#adExceptionsRow');
+    const rowList = $('#adExceptionsList');
+    if (row) row.hidden = false;
+    if (rowList) rowList.textContent = settings.adBlockExceptions.join(', ');
+    hideWebError(tab);
+    wvNavigate(tab, tab.url);
+    toast(`${t('siteErrorUnblocked')}: ${root}`);
+  });
+  const ext = $('[data-se="ext"]', ov);
+  if (ext) ext.addEventListener('click', () => {
+    if (api && api.shell && api.shell.openExternal) api.shell.openExternal(tab.url);
+    else window.open(tab.url, '_blank', 'noopener');
+  });
 }
 
 function showWebError(tab, desc) {
@@ -1521,6 +1623,7 @@ function createWebviewElement(tab) {
     scheduleWebviewSize(tab);
     watchBlankPage(tab);
     if (isGoogleSignInRejection(tab.url)) showGoogleBlockCard(tab);
+    else watchSiteError(tab);
     setTimeout(() => verifyGuestViewport(tab), 1200); // the page has laid out by now
   });
   wv.addEventListener('did-stop-loading', () => { scheduleWebviewSize(tab); });
@@ -3091,6 +3194,8 @@ function renderSettingsPage(tab) {
     <div class="card">
       <div class="card-row"><div><div class="label">${t('sBlockAds')}</div><div class="hint">Built-in filter for known ad, analytics and mining hosts. Pages keep working — only those requests are dropped.</div></div>
         <button class="switch ${settings.blockAds !== false ? 'on' : ''}" id="setBlockAds" aria-label="Block ads and trackers"></button></div>
+      <div class="card-row" id="adExceptionsRow" ${(Array.isArray(settings.adBlockExceptions) && settings.adBlockExceptions.length) ? '' : 'hidden'}><div><div class="label">${t('sAdExceptions')}</div><div class="hint" id="adExceptionsList">${esc((Array.isArray(settings.adBlockExceptions) ? settings.adBlockExceptions : []).join(', '))}</div><div class="hint">${t('sAdExceptionsHint')}</div></div>
+        <button class="btn" id="clearAdExceptions">${t('sAdExceptionsClear')}</button></div>
       <div class="card-row"><div><div class="label">${t('sHttps')}</div><div class="hint">Refuses plain http:// pages (except localhost). Safer, but some old sites will not open.</div></div>
         <button class="switch ${settings.httpsOnly ? 'on' : ''}" id="setHttpsOnly" aria-label="HTTPS only"></button></div>
       <div class="card-row"><div><div class="label">${t('sTextOnly')}</div><div class="hint">Skips images, media and fonts — pages load fast and light. Great on slow connections.</div></div>
@@ -3184,6 +3289,14 @@ function renderSettingsPage(tab) {
   bindSwitch('#setHideTabs', 'hideTabs', () => { document.body.classList.toggle('tabs-hidden', !!settings.hideTabs); });
   bindSwitch('#setQuote', 'showQuote', refreshNewtabTabs);
   bindSwitch('#setBlockAds', 'blockAds');
+  const clearAdExceptions = $('#clearAdExceptions', tab.el);
+  if (clearAdExceptions) clearAdExceptions.addEventListener('click', () => {
+    settings.adBlockExceptions = [];
+    save();
+    const row = $('#adExceptionsRow', tab.el);
+    if (row) row.hidden = true;
+    toast(t('sAdExceptionsClear'));
+  });
   bindSwitch('#setHttpsOnly', 'httpsOnly');
   bindSwitch('#setTextOnly', 'textOnly');
   bindSwitch('#setDiscard', 'discardTabs');

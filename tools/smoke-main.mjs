@@ -36,12 +36,12 @@ if (!isChild) {
 }
 
 /* ------------------------------------------------------------------- electron stub */
-const state = { handlers: new Map(), switches: [], disabled: false, softwareRendering: false, windows: [] };
+const state = { net: {}, handlers: new Map(), switches: [], disabled: false, softwareRendering: false, windows: [] };
 
 const fakeSession = {
   // Mirrors Electron's own default: app token + Electron token + Chrome.
   setUserAgent(ua) { state.sessionUserAgent = ua; },
-  getUserAgent: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ByAzen/2.5.0 Chrome/156.0.8078.159 Electron/45.8.2 Safari/537.36',
+  getUserAgent: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ByAzen/2.5.1 Chrome/156.0.8078.159 Electron/45.8.2 Safari/537.36',
   setPermissionRequestHandler() {},
   setSpellCheckerLanguages() {},
   on() {},
@@ -49,7 +49,13 @@ const fakeSession = {
   clearCache: async () => {},
   clearAuthCache: async () => {},
   getCacheSize: async () => 0,
-  webRequest: { onBeforeRequest() {}, onBeforeSendHeaders() {} },
+  // Electron accepts both (handler) and (filter, handler).
+  webRequest: {
+    onBeforeRequest(...args) { state.net.beforeRequest = args.pop(); },
+    onBeforeSendHeaders(...args) { state.net.beforeSendHeaders = args.pop(); },
+    onCompleted(...args) { state.net.completed = args.pop(); },
+    onErrorOccurred(...args) { state.net.errorOccurred = args.pop(); },
+  },
 };
 
 // 'uniform' — a dead surface; 'lecture' — mostly white with a little text;
@@ -327,7 +333,7 @@ check('app:render-info reports the graphics mode', () => {
 });
 
 check('every graphics IPC channel is registered', () => {
-  for (const channel of ['app:relaunch', 'page:report-blank', 'page:paint-check', 'app:diagnostics', 'app:copy-diagnostics', 'app:render-info', 'extensions:disable-all']) {
+  for (const channel of ['app:relaunch', 'page:report-blank', 'page:paint-check', 'app:diagnostics', 'app:copy-diagnostics', 'app:render-info', 'extensions:disable-all', 'net:failures', 'ai:detect']) {
     if (typeof state.handlers.get(channel) !== 'function') throw new Error(`missing ${channel}`);
   }
 });
@@ -350,6 +356,64 @@ if (diagnostics) {
     if (!report.includes('extensions (')) throw new Error('no extension list');
     if (!report.includes('tab engine:')) throw new Error('no tab engine line');
     if (!report.includes('pages:')) throw new Error('no page sandbox line');
+    if (!report.includes('identity:')) throw new Error('no identity line');
+    if (!report.includes('ad blocking:')) throw new Error('no ad blocking line');
+    if (!report.includes('refused or blocked requests')) throw new Error('no request failures line');
+  });
+
+  check('YouTube requests carry the honest Electron UA', () => {
+    const handler = state.net.beforeSendHeaders;
+    if (typeof handler !== 'function') throw new Error('no header filter registered');
+    let headers = null;
+    handler({ url: 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false', requestHeaders: {} }, (value) => { headers = value.requestHeaders; });
+    const agent = headers && headers['User-Agent'];
+    if (!agent) throw new Error('no user agent set for youtube');
+    if (!/Electron\//.test(agent)) throw new Error(`not Electron's own: ${agent}`);
+    if (/ByAzen\//.test(agent)) throw new Error(`still carries the app token: ${agent}`);
+  });
+
+  check('ordinary sites keep the Chrome UA', () => {
+    let headers = null;
+    state.net.beforeSendHeaders({ url: 'https://example.test/page', requestHeaders: {} }, (value) => { headers = value.requestHeaders; });
+    const agent = headers && headers['User-Agent'];
+    if (agent && /Electron\//.test(agent)) throw new Error(`Electron UA leaked to a normal site: ${agent}`);
+  });
+
+  check('a known ad host is dropped', () => {
+    const handler = state.net.beforeRequest;
+    if (typeof handler !== 'function') throw new Error('no request filter registered');
+    let result = null;
+    handler({ url: 'https://ad.doubleclick.net/pixel.js', resourceType: 'script', webContentsId: 1 }, (value) => { result = value; });
+    if (!result || result.cancel !== true) throw new Error(JSON.stringify(result));
+  });
+
+  check('ordinary requests are not touched', () => {
+    let result = null;
+    state.net.beforeRequest({ url: 'https://www.youtube.com/watch?v=1', resourceType: 'mainFrame', webContentsId: 1 }, (value) => { result = value; });
+    if (!result || result.cancel === true) throw new Error(JSON.stringify(result));
+  });
+
+  check('an exception lets the page keep its own requests', () => {
+    const write = state.handlers.get('state:write');
+    if (typeof write !== 'function') throw new Error('no state:write handler');
+    const event = { sender: { session: fakeSession } }; // the app's own session, not a guest
+    write(event, { settings: { blockAds: true, adBlockExceptions: ['youtube.com'] } });
+    let result = null;
+    state.net.beforeRequest(
+      { url: 'https://ad.doubleclick.net/pixel.js', resourceType: 'script', referrer: 'https://www.youtube.com/watch?v=1' },
+      (value) => { result = value; },
+    );
+    if (!result || result.cancel === true) throw new Error(`still blocked: ${JSON.stringify(result)}`);
+    write(event, { settings: { blockAds: true, adBlockExceptions: [] } });
+  });
+
+  check('a page without an exception is still filtered', () => {
+    let result = null;
+    state.net.beforeRequest(
+      { url: 'https://ad.doubleclick.net/pixel.js', resourceType: 'script', referrer: 'https://example.test/' },
+      (value) => { result = value; },
+    );
+    if (!result || result.cancel !== true) throw new Error(JSON.stringify(result));
   });
 
   if (uiHealth) {

@@ -302,6 +302,9 @@ function diagnosticsReport() {
     `renderMode: ${renderMode} · software rendering: ${softwareRendering} · safe mode: ${safeMode} · GPU crashes: ${gpuCrashes}`,
     `pages: ${guestUnsandboxed() ? 'no Chromium sandbox' : 'sandboxed'} · guest background throttling: off`,
     `user agent: ${chromeAgent || '(default)'}${googleAgent ? ` · google sign-in: ${googleAgent}` : ''}`,
+    `identity: Electron UA on Google-owned sites (google.com, youtube.com, youtu.be) · Chrome UA everywhere else${googleAgent ? '' : ' (not switched yet)'}`,
+    `ad blocking: ${netSettings.blockAds ? 'on' : 'off'}${netSettings.adBlockExceptions.length ? ` · exceptions: ${netSettings.adBlockExceptions.join(', ')}` : ' · no exceptions'}`,
+    `refused or blocked requests (last): ${netFailures.length ? netFailures.slice(0, 12).map((item) => `${item.host}${item.path} → ${item.status}${item.by ? ` (${item.by})` : ''}`).join(' · ') : 'none'}`,
     `tab engine: ${uiHealth.engine} · UI ${uiHealth.fps} fps · document ${uiHealth.visibility} · window ${uiHealth.windowVisible ? 'visible' : 'hidden'}${uiHealth.at ? ` (reported ${uiHealth.at})` : ' (renderer never reported)'}`,
     `webview probe: ${uiHealth.probe || 'not reported'}, webviewTag requested: true`,
     `page surface size: ${uiHealth.surface || 'no webview on screen'}`,
@@ -543,10 +546,56 @@ const AD_DOMAINS = [
   'coinhive.com', 'coinimp.com', 'cryptoloot.pro', 'minero.cc', 'webmine.cz',
   'adshopper.com', 'adtrackers.com', 'trackersim.com',
 ];
-let netSettings = { blockAds: true, httpsOnly: false, textOnly: false, downloadOrganize: false, downloadTemplate: '{name}' };
+let netSettings = { blockAds: true, httpsOnly: false, textOnly: false, downloadOrganize: false, downloadTemplate: '{name}', adBlockExceptions: [] };
+
+/*
+ * A site that draws its own error ("Something went wrong") is impossible to
+ * diagnose from a screenshot — was a request blocked, refused, or did the site's
+ * own script give up? Keep the last failed/blocked requests so the report and the
+ * error card can say which.
+ */
+const netFailures = [];
+function noteNetFailure(entry) {
+  const dup = netFailures.slice(0, 12).some((item) => item.host === entry.host && item.path === entry.path && item.status === entry.status);
+  if (dup) return;
+  netFailures.unshift({ at: new Date().toISOString().slice(11, 19), ...entry });
+  if (netFailures.length > 60) netFailures.length = 60;
+}
+function failuresForHost(host) {
+  const needle = String(host || '').toLowerCase();
+  if (!needle) return [];
+  return netFailures.filter((item) => item.host && (item.host === needle || item.host.endsWith(`.${needle}`) || needle.endsWith(`.${item.host}`)));
+}
 
 function hostMatches(host, list) {
   return list.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+/** Which page asked for this request — the guest's URL, or the referrer as a fallback. */
+function pageHostFor(details) {
+  try {
+    if (details && details.webContentsId) {
+      const contents = webContents.fromId(details.webContentsId);
+      if (contents && !contents.isDestroyed()) {
+        const fromContents = new URL(contents.getURL()).hostname;
+        if (fromContents) return fromContents;
+      }
+    }
+  } catch { /* contents gone mid-request */ }
+  try {
+    if (details && details.referrer) return new URL(details.referrer).hostname;
+  } catch { /* not a URL */ }
+  return '';
+}
+
+/** `/youtubei/v1/browse?prettyPrint=false` → `/youtubei/v1/browse` — readable in a report. */
+function shortPath(url) {
+  try {
+    const parsed = new URL(String(url));
+    return parsed.pathname.slice(0, 120) || '/';
+  } catch {
+    return '';
+  }
 }
 
 let lastNetSig = '';
@@ -558,6 +607,10 @@ function applyNetworkSettings() {
     textOnly: !!s.textOnly,
     downloadOrganize: !!s.downloadOrganize,
     downloadTemplate: String(s.downloadTemplate || '{name}'),
+    adBlockExceptions: (Array.isArray(s.adBlockExceptions) ? s.adBlockExceptions : [])
+      .map((item) => String(item || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''))
+      .filter(Boolean)
+      .slice(0, 50),
   };
   // state:write fires often (history/bookmarks) — only re-register the
   // request filter when a network-relevant setting actually changed.
@@ -570,8 +623,31 @@ function applyNetworkSettings() {
       try { host = new URL(details.url).hostname; } catch {}
       if (netSettings.textOnly && ['image', 'media', 'font'].includes(details.resourceType)) return cb({ cancel: true });
       if (netSettings.httpsOnly && details.url.startsWith('http://') && !/(^localhost$|^127\.|^\[::1\]$)/.test(host)) return cb({ cancel: true });
-      if (netSettings.blockAds && host && hostMatches(host, AD_DOMAINS)) return cb({ cancel: true });
+      // An exception means "this site's own requests are not filtered", so the
+      // page that asked matters, not only the host of the request itself.
+      const pageHost = netSettings.adBlockExceptions.length ? pageHostFor(details) : '';
+      const excepted = (host && hostMatches(host, netSettings.adBlockExceptions))
+        || (pageHost && hostMatches(pageHost, netSettings.adBlockExceptions));
+      if (netSettings.blockAds && host && !excepted && hostMatches(host, AD_DOMAINS)) {
+        noteNetFailure({ host, path: shortPath(details.url), status: 'blocked', type: details.resourceType || '', by: 'adblock' });
+        return cb({ cancel: true });
+      }
       return cb({});
+    });
+    // Refused and failed requests: the evidence for a site that draws its own
+    // error page instead of a blank one.
+    session.defaultSession.webRequest.onCompleted({ urls: ['http://*/*', 'https://*/*'] }, (details) => {
+      if (!details.statusCode || details.statusCode < 400) return;
+      if (!['mainFrame', 'subFrame', 'xhr', 'fetch', 'script'].includes(details.resourceType)) return;
+      let host = '';
+      try { host = new URL(details.url).hostname; } catch { return; }
+      noteNetFailure({ host, path: shortPath(details.url), status: details.statusCode, type: details.resourceType || '' });
+    });
+    session.defaultSession.webRequest.onErrorOccurred({ urls: ['http://*/*', 'https://*/*'] }, (details) => {
+      if (!details.error || details.error === 'net::ERR_ABORTED') return;
+      let host = '';
+      try { host = new URL(details.url).hostname; } catch { return; }
+      noteNetFailure({ host, path: shortPath(details.url), status: details.error, type: details.resourceType || '' });
     });
   } catch {
     /* webRequest unavailable — browsing continues unfiltered */
@@ -591,10 +667,17 @@ function applyNetworkSettings() {
  * measurements across Electron browsers in late 2026 all point the same way:
  * the Chrome-shaped UA is rejected, an honest Chromium/Electron UA passes.
  */
-const GOOGLE_AUTH_HOST = /^(accounts\.google\.com|accounts\.youtube\.com)$/i;
-const isGoogleAuthUrl = (url) => {
-  try { return GOOGLE_AUTH_HOST.test(new URL(String(url)).hostname); } catch { return false; }
+// Google's risk check is not limited to the sign-in pages: youtube.com runs the
+// same client checks on the page and on every /youtubei request, and a UA that is
+// byte-shaped like Chrome while client hints still say Electron is exactly what
+// it scores as "fake Chrome" (measured for sign-in in 2.4.12, and the YouTube
+// "Something went wrong" screen is the same client, same check). So the honest
+// Electron UA covers Google-owned sites, and plain Chrome covers the rest.
+const GOOGLE_IDENTITY_HOST = /(^|\.)(google\.com|youtube\.com|youtu\.be)$/i;
+const isGoogleIdentityUrl = (url) => {
+  try { return GOOGLE_IDENTITY_HOST.test(new URL(String(url)).hostname); } catch { return false; }
 };
+const isGoogleAuthUrl = isGoogleIdentityUrl;
 let nativeAgent = '';       // Electron's own UA, untouched
 let googleAgent = '';       // the same, minus our product token
 let chromeAgent = '';       // plain Chrome-shaped UA for everything else
@@ -1562,6 +1645,14 @@ function registerIpc() {
   });
 
   ipcMain.handle('ai:endpoints', () => ({ chat: AI.KNOWN_ENDPOINTS, stt: AI.KNOWN_STT }));
+
+  // What failed for one host: a site that prints "Something went wrong" can then
+  // be explained with its own request list instead of a guess.
+  ipcMain.handle('net:failures', (event, payload = {}) => {
+    if (isGuestSender(event)) return [];
+    const host = String((payload && payload.host) || '').toLowerCase();
+    return failuresForHost(host).slice(0, 12);
+  });
 
   ipcMain.handle('app:render-info', () => {
     let gpu = {};

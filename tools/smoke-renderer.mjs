@@ -461,6 +461,52 @@ check('the page really moved, not just the chat log', () => {
   if (!/youtube\.example/.test(String(aiTabsAfter))) throw new Error(String(aiTabsAfter));
 });
 
+/* -------------------------- a site that draws its own error (YouTube) --------- */
+check('only YouTube hosts get the error-screen probe', () => {
+  const yes = ['https://www.youtube.com/watch?v=1', 'https://m.youtube.com/', 'https://youtube.com/feed/subscriptions'];
+  const no = ['https://notyoutube.com/', 'https://youtube.com.evil.test/', 'https://www.google.com/', 'not a url'];
+  for (const url of yes) if (!window.isSiteErrorHost(url)) throw new Error(`missed ${url}`);
+  for (const url of no) if (window.isSiteErrorHost(url)) throw new Error(`wrongly matched ${url}`);
+});
+
+click('#sideSettings');
+await wait(80);
+
+const siteTabEl = window.document.createElement('div');
+siteTabEl.className = 'tab-view';
+window.document.querySelector('#views').appendChild(siteTabEl);
+const siteTab = { el: siteTabEl, url: 'https://www.youtube.com/watch?v=abc', wv: null };
+await window.showSiteErrorCard(siteTab).catch(() => {});
+
+check('the site error card says the site drew it, not ByAzen', () => {
+  const card = siteTabEl.querySelector('.web-error');
+  if (!card || card.hidden) throw new Error('no card');
+  const text = card.textContent || '';
+  if (!/youtube\.com/i.test(text)) throw new Error(text);
+  if (!/no refused|отказов нет|keine abgelehnten|refused or blocked|отклонённые/i.test(text)) throw new Error(text);
+});
+
+check('the card offers reload, unblock and the system browser', () => {
+  const actions = [...siteTabEl.querySelectorAll('.web-error [data-se]')].map((el) => el.dataset.se);
+  for (const wanted of ['reload', 'unblock', 'ext']) if (!actions.includes(wanted)) throw new Error(actions.join(','));
+});
+
+const unblockButton = siteTabEl.querySelector('.web-error [data-se="unblock"]');
+unblockButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+await wait(60);
+
+check('unblocking adds the site to the ad-block exceptions', () => {
+  const row = window.document.querySelector('#adExceptionsRow');
+  const list = window.document.querySelector('#adExceptionsList');
+  if (!row || row.hidden) throw new Error('settings row stayed hidden');
+  if (!list || !/youtube\.com/.test(list.textContent)) throw new Error(list ? list.textContent : 'no list');
+});
+
+check('the exception survives into saved settings', () => {
+  const saved = state.settings || {};
+  if (!Array.isArray(saved.adBlockExceptions) || !saved.adBlockExceptions.includes('youtube.com')) throw new Error(JSON.stringify(saved.adBlockExceptions));
+});
+
 const failed = checks.filter((line) => line.startsWith('FAIL'));
 console.log(checks.join('\n'));
 if (errors.length) {
