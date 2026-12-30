@@ -118,6 +118,12 @@ const STR = {
     blankTitle: 'The page rendered empty', blankHint: 'The site loaded, but the engine drew nothing — usually a graphics hiccup, a crashed page process, or a filter blocking its resources. Reload first, and if it keeps happening restart ByAzen without hardware acceleration.',
     blankTextOnly: 'Turn off text-only mode', safeRestart: 'Restart without acceleration',
     gpuRecovered: 'Graphics restarted — repairing the page', rendererRecovered: 'Page crashed — reloaded automatically',
+    sRenderMode: 'Graphics mode', sRenderModeHint: 'Auto is fastest. Compatibility keeps the GPU but composites on the CPU — that is what fixes white/black pages on most Windows machines. Software rendering uses no GPU at all and is the slowest, but always draws.',
+    rmAuto: 'Auto (hardware)', rmCompat: 'Compatibility (older GPU)', rmSoftware: 'Software rendering',
+    sSafeMode: 'Safe mode', sSafeModeHint: 'Starts ByAzen without extensions and userscripts — use it when every page is blank and graphics changes did not help. Settings are kept; turn it off to bring them back.',
+    copyReport: 'Copy diagnostics', reportCopied: 'Diagnostics copied to clipboard', copyFailed: 'Could not copy',
+    compatRestart: 'Compatibility mode',
+    reportFile: 'Report file',
   },
   ru: {
     back: 'Назад', forward: 'Вперёд', reload: 'Обновить', home: 'Домой', newTab: 'Новая вкладка',
@@ -166,6 +172,12 @@ const STR = {
     blankTitle: 'Страница отрисовалась пустой', blankHint: 'Сайт загрузился, но движок ничего не нарисовал — обычно это сбой графики, упавший процесс страницы или фильтр, который режет ресурсы сайта. Сначала обновите страницу; если повторяется — перезапустите ByAzen без аппаратного ускорения.',
     blankTextOnly: 'Выключить режим «только текст»', safeRestart: 'Перезапустить без ускорения',
     gpuRecovered: 'Графика перезапустилась — восстанавливаю страницу', rendererRecovered: 'Страница упала — перезагружена автоматически',
+    sRenderMode: 'Режим графики', sRenderModeHint: 'Авто — самый быстрый. Совместимость оставляет растеризацию на видеокарте, но собирает кадр на процессоре — именно это лечит белые и чёрные страницы на большинстве Windows-машин. Software-рендеринг вообще не использует видеокарту: самый медленный, но рисует всегда.',
+    rmAuto: 'Авто (видеокарта)', rmCompat: 'Совместимость (старая видеокарта)', rmSoftware: 'Software-рендеринг',
+    sSafeMode: 'Безопасный режим', sSafeModeHint: 'Запускает ByAzen без расширений и юзерскриптов — для случая, когда все страницы пустые и смена режима графики не помогла. Настройки сохраняются, выключите тумблер, чтобы вернуть всё обратно.',
+    copyReport: 'Скопировать диагностику', reportCopied: 'Диагностика скопирована в буфер', copyFailed: 'Не удалось скопировать',
+    compatRestart: 'Режим совместимости',
+    reportFile: 'Файл отчёта',
   },
   de: {
     back: 'Zurück', forward: 'Vorwärts', reload: 'Neu laden', home: 'Start', newTab: 'Neuer Tab',
@@ -214,6 +226,12 @@ const STR = {
     blankTitle: 'Die Seite blieb leer', blankHint: 'Die Seite wurde geladen, aber die Engine hat nichts gezeichnet — meist ein Grafikfehler, ein abgestürzter Seitenprozess oder ein Filter, der Ressourcen blockiert. Erst neu laden; wenn es bleibt, ByAzen ohne Hardwarebeschleunigung neu starten.',
     blankTextOnly: 'Nur-Text-Modus ausschalten', safeRestart: 'Ohne Beschleunigung neu starten',
     gpuRecovered: 'Grafik neu gestartet — Seite wird repariert', rendererRecovered: 'Seite abgestürzt — automatisch neu geladen',
+    sRenderMode: 'Grafikmodus', sRenderModeHint: 'Auto ist am schnellsten. Kompatibilität lässt die GPU rastern, setzt das Bild aber auf der CPU zusammen — das behebt weiße/schwarze Seiten auf den meisten Windows-Rechnern. Software-Rendering nutzt keine GPU: am langsamsten, zeichnet aber immer.',
+    rmAuto: 'Auto (Hardware)', rmCompat: 'Kompatibilität (ältere GPU)', rmSoftware: 'Software-Rendering',
+    sSafeMode: 'Abgesicherter Modus', sSafeModeHint: 'Startet ByAzen ohne Erweiterungen und Userscripts — für den Fall, dass alle Seiten leer bleiben. Die Einstellungen bleiben erhalten.',
+    copyReport: 'Diagnose kopieren', reportCopied: 'Diagnose in die Zwischenablage kopiert', copyFailed: 'Kopieren fehlgeschlagen',
+    compatRestart: 'Kompatibilitätsmodus',
+    reportFile: 'Berichtsdatei',
   },
 };
 function curLang() {
@@ -242,7 +260,7 @@ function applyStaticI18n() {
   document.documentElement.lang = curLang();
 }
 
-const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto', hardwareAcceleration: true };
+const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto', hardwareAcceleration: true, renderMode: 'auto', safeMode: false };
 const ENGINES = ['byazen', 'duckduckgo', 'google', 'bing'];
 
 let bookmarks = [];
@@ -664,6 +682,8 @@ function nudgeWebview(tab) {
 
 function showBlankPage(tab) {
   if (!tab || !tab.el) return;
+  // Let the main process count how many different sites failed to paint.
+  try { if (api && api.page && api.page.reportBlank) api.page.reportBlank(tab.url); } catch { /* best-effort */ }
   let ov = $('.web-error', tab.el);
   if (!ov) {
     ov = document.createElement('div');
@@ -674,6 +694,7 @@ function showBlankPage(tab) {
   ov.innerHTML = `<div class="web-error-box">${I.globe}<h2>${esc(t('blankTitle'))}</h2><p class="web-error-desc">${esc(t('blankHint'))}</p>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
       <button class="btn primary" data-wb="reload">${I.reload} ${esc(t('reload'))}</button>
+      <button class="btn" data-wb="compat">${esc(t('compatRestart'))}</button>
       <button class="btn" data-wb="safe">${esc(t('safeRestart'))}</button>
       ${textOnly ? `<button class="btn" data-wb="text">${esc(t('blankTextOnly'))}</button>` : ''}
       <button class="btn" data-wb="ext">${I.external} ${esc(t('errOpenExt'))}</button>
@@ -681,8 +702,12 @@ function showBlankPage(tab) {
   ov.hidden = false;
   const bind = (name, handler) => { const b = $(`[data-wb="${name}"]`, ov); if (b) b.addEventListener('click', handler); };
   bind('reload', () => { hideWebError(tab); tab._blankRetried = true; try { tab.wv.reload(); } catch {} });
+  bind('compat', () => {
+    if (api && api.app && api.app.relaunch) { save(); api.app.relaunch({ renderMode: 'compat' }); }
+    else toast(t('compatRestart'));
+  });
   bind('safe', () => {
-    if (api && api.app && api.app.relaunch) { save(); api.app.relaunch('software'); }
+    if (api && api.app && api.app.relaunch) { save(); api.app.relaunch({ renderMode: 'software' }); }
     else toast(t('safeRestart'));
   });
   bind('text', () => { settings.textOnly = false; save(); hideWebError(tab); try { tab.wv.reload(); } catch {} toast(t('blankTextOnly')); });
@@ -2506,10 +2531,16 @@ function renderSettingsPage(tab) {
     </div>
     <div class="section-title">${t('sRendering')}</div>
     <div class="card">
-      <div class="card-row"><div><div class="label">${t('sHwAccel')}</div><div class="hint">${t('sHwAccelHint')}</div></div>
-        <button class="switch ${settings.hardwareAcceleration === false ? '' : 'on'}" id="setHwAccel" aria-label="${t('sHwAccel')}"></button></div>
+      <div class="card-row"><div><div class="label">${t('sRenderMode')}</div><div class="hint">${t('sRenderModeHint')}</div></div>
+        <select class="select" id="setRenderMode">
+          <option value="auto" ${(settings.renderMode || 'auto') === 'auto' ? 'selected' : ''}>${t('rmAuto')}</option>
+          <option value="compat" ${settings.renderMode === 'compat' ? 'selected' : ''}>${t('rmCompat')}</option>
+          <option value="software" ${settings.renderMode === 'software' ? 'selected' : ''}>${t('rmSoftware')}</option>
+        </select></div>
+      <div class="card-row"><div><div class="label">${t('sSafeMode')}</div><div class="hint">${t('sSafeModeHint')}</div></div>
+        <button class="switch ${settings.safeMode ? 'on' : ''}" id="setSafeMode" aria-label="${t('sSafeMode')}"></button></div>
       <div class="card-row"><div><div class="label">${t('sRenderInfo')}</div><div class="hint" id="renderHint">${t('sRenderHint')}</div></div>
-        <button class="btn" id="restartApp">${I.reload} ${t('restartNow')}</button></div>
+        <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" id="copyReport">${t('copyReport')}</button><button class="btn" id="reportFile">${t('reportFile')}</button><button class="btn primary" id="restartApp">${I.reload} ${t('restartNow')}</button></span></div>
     </div>
     <div class="section-title">About</div>
     <div class="card">
@@ -2540,26 +2571,50 @@ function renderSettingsPage(tab) {
   bindSwitch('#setDiscard', 'discardTabs');
   bindSwitch('#setDlOrganize', 'downloadOrganize');
   bindSwitch('#setUserscripts', 'userscripts');
-  const hwSwitch = $('#setHwAccel', tab.el);
-  if (hwSwitch) hwSwitch.addEventListener('click', () => {
-    const on = settings.hardwareAcceleration === false; // the switch is "off" while software rendering is on
-    settings.hardwareAcceleration = on;
+  const renderSel = $('#setRenderMode', tab.el);
+  if (renderSel) {
+    renderSel.value = settings.renderMode || 'auto';
+    renderSel.addEventListener('change', () => {
+      settings.renderMode = renderSel.value;
+      settings.hardwareAcceleration = renderSel.value !== 'software';
+      save();
+      toast(t('restartNeeded'));
+    });
+  }
+  const safeSwitch = $('#setSafeMode', tab.el);
+  if (safeSwitch) safeSwitch.addEventListener('click', () => {
+    settings.safeMode = !settings.safeMode;
     save();
-    hwSwitch.classList.toggle('on', on);
+    safeSwitch.classList.toggle('on', !!settings.safeMode);
     toast(t('restartNeeded'));
   });
   const restartBtn = $('#restartApp', tab.el);
   if (restartBtn) restartBtn.addEventListener('click', () => {
     save();
-    if (api && api.app && api.app.relaunch) api.app.relaunch(settings.hardwareAcceleration === false ? 'software' : 'hardware');
-    else toast(t('restartNow'));
+    if (api && api.app && api.app.relaunch) {
+      api.app.relaunch({ renderMode: settings.renderMode || 'auto', safeMode: !!settings.safeMode });
+    } else toast(t('restartNow'));
+  });
+  const copyBtn = $('#copyReport', tab.el);
+  if (copyBtn) copyBtn.addEventListener('click', async () => {
+    if (!api || !api.app || !api.app.copyDiagnostics) { toast(t('copyFailed')); return; }
+    const ok = await api.app.copyDiagnostics().catch(() => false);
+    toast(ok ? t('reportCopied') : t('copyFailed'));
+  });
+  const reportFileBtn = $('#reportFile', tab.el);
+  if (reportFileBtn) reportFileBtn.addEventListener('click', async () => {
+    if (!api || !api.app || !api.app.diagnosticsFile) { toast(t('copyFailed')); return; }
+    const file = await api.app.diagnosticsFile().catch(() => '');
+    toast(file ? `${t('reportFile')}: ${file}` : t('copyFailed'));
   });
   const renderHint = $('#renderHint', tab.el);
   if (renderHint && api && api.app && api.app.renderInfo) {
     api.app.renderInfo().then((info) => {
       if (!info || !renderHint.isConnected) return;
       const compositing = (info.gpu && info.gpu.gpu_compositing) || '';
-      const parts = [`Chromium ${info.chrome || '?'}`, info.softwareRendering ? t('sHwAccel') + ': off' : t('sHwAccel') + ': on'];
+      const mode = info.renderMode || 'auto';
+      const parts = [`Chromium ${info.chrome || '?'}`, `${t('sRenderMode')}: ${mode}`];
+      if (info.safeMode) parts.push(t('sSafeMode'));
       if (compositing) parts.push(`compositing: ${compositing}`);
       renderHint.textContent = `${t('sRenderHint')} ${parts.join(' · ')}`;
     }).catch(() => {});

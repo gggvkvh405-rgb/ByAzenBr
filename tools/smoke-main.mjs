@@ -2,32 +2,74 @@
  * Smoke test for the ByAzen main process without a real Electron binary.
  *
  * Intercepts require('electron') with a tiny in-memory stub (no files touched),
- * loads src/main/main.js, runs the startup sequence and then exercises the
- * "did this page actually paint anything?" check with synthetic frames.
+ * loads src/main/main.js once per graphics mode and checks the boot switches,
+ * the IPC surface and the "did this page actually paint anything?" logic.
  *
- *   node tools/smoke-main.mjs
+ *   node tools/smoke-main.mjs            # runs all three graphics modes
+ *   node tools/smoke-main.mjs --child --render=compat   # internal
  */
-import path from 'node:path';
-import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import Module, { createRequire } from 'node:module';
 
 const root = path.join(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
+const isChild = process.argv.includes('--child');
+const renderArg = (process.argv.find((arg) => arg.startsWith('--render=')) || '--render=auto').split('=')[1];
 
-// The state file the app reads before the GPU process starts. Written here with
-// hardware acceleration switched off, so the boot path can be verified.
-const userData = path.join(os.tmpdir(), 'byazen-smoke-profile');
-fs.rmSync(userData, { recursive: true, force: true });
-fs.mkdirSync(userData, { recursive: true });
-fs.writeFileSync(
-  path.join(userData, 'byazen-state.json'),
-  JSON.stringify({ state: { settings: { hardwareAcceleration: false } } }),
-);
+/* ------------------------------------------------ parent: run every graphics mode */
+if (!isChild) {
+  let failures = 0;
+  for (const mode of ['auto', 'compat', 'software']) {
+    const result = await new Promise((resolve) => {
+      const child = spawn(process.execPath, [import.meta.filename, '--child', `--render=${mode}`], { stdio: 'inherit' });
+      child.on('exit', (code) => resolve(code === 0));
+    });
+    if (!result) failures += 1;
+    console.log(`— ${mode}: ${result ? 'ok' : 'FAILED'}\n`);
+  }
+  console.log(failures ? `✗ ${failures} graphics mode(s) failed` : '✓ all graphics modes passed');
+  process.exit(failures ? 1 : 0);
+}
 
-/* ------------------------------------------------------------ electron stub */
-const state = { handlers: new Map(), windows: [], gpu: {} };
+/* ------------------------------------------------------------------- electron stub */
+const state = { handlers: new Map(), switches: [], disabled: false, softwareRendering: false, windows: [] };
+
+const fakeSession = {
+  setUserAgent() {},
+  getUserAgent: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36 Electron/45.0.0',
+  setPermissionRequestHandler() {},
+  setSpellCheckerLanguages() {},
+  on() {},
+  clearStorageData: async () => {},
+  clearCache: async () => {},
+  clearAuthCache: async () => {},
+  getCacheSize: async () => 0,
+  webRequest: { onBeforeRequest() {}, onBeforeSendHeaders() {} },
+};
+
+// 'uniform' — a dead surface; 'lecture' — mostly white with a little text;
+// 'varied' — a normal painted page.
+let currentFrame = { width: 200, height: 120, kind: 'uniform' };
+function fakeFrame() {
+  const { width, height, kind } = currentFrame;
+  const bitmap = Buffer.alloc(width * height * 4);
+  const textPixels = Math.round(width * height * 0.004); // ~0.4% of the frame
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = y * width + x;
+      const i = index * 4;
+      let value = 8;
+      if (kind === 'varied') value = (x * 7 + y * 13) % 256;
+      else if (kind === 'lecture') value = index < textPixels ? 240 : 252;
+      bitmap[i] = value; bitmap[i + 1] = value; bitmap[i + 2] = value; bitmap[i + 3] = 255;
+    }
+  }
+  return { width, height, bitmap };
+}
 
 class FakeWebContents extends EventEmitter {
   constructor() {
@@ -36,11 +78,11 @@ class FakeWebContents extends EventEmitter {
     this.hostWebContents = null;
     this.session = fakeSession;
     this.navigationHistory = { canGoBack: () => false, canGoForward: () => false };
+    this.url = 'file:///byazen/src/renderer/index.html';
   }
   getType() { return 'window'; }
-  getURL() { return 'file:///byazen/src/renderer/index.html'; }
+  getURL() { return this.url; }
   send() {}
-  once(event, cb) { super.once(event, cb); return this; }
   setWindowOpenHandler() {}
   openDevTools() {}
   toggleDevTools() {}
@@ -86,66 +128,29 @@ class FakeBrowserWindow extends EventEmitter {
   close() {}
 }
 
-const fakeSession = {
-  setUserAgent() {},
-  getUserAgent() { return 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36 Electron/45.0.0'; },
-  setPermissionRequestHandler() {},
-  setSpellCheckerLanguages() {},
-  on() {},
-  clearStorageData: async () => {},
-  clearCache: async () => {},
-  clearAuthCache: async () => {},
-  getCacheSize: async () => 0,
-  webRequest: { onBeforeRequest() {}, onBeforeSendHeaders() {} },
-};
-
-/* A frame the paint check should classify: uniform (blank) or varied (painted). */
-// 'uniform' — a dead surface; 'lecture' — mostly white with a little text;
-// 'varied' — a normal painted page.
-let currentFrame = { width: 200, height: 120, kind: 'uniform' };
-function fakeFrame() {
-  const { width, height, kind } = currentFrame;
-  const bitmap = Buffer.alloc(width * height * 4);
-  const textPixels = Math.round(width * height * 0.004); // ~0.4% of the frame
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const index = y * width + x;
-      const i = index * 4;
-      let value = 8;
-      if (kind === 'varied') value = (x * 7 + y * 13) % 256;
-      else if (kind === 'lecture') value = index < textPixels ? 240 : 252;
-      bitmap[i] = value; bitmap[i + 1] = value; bitmap[i + 2] = value; bitmap[i + 3] = 255;
-    }
-  }
-  return { width, height, bitmap };
-}
-
 const electron = {
   app: Object.assign(new EventEmitter(), {
     setName() {},
     setAppUserModelId() {},
     getPath: (name) => (name === 'downloads' ? os.tmpdir() : userData),
-    getVersion: () => '2.4.4',
+    getVersion: () => '2.4.5',
     getLocale: () => 'ru',
-    getGPUFeatureStatus: () => state.gpu,
+    getGPUFeatureStatus: () => ({ gpu_compositing: mode === 'auto' ? 'enabled' : 'disabled_software', webgl: 'enabled' }),
     getAppMetrics: () => [],
     isPackaged: false,
     requestSingleInstanceLock: () => true,
-    disableHardwareAcceleration() { state.softwareRendering = true; },
+    disableHardwareAcceleration() { state.softwareRendering = true; state.disabled = true; },
     relaunch() {},
     exit() {},
     quit() {},
     whenReady: () => Promise.resolve(),
-    commandLine: { appendSwitch() {} },
+    commandLine: { appendSwitch: (name, value) => state.switches.push([name, value]) },
   }),
   BrowserWindow: FakeBrowserWindow,
   Menu: { setApplicationMenu() {}, buildFromTemplate: () => ({ popup() {} }) },
-  clipboard: { writeText() {}, write() {}, writeImage() {}, readImage: () => null },
+  clipboard: { writeText: (text) => { state.clipboard = text; }, write() {}, writeImage() {}, readImage: () => null },
   dialog: { showMessageBox: async () => ({ response: 1 }), showOpenDialog: async () => ({ canceled: true, filePaths: [] }) },
-  ipcMain: {
-    handle(channel, fn) { state.handlers.set(channel, fn); },
-    on() {},
-  },
+  ipcMain: { handle(channel, fn) { state.handlers.set(channel, fn); }, on() {} },
   nativeImage: {
     createFromPath: () => ({ isEmpty: () => true }),
     createFromBuffer: () => ({ isEmpty: () => true, getSize: () => ({ width: 0, height: 0 }), toBitmap: () => Buffer.alloc(0) }),
@@ -153,10 +158,17 @@ const electron = {
   session: { defaultSession: fakeSession, fromPartition: () => fakeSession },
   shell: { openExternal() {} },
   net: { request: () => ({ on() {}, end() {} }) },
-  webContents: { fromId: (id) => (id === 4242 ? { id, hostWebContents: null, isDestroyed: () => false, capturePage: async () => {
-    const frame = fakeFrame();
-    return { isEmpty: () => false, getSize: () => ({ width: frame.width, height: frame.height }), toBitmap: () => Buffer.from(frame.bitmap) };
-  } } : null) },
+  webContents: {
+    fromId: (id) => (id === 4242 ? {
+      id,
+      hostWebContents: null,
+      isDestroyed: () => false,
+      capturePage: async () => {
+        const frame = fakeFrame();
+        return { isEmpty: () => false, getSize: () => ({ width: frame.width, height: frame.height }), toBitmap: () => Buffer.from(frame.bitmap) };
+      },
+    } : null),
+  },
 };
 
 // Serve the stub instead of the real package — nothing is written to disk.
@@ -166,7 +178,15 @@ Module._load = function load(request, ...rest) {
   return originalLoad.call(this, request, ...rest);
 };
 
-/* ------------------------------------------------------------------- tests */
+/* ------------------------------------------------------------------ test state */
+const userData = path.join(os.tmpdir(), `byazen-smoke-${renderArg}`);
+fs.rmSync(userData, { recursive: true, force: true });
+fs.mkdirSync(userData, { recursive: true });
+fs.writeFileSync(
+  path.join(userData, 'byazen-state.json'),
+  JSON.stringify({ state: { settings: { renderMode: renderArg } } }),
+);
+
 const results = [];
 const check = (name, fn) => {
   try {
@@ -185,6 +205,44 @@ check('main.js loads and starts up', () => {
 
 await new Promise((resolve) => setTimeout(resolve, 60));
 
+/* --------------------------------------------------------------------- checks */
+const switchNames = state.switches.map(([name]) => name);
+const featureSwitch = state.switches.find(([name]) => name === 'disable-features');
+
+if (process.platform === 'win32') {
+  check('windows occlusion tracker is disabled', () => {
+    const value = featureSwitch ? String(featureSwitch[1]) : '';
+    if (!value.includes('CalculateNativeWinOcclusion')) throw new Error(`disable-features = ${value || '(none)'}`);
+  });
+}
+
+if (renderArg === 'software') {
+  check('software mode disables hardware acceleration', () => {
+    if (!state.disabled) throw new Error('disableHardwareAcceleration() was never called');
+  });
+  check('software mode adds no compositing switches', () => {
+    if (switchNames.includes('disable-gpu-compositing')) throw new Error('unexpected GPU switch');
+  });
+} else if (renderArg === 'compat') {
+  check('compat mode keeps the GPU but composites on the CPU', () => {
+    for (const name of ['disable-gpu-compositing', 'disable-direct-composition']) {
+      if (!switchNames.includes(name)) throw new Error(`missing --${name}`);
+    }
+  });
+  check('compat mode does not disable hardware acceleration', () => {
+    if (state.disabled) throw new Error('disableHardwareAcceleration() must not be called');
+  });
+  check('compat mode drops DirectComposition video overlays', () => {
+    const value = featureSwitch ? String(featureSwitch[1]) : '';
+    if (!value.includes('DirectCompositionVideoOverlays')) throw new Error(`disable-features = ${value || '(none)'}`);
+  });
+} else {
+  check('auto mode leaves the graphics path alone', () => {
+    if (state.disabled) throw new Error('hardware acceleration was disabled');
+    if (switchNames.includes('disable-gpu-compositing')) throw new Error('unexpected GPU switch');
+  });
+}
+
 const paintCheck = state.handlers.get('page:paint-check');
 check('page:paint-check handler registered', () => {
   if (typeof paintCheck !== 'function') throw new Error('handler missing');
@@ -196,21 +254,18 @@ if (paintCheck) {
   check('uniform frame is reported blank', () => {
     if (!blank || blank.blank !== true) throw new Error(`expected blank, got ${JSON.stringify(blank)}`);
   });
-  results.push(`     uniform frame → ${JSON.stringify(blank)}`);
 
   currentFrame = { width: 200, height: 120, kind: 'varied' };
   const painted = await paintCheck({}, 4242);
   check('varied frame is not reported blank', () => {
     if (!painted || painted.blank !== false) throw new Error(`expected painted, got ${JSON.stringify(painted)}`);
   });
-  results.push(`     varied frame → ${JSON.stringify(painted)}`);
 
   currentFrame = { width: 200, height: 120, kind: 'lecture' };
   const sparse = await paintCheck({}, 4242);
   check('a page with a little text is not called blank', () => {
     if (!sparse || sparse.blank !== false) throw new Error(`false positive: ${JSON.stringify(sparse)}`);
   });
-  results.push(`     mostly-white text frame → ${JSON.stringify(sparse)}`);
 
   const missing = await paintCheck({}, 99999);
   check('unknown contents id returns null', () => {
@@ -219,29 +274,34 @@ if (paintCheck) {
 }
 
 const renderInfo = state.handlers.get('app:render-info');
-check('app:render-info handler registered', () => {
+check('app:render-info reports the graphics mode', () => {
   if (typeof renderInfo !== 'function') throw new Error('handler missing');
-});
-if (renderInfo) {
   const info = renderInfo({});
-  check('render info reports the renderer mode', () => {
-    if (!info || typeof info.softwareRendering !== 'boolean') throw new Error(`bad info ${JSON.stringify(info)}`);
-    if (!('chrome' in info)) throw new Error('no chrome version field');
+  if (info.renderMode !== renderArg) throw new Error(`renderMode = ${info.renderMode}, expected ${renderArg}`);
+  if (typeof info.safeMode !== 'boolean') throw new Error('no safeMode flag');
+  if (!('chrome' in info)) throw new Error('no chrome version field');
+});
+
+check('app:relaunch and page:report-blank are registered', () => {
+  for (const channel of ['app:relaunch', 'page:report-blank', 'app:diagnostics', 'app:copy-diagnostics']) {
+    if (typeof state.handlers.get(channel) !== 'function') throw new Error(`missing ${channel}`);
+  }
+});
+
+const diagnostics = state.handlers.get('app:diagnostics');
+if (diagnostics) {
+  check('diagnostics report mentions the graphics mode', () => {
+    const report = diagnostics({});
+    if (!report.includes(`renderMode: ${renderArg}`)) throw new Error(report.split('\n')[3] || report);
+    if (!report.includes('recent page issues:')) throw new Error('no issues section');
+  });
+  check('diagnostics can be copied to the clipboard', () => {
+    const ok = state.handlers.get('app:copy-diagnostics')({});
+    if (!ok || !String(state.clipboard || '').includes('ByAzen')) throw new Error('clipboard is empty');
   });
 }
 
-const relaunch = state.handlers.get('app:relaunch');
-check('app:relaunch handler registered', () => {
-  if (typeof relaunch !== 'function') throw new Error('handler missing');
-});
-
-check('software rendering is honoured at boot', () => {
-  if (state.softwareRendering !== true) throw new Error('disableHardwareAcceleration() was never called');
-  const info = renderInfo ? renderInfo({}) : null;
-  if (!info || info.softwareRendering !== true) throw new Error(`render info disagrees: ${JSON.stringify(info)}`);
-});
-
 const failed = results.filter((line) => line.startsWith('FAIL'));
-console.log(results.join('\n'));
-console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+console.log(`[${renderArg}]\n${results.join('\n')}`);
+console.log(`${results.length - failed.length}/${results.length} checks passed\n`);
 process.exit(failed.length ? 1 : 0);

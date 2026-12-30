@@ -64,8 +64,10 @@ contextBridge.exposeInMainWorld('byazen', {
   },
 
   page: {
-    // Returns { blank, dominant } — whether the guest composited anything at all.
+    // Returns { blank, dominant, suspicious } — whether the guest composited anything at all.
     paintCheck: (contentsId) => ipcRenderer.invoke('page:paint-check', contentsId),
+    // Tells the main process a page drew nothing, so it can offer a safer renderer.
+    reportBlank: (url) => ipcRenderer.invoke('page:report-blank', url),
   },
 
   render: {
@@ -119,7 +121,10 @@ contextBridge.exposeInMainWorld('byazen', {
     metrics: () => ipcRenderer.invoke('app:metrics'),
     killProcess: (pid) => ipcRenderer.invoke('app:kill-process', pid),
     storage: () => ipcRenderer.invoke('app:storage'),
-    relaunch: (mode) => ipcRenderer.invoke('app:relaunch', mode),
+    relaunch: (options) => ipcRenderer.invoke('app:relaunch', options),
     renderInfo: () => ipcRenderer.invoke('app:render-info'),
+    diagnostics: () => ipcRenderer.invoke('app:diagnostics'),
+    copyDiagnostics: () => ipcRenderer.invoke('app:copy-diagnostics'),
+    diagnosticsFile: () => ipcRenderer.invoke('app:diagnostics-file'),
   },
 });

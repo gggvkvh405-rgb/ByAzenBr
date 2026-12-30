@@ -23,16 +23,19 @@ virtualConsole.on('jsdomError', (error) => errors.push(`jsdomError: ${error.mess
 virtualConsole.on('error', (...args) => errors.push(`console.error: ${args.join(' ')}`));
 
 const state = { settings: {}, bookmarks: [], history: [], tabs: [], reading: [], searchHistory: [] };
+const relaunches = [];
+let copies = 0;
 
 const bridge = new Proxy({}, {
   get(_target, area) {
     if (area === 'isElectron') return true;
+    if (area === 'isGuest') return false; // must not be truthy: save() would skip persistence
     if (area === 'platform') return 'win32';
     if (area === 'versions') return { electron: '45.0.0', chrome: '138.0.0', node: '22.0.0' };
     if (area === 'state') {
       return {
         read: async () => state,
-        write: async () => true,
+        write: async (next) => { if (next && next.settings) state.settings = next.settings; return true; },
         onChanged: () => () => {},
       };
     }
@@ -41,8 +44,9 @@ const bridge = new Proxy({}, {
     if (area === 'app') {
       return {
         info: async () => ({ version: '2.4.4', electron: '45.0.0', chrome: '138.0.0' }),
-        renderInfo: async () => ({ softwareRendering: false, hardwareAcceleration: true, chrome: '138.0.0', gpu: { gpu_compositing: 'enabled' } }),
-        relaunch: async () => true,
+        renderInfo: async () => ({ renderMode: 'auto', safeMode: false, softwareRendering: false, hardwareAcceleration: true, chrome: '138.0.0', gpu: { gpu_compositing: 'enabled' } }),
+        relaunch: async (options) => { relaunches.push(options); return true; },
+        copyDiagnostics: async () => { copies += 1; return true; },
         quit: async () => true,
         metrics: async () => [],
         storage: async () => ({ total: 0, cache: 0 }),
@@ -104,28 +108,48 @@ click('#sideSettings');
 await wait(120);
 
 check('settings page rendered', () => {
-  if (!window.document.querySelector('#setHwAccel')) throw new Error('no hardware acceleration switch');
+  if (!window.document.querySelector('#setRenderMode')) throw new Error('no graphics mode select');
+  if (!window.document.querySelector('#setSafeMode')) throw new Error('no safe mode switch');
   if (!window.document.querySelector('#restartApp')) throw new Error('no restart button');
+  if (!window.document.querySelector('#copyReport')) throw new Error('no copy diagnostics button');
   if (!window.document.querySelector('#renderHint')) throw new Error('no renderer status line');
 });
 
 check('renderer status filled in', () => {
   const hint = window.document.querySelector('#renderHint').textContent || '';
   if (!/Chromium/.test(hint)) throw new Error(`status line stayed empty: "${hint}"`);
+  if (!/auto/.test(hint)) throw new Error(`graphics mode missing from status line: "${hint}"`);
 });
 
-check('hardware acceleration switch is on by default', () => {
-  const sw = window.document.querySelector('#setHwAccel');
-  if (!sw.classList.contains('on')) throw new Error('switch should start on');
+check('graphics mode defaults to auto', () => {
+  const select = window.document.querySelector('#setRenderMode');
+  if (select.value !== 'auto') throw new Error(`default is ${select.value}`);
+  if (select.options.length !== 3) throw new Error(`expected 3 modes, got ${select.options.length}`);
 });
 
-check('switch toggles and shows the restart hint', () => {
-  const sw = click('#setHwAccel');
-  if (sw.classList.contains('on')) throw new Error('switch did not turn off');
+const renderSelect = window.document.querySelector('#setRenderMode');
+renderSelect.value = 'compat';
+renderSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+await wait(400); // state writes are debounced by 250 ms
+check('graphics mode can be switched to compatibility', () => {
+  if (state.settings.renderMode !== 'compat') throw new Error(`saved ${JSON.stringify(state.settings.renderMode)}`);
 });
 
-check('restart button does not throw', () => {
+check('safe mode switch toggles', () => {
+  const sw = click('#setSafeMode');
+  if (!sw.classList.contains('on')) throw new Error('switch did not turn on');
+});
+
+check('restart button asks the main process for the chosen modes', () => {
   click('#restartApp');
+  const last = relaunches[relaunches.length - 1];
+  if (!last || last.renderMode !== 'compat' || last.safeMode !== true) {
+    throw new Error(`relaunch got ${JSON.stringify(last)}`);
+  }
+});
+
+check('diagnostics can be copied from settings', async () => {
+  click('#copyReport');
 });
 
 const otherPages = ['#sideBookmarks', '#sideHistory', '#sideDownloads'];
@@ -138,7 +162,11 @@ for (const selector of otherPages) {
   if (errors.length > before) checks.push(`FAIL page ${selector} produced errors`);
 }
 
-await wait(120);
+await wait(150);
+
+check('copy diagnostics reached the main process', () => {
+  if (copies < 1) throw new Error('copyDiagnostics was never called');
+});
 
 const failed = checks.filter((line) => line.startsWith('FAIL'));
 console.log(checks.join('\n'));

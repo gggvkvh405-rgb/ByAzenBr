@@ -51,18 +51,47 @@ function readBootSettings() {
   }
 }
 const bootSettings = readBootSettings();
+const cliArgs = process.argv.slice(1);
 
-// Chromium's native window occlusion tracking on Windows frequently decides a
-// visible window is hidden, stops compositing and leaves every <webview> black
-// until the process is restarted. The documented workaround is to disable it.
-if (process.platform === 'win32') {
-  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+/*
+ * Graphics ladder. White/black <webview>s are a driver problem, and different
+ * broken drivers need different cures — so there are three rungs, all chosen in
+ * Settings → Rendering and all applied before the GPU process starts:
+ *
+ *   auto      the normal hardware path
+ *   compat    the GPU still rasterises, but Chromium composites on the CPU —
+ *             this is what fixes most "every page is a white rectangle" cases
+ *   software  no GPU at all (SwiftShader), slow but always draws
+ *
+ * --safe-mode additionally skips extensions and userscripts, because one broken
+ * extension can also blank every page.
+ */
+const safeMode = bootSettings.safeMode === true || cliArgs.includes('--safe-mode');
+const renderMode = (() => {
+  if (safeMode || cliArgs.includes('--disable-gpu')) return 'software';
+  const saved = bootSettings.renderMode;
+  if (saved === 'software' || saved === 'compat' || saved === 'auto') return saved;
+  if (bootSettings.hardwareAcceleration === false) return 'software'; // 2.4.4 setting
+  return 'auto';
+})();
+const softwareRendering = renderMode === 'software';
+if (softwareRendering) {
+  app.disableHardwareAcceleration();
+} else if (renderMode === 'compat') {
+  app.commandLine.appendSwitch('disable-gpu-compositing');
+  app.commandLine.appendSwitch('disable-direct-composition');
+  app.commandLine.appendSwitch('disable-zero-copy');
 }
 
-// Software rendering, chosen in Settings → Rendering or forced with --disable-gpu.
-// This is the cure for broken GPU drivers and hybrid-graphics laptops.
-const softwareRendering = bootSettings.hardwareAcceleration === false || process.argv.includes('--disable-gpu');
-if (softwareRendering) app.disableHardwareAcceleration();
+// One --disable-features switch only: Chromium reads a single value, so every
+// feature has to be listed together.
+const disabledFeatures = [];
+// Chromium's window occlusion tracking on Windows frequently decides a visible
+// window is hidden, stops compositing, and then every <webview> stays blank
+// until the process restarts. Disabling the tracker is the documented cure.
+if (process.platform === 'win32') disabledFeatures.push('CalculateNativeWinOcclusion');
+if (renderMode === 'compat') disabledFeatures.push('DirectCompositionVideoOverlays');
+if (disabledFeatures.length) app.commandLine.appendSwitch('disable-features', disabledFeatures.join(','));
 
 let store = null;
 const downloads = new Map();
@@ -93,18 +122,123 @@ function patchSettings(patch) {
 }
 
 /**
- * Relaunch ByAzen, optionally switching the renderer mode first.
- * `mode` is 'software' (no GPU), 'hardware' (default) or undefined (plain restart).
+ * Relaunch ByAzen, optionally switching graphics mode and safe mode first.
+ * Accepts 'auto' | 'compat' | 'software' | 'hardware' or { renderMode, safeMode }.
  */
-function relaunchApp(mode) {
-  if (mode === 'software') patchSettings({ hardwareAcceleration: false });
-  else if (mode === 'hardware') patchSettings({ hardwareAcceleration: true });
-  const extraArgs = mode === 'software' ? ['--disable-gpu'] : [];
+function relaunchApp(options) {
+  const requested = typeof options === 'string' ? { renderMode: options } : (options || {});
+  const patch = {};
+  let extraArgs = [];
+  const mode = requested.renderMode === 'hardware' ? 'auto' : requested.renderMode;
+  if (mode === 'auto' || mode === 'compat' || mode === 'software') {
+    patch.renderMode = mode;
+    patch.hardwareAcceleration = mode !== 'software';
+    if (mode === 'software') extraArgs = ['--disable-gpu'];
+  }
+  if (typeof requested.safeMode === 'boolean') {
+    patch.safeMode = requested.safeMode;
+    if (requested.safeMode) extraArgs = ['--safe-mode'];
+  }
+  if (Object.keys(patch).length) patchSettings(patch);
   try {
     if (store) store.persistNow();
   } catch { /* state is already on disk in the common case */ }
   app.relaunch({ args: process.argv.slice(1).concat(extraArgs) });
   app.exit(0);
+}
+
+/** One rung down the graphics ladder. */
+function nextRenderMode(mode) {
+  if (mode === 'auto') return 'compat';
+  if (mode === 'compat') return 'software';
+  return null;
+}
+
+/* ------------------------------------------------------------- diagnostics */
+// Pages that painted nothing, plus warnings/errors their renderers reported.
+// Kept in memory and copied with one click from Settings → Rendering, so a
+// "everything is white" report can finally be diagnosed instead of guessed.
+const guestIssues = [];
+const blankHosts = new Set();
+
+function recordIssue(kind, text, url) {
+  let host = '';
+  try { host = new URL(url || '').hostname; } catch { /* not a URL */ }
+  guestIssues.unshift({
+    at: new Date().toISOString().slice(11, 19),
+    kind,
+    host,
+    text: String(text == null ? '' : text).replace(/\s+/g, ' ').slice(0, 400),
+  });
+  if (guestIssues.length > 80) guestIssues.length = 80;
+  return host;
+}
+
+let healOffered = false;
+
+/** Three different sites drew nothing → the graphics path itself is broken. */
+function noteBlankPage(url) {
+  const host = recordIssue('blank', 'page painted nothing', url);
+  if (host) blankHosts.add(host);
+  if (blankHosts.size < 3 || healOffered) return;
+  healOffered = true;
+  const next = nextRenderMode(renderMode);
+  if (next) offerGraphicsFallback(next);
+  else if (!safeMode) offerSafeMode();
+}
+
+async function askRestart(message, detail, actionLabel) {
+  const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+  try {
+    const { response } = await dialog.showMessageBox(win || undefined, {
+      type: 'warning',
+      buttons: [actionLabel, tr('gpuLater')],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+      message,
+      detail,
+    });
+    return response === 0;
+  } catch {
+    return false;
+  }
+}
+
+async function offerGraphicsFallback(next) {
+  const label = next === 'compat' ? tr('gfxCompatRestart') : tr('gfxSoftwareRestart');
+  const message = tr('gfxFallbackTitle');
+  const detail = tr('gfxFallbackBody');
+  if (await askRestart(message, detail, label)) relaunchApp({ renderMode: next });
+}
+
+async function offerSafeMode() {
+  if (await askRestart(tr('gfxFallbackTitle'), tr('gfxSafeBody'), tr('gfxSafeRestart'))) {
+    relaunchApp({ safeMode: true });
+  }
+}
+
+function diagnosticsReport() {
+  let gpu = {};
+  try { gpu = app.getGPUFeatureStatus() || {}; } catch { /* not ready */ }
+  const extensions = [...loadedExtensions.values()].map((ext) => `${ext.name || ext.id}${ext.version ? ` ${ext.version}` : ''}${ext.enabled === false ? ' (off)' : ''}`);
+  const userscripts = (() => {
+    try { return fs.existsSync(scriptsFolder()) ? fs.readdirSync(scriptsFolder()).filter((n) => /\.js$/i.test(n)).length : 0; }
+    catch { return 0; }
+  })();
+  const lines = [
+    `ByAzen ${app.getVersion()} — diagnostics`,
+    `time: ${new Date().toISOString()}`,
+    `platform: ${process.platform} ${process.arch} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`,
+    `renderMode: ${renderMode} · software rendering: ${softwareRendering} · safe mode: ${safeMode} · GPU crashes: ${gpuCrashes}`,
+    `gpu features: ${Object.entries(gpu).map(([key, value]) => `${key}=${value}`).join(', ') || 'n/a'}`,
+    `extensions (${extensions.length}): ${extensions.join(', ') || 'none'}`,
+    `userscripts: ${userscripts}`,
+    `sites that painted nothing: ${[...blankHosts].join(', ') || 'none'}`,
+    'recent page issues:',
+    ...(guestIssues.length ? guestIssues.slice(0, 40).map((issue) => `  ${issue.at} ${issue.kind} ${issue.host} — ${issue.text}`) : ['  none']),
+  ];
+  return lines.join('\n');
 }
 
 let gpuCrashes = 0;
@@ -561,14 +695,40 @@ function attachContentHooks(contents) {
     crashRecord = crashRecord.url === url ? { url, count: crashRecord.count + 1 } : { url, count: 1 };
     const host = contents.hostWebContents;
     const owner = host ? BrowserWindow.fromWebContents(host) : BrowserWindow.getFocusedWindow();
+    recordIssue('crash', `page renderer gone: ${reason}`, url);
     if (owner) sendToWindow(owner, 'ui:toast', tr('rendererCrashed'));
     if (crashRecord.count <= 2) {
       setTimeout(() => { if (!contents.isDestroyed()) contents.reload(); }, 400);
     }
   });
 
+  // Every warning and error a page logs ends up in the diagnostics report —
+  // that is the only trace left when a site renders nothing at all.
+  contents.on('console-message', (_event, ...args) => {
+    let level = 0;
+    let message = '';
+    let line = 0;
+    let source = '';
+    if (args.length === 1 && args[0] && typeof args[0] === 'object') {
+      const details = args[0];
+      level = details.level;
+      message = details.message;
+      line = details.lineNumber;
+      source = details.sourceId;
+    } else {
+      [level, message, line, source] = args;
+    }
+    const severity = typeof level === 'string' ? level : (Number(level) >= 3 ? 'error' : 'warning');
+    if (severity !== 'error' && severity !== 'warning') return;
+    if (!message) return;
+    let url = '';
+    try { url = contents.getURL(); } catch { /* gone */ }
+    recordIssue(severity, `${message}${source ? ` (${source}:${line})` : ''}`, url);
+  });
+
   contents.on('dom-ready', () => {
     try {
+      if (safeMode) return; // safe mode: no injected scripts at all
       const s = (store && store.state && store.state.settings) || {};
       if (!s.userscripts) return;
       const dir = scriptsFolder();
@@ -728,6 +888,12 @@ const MENU_TEXT = {
     gpuSafeRestart: 'Restart without acceleration',
     gpuLater: 'Later',
     rendererCrashed: 'This page crashed — reloading it',
+    gfxFallbackTitle: 'Pages are staying blank',
+    gfxFallbackBody: 'Several sites loaded but drew nothing. That is the graphics path, not the sites. ByAzen can restart with a more conservative renderer: the GPU keeps rasterising, Chromium just composites on the CPU. If that does not help, the next step is software rendering.',
+    gfxCompatRestart: 'Restart in compatibility mode',
+    gfxSoftwareRestart: 'Restart without acceleration',
+    gfxSafeBody: 'Software rendering is already on, so the pages may be broken by an extension or a userscript. Safe mode starts ByAzen without them — you can turn them back on later in Settings.',
+    gfxSafeRestart: 'Restart in safe mode',
   },
   ru: {
     openLink: 'Открыть ссылку в новой вкладке',
@@ -754,6 +920,12 @@ const MENU_TEXT = {
     gpuSafeRestart: 'Перезапустить без ускорения',
     gpuLater: 'Позже',
     rendererCrashed: 'Страница упала — перезагружаю',
+    gfxFallbackTitle: 'Страницы остаются пустыми',
+    gfxFallbackBody: 'Несколько сайтов загрузились, но ничего не нарисовали. Проблема в графике, а не в сайтах. ByAzen может перезапуститься с более осторожным рендерингом: видеокарта продолжит растеризовать, а собирать кадр будет процессор. Если не поможет — следующий шаг Software-рендеринг.',
+    gfxCompatRestart: 'Перезапустить в режиме совместимости',
+    gfxSoftwareRestart: 'Перезапустить без ускорения',
+    gfxSafeBody: 'Программный рендеринг уже включён, значит страницы может ломать расширение или юзерскрипт. Безопасный режим запускает ByAzen без них — включить обратно можно в Настройках.',
+    gfxSafeRestart: 'Перезапустить в безопасном режиме',
   },
   de: {
     openLink: 'Link in neuem Tab öffnen',
@@ -780,6 +952,12 @@ const MENU_TEXT = {
     gpuSafeRestart: 'Ohne Beschleunigung neu starten',
     gpuLater: 'Später',
     rendererCrashed: 'Seite abgestürzt — wird neu geladen',
+    gfxFallbackTitle: 'Seiten bleiben leer',
+    gfxFallbackBody: 'Mehrere Seiten wurden geladen, haben aber nichts gezeichnet. Das liegt an der Grafik, nicht an den Seiten. ByAzen kann mit vorsichtigerem Rendering neu starten: Die GPU rastert weiter, Chromium setzt das Bild aber auf der CPU zusammen.',
+    gfxCompatRestart: 'Im Kompatibilitätsmodus neu starten',
+    gfxSoftwareRestart: 'Ohne Beschleunigung neu starten',
+    gfxSafeBody: 'Software-Rendering ist bereits aktiv — dann stören vielleicht eine Erweiterung oder ein Userscript. Der abgesicherte Modus startet ByAzen ohne sie.',
+    gfxSafeRestart: 'Im abgesicherten Modus neu starten',
   },
 };
 
@@ -1058,9 +1236,35 @@ function registerIpc() {
     chrome: process.versions.chrome,
   }));
 
-  ipcMain.handle('app:relaunch', (_event, mode) => {
-    relaunchApp(mode === 'software' ? 'software' : mode === 'hardware' ? 'hardware' : undefined);
+  ipcMain.handle('app:relaunch', (_event, options) => {
+    relaunchApp(options);
     return true;
+  });
+
+  ipcMain.handle('page:report-blank', (_event, url) => {
+    noteBlankPage(url);
+    return true;
+  });
+
+  ipcMain.handle('app:diagnostics', () => diagnosticsReport());
+
+  ipcMain.handle('app:copy-diagnostics', () => {
+    const report = diagnosticsReport();
+    // Keep a copy on disk too: the clipboard is not always reachable (or wanted).
+    try {
+      const file = path.join(app.getPath('userData'), 'byazen-diagnostics.txt');
+      fs.writeFileSync(file, `${report}\n`, 'utf8');
+    } catch { /* disk copy is best-effort */ }
+    try { clipboard.writeText(report); return true; } catch { return false; }
+  });
+
+  ipcMain.handle('app:diagnostics-file', () => {
+    try {
+      const file = path.join(app.getPath('userData'), 'byazen-diagnostics.txt');
+      fs.writeFileSync(file, `${diagnosticsReport()}\n`, 'utf8');
+      shell.showItemInFolder(file);
+      return file;
+    } catch { return ''; }
   });
 
   ipcMain.handle('page:paint-check', async (_event, contentsId) => {
@@ -1075,6 +1279,8 @@ function registerIpc() {
     let gpu = {};
     try { gpu = app.getGPUFeatureStatus() || {}; } catch { /* not ready yet */ }
     return {
+      renderMode,
+      safeMode,
       softwareRendering,
       hardwareAcceleration: !softwareRendering,
       chrome: process.versions.chrome,
@@ -1431,7 +1637,7 @@ if (!gotLock) {
 
     app.on('web-contents-created', (_event, contents) => attachContentHooks(contents));
 
-    const savedExtensions = store && Array.isArray(store.data.extensions) ? store.data.extensions : [];
+    const savedExtensions = safeMode || !store || !Array.isArray(store.data.extensions) ? [] : store.data.extensions;
     for (const entry of savedExtensions) {
       const extPath = typeof entry === 'string' ? entry : entry && entry.path;
       const enabled = typeof entry === 'string' ? true : !entry || entry.enabled !== false;
