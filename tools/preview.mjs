@@ -103,6 +103,7 @@ async function handleProxy(req, res, url) {
   if (!/^https?:\/\//i.test(target)) { res.writeHead(400, { 'content-type': 'text/plain' }).end('Missing url'); return; }
   try {
     const upstream = await proxyFetch(target, {
+      method: req.method === 'HEAD' ? 'HEAD' : 'GET',
       redirect: 'follow',
       headers: {
         'user-agent': req.headers['user-agent'] || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
@@ -122,6 +123,7 @@ async function handleProxy(req, res, url) {
       headers['set-cookie'] = cookies.map((c) => c.replace(/;\s*Domain=[^;]*/i, '').replace(/;\s*Secure(?=;|$)/i, ''));
     }
     headers['access-control-allow-origin'] = '*';
+    if (req.method === 'HEAD') { res.writeHead(upstream.status, headers); res.end(); return; }
     const ct = upstream.headers.get('content-type') || '';
     if (ct.includes('text/html')) {
       const html = rewriteHtml(await upstream.text(), upstream.url);

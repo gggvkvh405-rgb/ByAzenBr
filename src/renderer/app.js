@@ -107,7 +107,7 @@ const STR = {
     extInstalled: 'Installed extensions', extOpenLibrary: 'Open library', extNone: 'No extensions yet.',
     tLinkCopied: 'Link copied', tImageCopied: 'Image copied to clipboard', tCopyFailed: 'Could not copy image',
     tDownloadStarted: 'Download started', tAddedReading: 'Added to reading list', tAlreadyReading: 'Already in your reading list',
-    tTabPinned: 'Tab pinned', tTabUnpinned: 'Tab unpinned', readerLight: 'Light', readerDark: 'Dark', hintEmbed: 'Some sites block embedding.', hintOpenExt: 'Open externally', hintDesktop: 'In the desktop app every site opens in full.', extManage: 'Manage extensions', extOn: 'On', extOff: 'Off',
+    tTabPinned: 'Tab pinned', tTabUnpinned: 'Tab unpinned', readerLight: 'Light', readerDark: 'Dark', hintEmbed: 'Some sites block embedding.', hintOpenExt: 'Open externally', hintDesktop: 'In the desktop app every site opens in full.', extManage: 'Manage extensions', errTitle: 'This page failed to load', errOpenExt: 'Open in default browser', extOn: 'On', extOff: 'Off',
     readerSave: 'Reading list', readerOriginal: 'Original',
     extPageSub: 'Your extensions, in ByAzen style. Add unpacked folders or .crx files, import from Chrome, or browse the Chrome Web Store.',
     extHowTo: 'How to add: open the Chrome Web Store, enable Developer mode on the Extensions page there, download an unpacked build — or use “Add extension” here. Import from Chrome pulls everything from your Chrome profile.',
@@ -148,7 +148,7 @@ const STR = {
     extInstalled: 'Установленные расширения', extOpenLibrary: 'Открыть библиотеку', extNone: 'Расширений пока нет.',
     tLinkCopied: 'Ссылка скопирована', tImageCopied: 'Изображение скопировано в буфер обмена', tCopyFailed: 'Не удалось скопировать изображение',
     tDownloadStarted: 'Загрузка началась', tAddedReading: 'Добавлено в список чтения', tAlreadyReading: 'Уже в списке чтения',
-    tTabPinned: 'Вкладка закреплена', tTabUnpinned: 'Вкладка откреплена', readerLight: 'Светлая', readerDark: 'Тёмная', hintEmbed: 'Некоторые сайты запрещают встраивание.', hintOpenExt: 'Открыть снаружи', hintDesktop: 'В десктопном приложении сайты открываются полностью.', extManage: 'Управление расширениями', extOn: 'Вкл', extOff: 'Выкл',
+    tTabPinned: 'Вкладка закреплена', tTabUnpinned: 'Вкладка откреплена', readerLight: 'Светлая', readerDark: 'Тёмная', hintEmbed: 'Некоторые сайты запрещают встраивание.', hintOpenExt: 'Открыть снаружи', hintDesktop: 'В десктопном приложении сайты открываются полностью.', extManage: 'Управление расширениями', errTitle: 'Страница не загрузилась', errOpenExt: 'Открыть в браузере по умолчанию', extOn: 'Вкл', extOff: 'Выкл',
     readerSave: 'Список чтения', readerOriginal: 'Оригинал',
     extPageSub: 'Ваши расширения в стиле ByAzen. Добавляйте unpacked-папки и .crx, импортируйте из Chrome или заходите в Chrome Web Store.',
     extHowTo: 'Как добавить: откройте Chrome Web Store, включите режим разработчика на странице расширений там и скачайте unpacked-сборку — или нажмите «Добавить расширение» здесь. Импорт из Chrome подтянет всё из вашего профиля Chrome.',
@@ -189,7 +189,7 @@ const STR = {
     extInstalled: 'Installierte Erweiterungen', extOpenLibrary: 'Bibliothek öffnen', extNone: 'Noch keine Erweiterungen.',
     tLinkCopied: 'Link kopiert', tImageCopied: 'Bild in Zwischenablage kopiert', tCopyFailed: 'Bild konnte nicht kopiert werden',
     tDownloadStarted: 'Download gestartet', tAddedReading: 'Zur Leseliste hinzugefügt', tAlreadyReading: 'Bereits in der Leseliste',
-    tTabPinned: 'Tab angepinnt', tTabUnpinned: 'Tab gelöst', readerLight: 'Hell', readerDark: 'Dunkel', hintEmbed: 'Manche Seiten blockieren Einbettung.', hintOpenExt: 'Extern öffnen', hintDesktop: 'In der Desktop-App öffnen sich alle Seiten vollständig.', extManage: 'Erweiterungen verwalten', extOn: 'An', extOff: 'Aus',
+    tTabPinned: 'Tab angepinnt', tTabUnpinned: 'Tab gelöst', readerLight: 'Hell', readerDark: 'Dunkel', hintEmbed: 'Manche Seiten blockieren Einbettung.', hintOpenExt: 'Extern öffnen', hintDesktop: 'In der Desktop-App öffnen sich alle Seiten vollständig.', extManage: 'Erweiterungen verwalten', errTitle: 'Die Seite konnte nicht geladen werden', errOpenExt: 'Im Standardbrowser öffnen', extOn: 'An', extOff: 'Aus',
     readerSave: 'Leseliste', readerOriginal: 'Original',
     extPageSub: 'Ihre Erweiterungen im ByAzen-Stil. Entpackte Ordner oder .crx hinzufügen, aus Chrome importieren oder den Chrome Web Store besuchen.',
     extHowTo: 'So geht’s: Chrome Web Store öffnen, Entwicklermodus auf der Erweiterungsseite dort aktivieren und einen entpackten Build laden — oder hier „Erweiterung hinzufügen“ nutzen. Der Chrome-Import zieht alles aus Ihrem Chrome-Profil.',
@@ -459,10 +459,61 @@ function frameSrcFor(url) {
   } catch {}
   return url;
 }
+function setFrameSrc(tab, src) {
+  try { if (tab.frame.getAttribute('src') !== src) tab.frame.src = src; } catch {}
+}
 function loadFrame(tab) {
   if (!tab.frame || !tab.url) return;
-  const src = frameSrcFor(tab.url);
-  try { if (tab.frame.getAttribute('src') !== src) tab.frame.src = src; } catch {}
+  let direct = tab.url;
+  // YouTube watch pages refuse framing; the embed player is allowed everywhere.
+  try {
+    const u = new URL(direct);
+    if (/(^|\.)youtube\.com$/.test(u.hostname) || u.hostname === 'youtu.be') {
+      const m = direct.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
+      if (m && !u.pathname.startsWith('/embed/')) {
+        direct = `https://www.youtube.com/embed/${m[1]}`;
+        tab._frameLoaded = false;
+        setFrameSrc(tab, direct);
+        return;
+      }
+    }
+  } catch {}
+  tab._frameLoaded = false;
+  clearTimeout(tab._frameTimer);
+  tab._frameTimer = setTimeout(() => { if (tab.frame && !tab._frameLoaded) showWebError(tab, ''); }, 12000);
+  const proxied = frameSrcFor(direct);
+  if (proxied === direct) { setFrameSrc(tab, direct); return; }
+  setFrameSrc(tab, proxied);
+  // If the preview proxy cannot reach the site (restricted network/egress),
+  // fall back to loading the page directly in the iframe.
+  try {
+    if (typeof fetch === 'function') {
+      fetch(proxied, { method: 'HEAD', cache: 'no-store' })
+        .then((r) => { if (!r.ok && tab.frame && tab.frame.getAttribute('src') === proxied) setFrameSrc(tab, direct); })
+        .catch(() => { if (tab.frame && tab.frame.getAttribute('src') === proxied) setFrameSrc(tab, direct); });
+    }
+  } catch {}
+}
+function showWebError(tab, desc) {
+  if (!tab || !tab.el) return;
+  let ov = $('.web-error', tab.el);
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'web-error';
+    ov.innerHTML = `<div class="web-error-box">${I.globe}<h2>${esc(t('errTitle'))}</h2><p class="web-error-desc"></p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn primary" data-we="reload">${I.reload} ${esc(t('reload'))}</button><button class="btn" data-we="ext">${I.external} ${esc(t('errOpenExt'))}</button></div></div>`;
+    tab.el.appendChild(ov);
+    const rb = $('[data-we="reload"]', ov);
+    if (rb) rb.addEventListener('click', () => { hideWebError(tab); wvNavigate(tab, tab.url); });
+    const eb = $('[data-we="ext"]', ov);
+    if (eb) eb.addEventListener('click', () => { if (api && api.shell && api.shell.openExternal) api.shell.openExternal(tab.url); else window.open(tab.url, '_blank', 'noopener'); });
+  }
+  const d = $('.web-error-desc', ov);
+  if (d) d.textContent = desc || '';
+  ov.hidden = false;
+}
+function hideWebError(tab) {
+  const ov = tab && tab.el && $('.web-error', tab.el);
+  if (ov) ov.hidden = true;
 }
 function wvNavigate(tab, url) {
   tab.url = url;
@@ -646,6 +697,15 @@ function buildTabElement(tab) {
         updateLastHistoryTitle(tab.url, tab.title);
       });
       wv.addEventListener('page-favicon-updated', (e) => { tab.favicon = (e.favicons && e.favicons[0]) || ''; renderTabs(); });
+      wv.addEventListener('did-fail-load', (e) => {
+        if (e.isMainFrame && e.errorCode && e.errorCode !== -3) {
+          tab.loading = false;
+          renderTabs();
+          showWebError(tab, `${e.errorDescription || 'Error'} (${e.errorCode})`);
+        }
+      });
+      wv.addEventListener('did-finish-load', () => hideWebError(tab));
+      wv.addEventListener('did-start-loading', () => hideWebError(tab));
       wv.addEventListener('found-in-page', (e) => {
         const r = e.result || {};
         $('#findCount').textContent = findInput.value ? (r.matches ? `${r.activeMatchOrdinal || 0} / ${r.matches}` : 'Not found') : '';
@@ -656,7 +716,8 @@ function buildTabElement(tab) {
     el.className = 'tab-view';
     el.innerHTML = `<div class="web-frame-wrap"><iframe class="web-frame" title="${esc(tab.title || tab.url)}" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" referrerpolicy="no-referrer"></iframe></div>`;
     tab.frame = $('iframe', el);
-    tab.frame.addEventListener('load', () => { tab.loading = false; renderTabs(); updateNavButtons(); });
+    tab.frame.addEventListener('load', () => { tab.loading = false; tab._frameLoaded = true; renderTabs(); updateNavButtons(); hideWebError(tab); });
+    tab.frame.addEventListener('error', () => showWebError(tab, ''));
     return el;
   }
   const el = document.createElement('div');
@@ -862,6 +923,10 @@ function positionTabIndicator() {
   ind.style.transform = `translateX(${act.offsetLeft}px)`;
 }
 let tabsSig = '';
+function refreshTabsCrowded() {
+  const crowded = tabs.length > 16 || tabsEl.scrollWidth > tabsEl.clientWidth + 4;
+  tabsEl.classList.toggle('crowded', crowded);
+}
 function updateTabsOverflow() {
   const btn = $('#tabsOverflowBtn');
   if (btn) btn.hidden = !(tabsEl.scrollWidth > tabsEl.clientWidth + 4);
@@ -903,7 +968,7 @@ function wireTabsChrome() {
   }, { passive: false });
   const btn = $('#tabsOverflowBtn');
   if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); showAllTabsMenu(); });
-  window.addEventListener('resize', updateTabsOverflow);
+  window.addEventListener('resize', () => { updateTabsOverflow(); refreshTabsCrowded(); });
 }
 
 function renderTabs() {
@@ -939,6 +1004,7 @@ function renderTabs() {
   positionTabIndicator();
   scrollActiveTabIntoView();
   updateTabsOverflow();
+  refreshTabsCrowded();
 }
 tabsEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
 
