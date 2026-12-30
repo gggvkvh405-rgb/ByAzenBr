@@ -84,20 +84,42 @@ function uniquePath(directory, filename) {
 
 /** Download an image in memory and put it on the clipboard as pixels. */
 async function copyImageToClipboard(url) {
+  const fail = (error) => ({ ok: false, error: String(error || 'failed') });
   try {
-    const parsed = new URL(url);
-    if (!['http:', 'https:'].includes(parsed.protocol)) return false;
-    const response = await net.fetch(parsed.toString(), {
-      headers: { 'User-Agent': session.defaultSession.getUserAgent() },
-    });
-    if (!response.ok) return false;
-    const buffer = Buffer.from(await response.arrayBuffer());
-    const image = nativeImage.createFromBuffer(buffer);
-    if (!image || image.isEmpty()) return false;
+    const raw = String(url || '');
+    let buffer = null;
+    if (raw.startsWith('data:image')) {
+      const b64 = raw.split(',')[1] || '';
+      buffer = Buffer.from(b64, 'base64');
+    } else {
+      const parsed = new URL(raw);
+      if (!['http:', 'https:'].includes(parsed.protocol)) return fail('Unsupported image URL');
+      const response = await net.fetch(parsed.toString(), {
+        headers: {
+          'User-Agent': session.defaultSession.getUserAgent(),
+          'Accept': 'image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8',
+          'Referer': `${parsed.origin}/`,
+        },
+        redirect: 'follow',
+      });
+      if (!response.ok && response.status !== 206) return fail(`Server returned ${response.status}`);
+      const ab = await response.arrayBuffer();
+      if (ab.byteLength > 32 * 1024 * 1024) return fail('Image is too large to copy (32 MB+)');
+      buffer = Buffer.from(ab);
+    }
+    if (!buffer || !buffer.length) return fail('Empty image data');
+    let image = nativeImage.createFromBuffer(buffer);
+    if (!image || image.isEmpty()) {
+      const os = require('node:os');
+      const tmp = path.join(os.tmpdir(), `byazen-copy-${process.pid}-${Date.now()}.img`);
+      fs.writeFileSync(tmp, buffer);
+      try { image = nativeImage.createFromPath(tmp); } finally { try { fs.unlinkSync(tmp); } catch {} }
+    }
+    if (!image || image.isEmpty()) return fail('Could not decode this image');
     clipboard.writeImage(image);
-    return true;
-  } catch {
-    return false;
+    return { ok: true };
+  } catch (err) {
+    return fail(err && err.message ? err.message : err);
   }
 }
 
@@ -433,19 +455,32 @@ function attachContentHooks(contents) {
     const navigation = contents.navigationHistory;
     const template = [];
 
+    const toastTo = (text) => { if (owner) sendToWindow(owner, 'ui:toast', text); };
+    const guestOpen = (targetUrl) => {
+      const win = createWindow({ guest: true });
+      const wc = win.webContents;
+      wc.once('did-finish-load', () => { try { wc.send('tabs:open-url', targetUrl); } catch {} });
+      setTimeout(() => { try { wc.send('tabs:open-url', targetUrl); } catch {} }, 1500);
+    };
     if (params.linkURL) {
       template.push(
         { label: tr('openLink'), click: () => owner && sendToWindow(owner, 'tabs:open-url', params.linkURL) },
         { label: tr('copyLink'), click: () => clipboard.writeText(params.linkURL) },
-        { label: tr('downloadLink'), click: () => contents.downloadURL(params.linkURL) },
+        { label: tr('downloadLink'), click: () => { contents.downloadURL(params.linkURL); toastTo(tr('downloadStarted')); } },
+        { label: tr('openGuest'), click: () => guestOpen(params.linkURL) },
         { type: 'separator' },
       );
     }
     if (params.mediaType === 'image' && params.srcURL) {
       template.push(
         { label: tr('openImage'), click: () => owner && sendToWindow(owner, 'tabs:open-url', params.srcURL) },
-        { label: tr('copyImage'), click: () => { copyImageToClipboard(params.srcURL); } },
-        { label: tr('downloadImage'), click: () => contents.downloadURL(params.srcURL) },
+        { label: tr('copyImage'), click: async () => {
+            const res = await copyImageToClipboard(params.srcURL).catch(() => ({ ok: false }));
+            toastTo(res && res.ok ? tr('copiedImageOk') : `${tr('copiedImageFail')}${res && res.error ? `: ${res.error}` : ''}`);
+          } },
+        { label: tr('copyImageAddress'), click: () => clipboard.writeText(params.srcURL) },
+        { label: tr('downloadImage'), click: () => { contents.downloadURL(params.srcURL); toastTo(tr('downloadStarted')); } },
+        { label: tr('openGuest'), click: () => guestOpen(params.srcURL) },
         { type: 'separator' },
       );
     }
@@ -526,6 +561,11 @@ const MENU_TEXT = {
     reload: 'Reload',
     find: 'Find in page',
     external: 'Open in default browser',
+    copyImageAddress: 'Copy image address',
+    openGuest: 'Open in guest window',
+    copiedImageOk: 'Image copied to clipboard',
+    copiedImageFail: 'Could not copy image',
+    downloadStarted: 'Download started',
   },
   ru: {
     openLink: 'Открыть ссылку в новой вкладке',
@@ -542,14 +582,41 @@ const MENU_TEXT = {
     reload: 'Обновить',
     find: 'Найти на странице',
     external: 'Открыть в браузере по умолчанию',
+    copyImageAddress: 'Копировать адрес изображения',
+    openGuest: 'Открыть в гостевом окне',
+    copiedImageOk: 'Изображение скопировано в буфер обмена',
+    copiedImageFail: 'Не удалось скопировать изображение',
+    downloadStarted: 'Загрузка началась',
+  },
+  de: {
+    openLink: 'Link in neuem Tab öffnen',
+    copyLink: 'Linkadresse kopieren',
+    openImage: 'Bild in neuem Tab öffnen',
+    saveImage: 'Bild speichern unter…',
+    copyImage: 'Bild kopieren',
+    downloadImage: 'Bild herunterladen',
+    downloadLink: 'Verknüpfte Datei herunterladen',
+    copyPageUrl: 'Seiten-URL kopieren',
+    searchSelection: 'Auswahl suchen',
+    back: 'Zurück',
+    forward: 'Vorwärts',
+    reload: 'Neu laden',
+    find: 'Auf Seite suchen',
+    external: 'Im Standardbrowser öffnen',
+    copyImageAddress: 'Bildadresse kopieren',
+    openGuest: 'Im Gastfenster öffnen',
+    copiedImageOk: 'Bild in die Zwischenablage kopiert',
+    copiedImageFail: 'Bild konnte nicht kopiert werden',
+    downloadStarted: 'Download gestartet',
   },
 };
 
 function uiLanguage() {
   const setting = (store && store.state && store.state.settings && store.state.settings.language) || 'auto';
-  if (setting === 'ru' || setting === 'en') return setting;
+  if (setting === 'ru' || setting === 'en' || setting === 'de') return setting;
   try {
-    return String(app.getLocale() || '').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+    const loc = String(app.getLocale() || '').toLowerCase();
+    return loc.startsWith('ru') ? 'ru' : loc.startsWith('de') ? 'de' : 'en';
   } catch {
     return 'en';
   }
@@ -599,12 +666,32 @@ function persistExtensionPaths() {
   }
 }
 
+function extensionManifestInfo(extensionPath) {
+  const info = { description: '', icon: '' };
+  try {
+    if (!fs.statSync(extensionPath).isDirectory()) return info;
+    const manifest = JSON.parse(fs.readFileSync(path.join(extensionPath, 'manifest.json'), 'utf8'));
+    info.description = String(manifest.description || '').slice(0, 240);
+    const icons = manifest.icons || {};
+    const sizes = Object.keys(icons).map((k) => parseInt(k.replace(/\D/g, ''), 10) || 0);
+    if (sizes.length) {
+      const best = String(Math.max(...sizes));
+      const rel = icons[best] || icons[Object.keys(icons)[0]];
+      if (rel) info.icon = path.join(extensionPath, String(rel).replace(/^\//, ''));
+    }
+  } catch { /* manifest unreadable — card falls back to a letter tile */ }
+  return info;
+}
+
 async function loadExtensionPath(extensionPath) {
   const ext = await session.defaultSession.loadExtension(extensionPath, { allowFileAccess: true });
+  const meta = extensionManifestInfo(extensionPath);
   loadedExtensions.set(ext.id, {
     id: ext.id,
     name: ext.name || ext.id,
     version: ext.version || '',
+    description: meta.description,
+    icon: meta.icon,
     path: extensionPath,
   });
   persistExtensionPaths();
@@ -922,11 +1009,26 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('clipboard:image', async (_event, url) => copyImageToClipboard(String(url || '')));
+  ipcMain.handle('clipboard:image', async (_event, url) => {
+    const res = await copyImageToClipboard(String(url || ''));
+    return res && typeof res === 'object' ? res : { ok: !!res };
+  });
 
   /* Chrome extensions: load an unpacked folder or a .crx file; the list of
      paths is persisted so extensions come back after a restart. */
   ipcMain.handle('extensions:list', () => [...loadedExtensions.values()]);
+
+  ipcMain.handle('extensions:reload', async (_event, id) => {
+    const rec = loadedExtensions.get(id);
+    if (!rec) return { ok: false, error: 'Extension not loaded' };
+    try { await session.defaultSession.removeExtension(id); } catch {}
+    try {
+      const ext = await loadExtensionPath(rec.path);
+      return { ok: true, extension: loadedExtensions.get(ext.id) || null };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message ? err.message : err) };
+    }
+  });
 
   ipcMain.handle('extensions:load-dialog', async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender) || BrowserWindow.getFocusedWindow();

@@ -38,6 +38,7 @@
             <div class="tabs" id="tabs" role="tablist"></div>
             <div class="tab-indicator" id="tabIndicator"></div>
           </div>
+          <button class="icon-btn tabs-overflow" id="tabsOverflowBtn" hidden title="All tabs" aria-label="All tabs"></button>
           <button class="icon-btn tab-new" id="btnNewTab" title="New tab (Ctrl+T)" aria-label="New tab"></button>
           <div class="titlebar-fill" data-drag></div>
           <div class="concept-tag" aria-hidden="true">DARK&nbsp;&nbsp;/&nbsp;&nbsp;MINIMAL&nbsp;&nbsp;/&nbsp;&nbsp;FOCUS</div>
@@ -111,6 +112,7 @@
 
       <div class="suggest" id="suggest" hidden role="listbox"></div>
       <div class="tab-preview" id="tabPreview" hidden><div class="tp-title"></div><div class="tp-url"></div></div>
+      <div class="dl-panel" id="dlPanel" hidden></div>
       <div class="palette" id="palette" hidden>
         <div class="palette-box">
           <div class="palette-input-row"><span id="paletteIcon"></span><input id="paletteInput" type="text" placeholder="Type a command, tab or page…" spellcheck="false" autocomplete="off"></div>

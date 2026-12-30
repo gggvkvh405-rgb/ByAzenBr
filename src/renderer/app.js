@@ -63,12 +63,165 @@ const logoSVG = () =>
   `<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M60 4 L14 96 L34 96 L60 44 Z" fill="url(#lgL)"/><path d="M60 4 L106 96 L86 96 L60 44 Z" fill="url(#lgR)"/><path d="M60 4 L106 96 L94 96 L60 28 Z" fill="#fff" opacity="0.16"/><path d="M46 64 L75 64 L81 77 L52 77 Z" fill="url(#lgB)"/></svg>`;
 
 /* ------------------------------------------------------------------ state */
-const KINDS = ['newtab', 'web', 'image', 'history', 'bookmarks', 'downloads', 'settings', 'about', 'search', 'reader', 'trackers', 'tasks', 'reading'];
+const KINDS = ['newtab', 'web', 'image', 'history', 'bookmarks', 'downloads', 'settings', 'about', 'search', 'reader', 'trackers', 'tasks', 'reading', 'extensions'];
 const PAGE_TITLES = {
   newtab: 'New Tab', history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads',
   settings: 'Settings', about: 'About ByAzen', search: 'Search', image: 'Image', reader: 'Reader', trackers: 'Trackers', tasks: 'Task Manager', reading: 'Reading List',
 };
-const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'hidden', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false };
+
+/* ------------------------------------------------------------------ i18n */
+const STR = {
+  en: {
+    back: 'Back', forward: 'Forward', reload: 'Reload', home: 'Home', newTab: 'New tab',
+    searchOrUrl: 'Search or enter a URL', minimize: 'Minimize', maximize: 'Maximize', closeW: 'Close',
+    findPh: 'Find in page',
+    sideHome: 'Home', sideBookmarks: 'Bookmarks', sideHistory: 'History', sideDownloads: 'Downloads', sideFocus: 'Focus mode', sideSettings: 'Settings',
+    mNewTab: 'New tab', mNewWindow: 'New window', mGuest: 'Guest window', mHistory: 'History', mBookmarks: 'Bookmarks',
+    mDownloads: 'Downloads', mFind: 'Find in page', mReader: 'Reader mode', mReading: 'Reading list', mTasks: 'Task manager',
+    mTrackers: 'Trackers on this page', mPrint: 'Print page', mSaveHtml: 'Save page as HTML', mAllImages: 'Download all images',
+    mFloatVideo: 'Float video (PiP)', mSpeed: 'Playback speed', mCopyLink: 'Copy page link', mSettings: 'Settings',
+    mFocus: 'Focus mode', mExitFocus: 'Exit focus mode', mAbout: 'About ByAzen', mQuit: 'Quit ByAzen', mExtensions: 'Extensions library',
+    page_history: 'History', page_bookmarks: 'Bookmarks', page_downloads: 'Downloads', page_settings: 'Settings',
+    page_about: 'About ByAzen', page_reader: 'Reader', page_trackers: 'Trackers', page_tasks: 'Task Manager',
+    page_reading: 'Reading List', page_extensions: 'Extensions', page_search: 'Search', page_image: 'Image', page_newtab: 'New Tab',
+    sSearch: 'Search', sEngine: 'Search engine', sHomepage: 'Home page', sAppearance: 'Appearance', sFocus: 'Focus mode',
+    sBmBar: 'Bookmarks bar', sAutoSidebar: 'Auto-hide sidebar', sAnimations: 'Animations', sHideTabs: 'Hide tab strip',
+    sTheme: 'Theme', sZoom: 'Interface zoom', sClock: 'New-tab clock', sQuote: 'Daily quote', sWallpaperMode: 'Wallpaper',
+    sWallpaperUrl: 'Wallpaper image URL', sTiles: 'Start-page tiles', sPrivacy: 'Privacy', sBlockAds: 'Block ads & trackers',
+    sHttps: 'HTTPS-only mode', sTextOnly: 'Text-only loading', sDiscard: 'Auto-discard idle tabs', sRetention: 'Keep history for',
+    sPermissions: 'Site permissions', sStorage: 'Storage used', sDownloadsSec: 'Downloads', sOrganize: 'Organize into folders',
+    sTemplate: 'File name template', sExtensionsSec: 'Extensions', sUserscripts: 'Userscripts', sClearData: 'Clear browsing data',
+    sClearHistory: 'Clear history', sLanguage: 'Interface language', aboutTxt: 'Open about page',
+    thDark: 'Dark', thLight: 'Light', thSystem: 'System', clockHidden: 'Hidden', clockDigital: 'Digital', clockAnalog: 'Analog',
+    wpNone: 'None', wpSeasonal: 'Seasonal gradient', wpCustom: 'Custom image…', langAuto: 'Auto (system)', retForever: 'Forever',
+    dPauseAll: 'Pause all', dResumeAll: 'Resume all', dClearFinished: 'Clear finished', dSearchPh: 'Search downloads',
+    dNoDownloads: 'No downloads yet.', dNothingFound: 'Nothing matches your search.',
+    bExport: 'Export', bImport: 'Import', bCheckLinks: 'Check links', bDuplicates: 'Duplicates',
+    bSortAdded: 'Recently added', bSortTitle: 'Title A–Z', bSortDomain: 'Domain', bSortRecent: 'Recently opened',
+    bNoBookmarks: 'No bookmarks yet.',
+    hSearchPh: 'Search history', hClear: 'Clear history', hAllDomains: 'All domains',
+    ntTopSites: 'Top sites', ntRecentDl: 'Recent downloads', ntTip: 'Tip of the day', ntSearchPh: 'Search or enter a URL',
+    cmdSwitchTab: 'Switch to tab', cmdAddReading: 'Add to reading list', cmdBookmarkPage: 'Bookmark this page',
+    tabPin: 'Pin tab', tabUnpin: 'Unpin tab', tabDuplicate: 'Duplicate tab', tabReload: 'Reload', tabCloseOthers: 'Close other tabs', tabClose: 'Close tab',
+    extAdd: 'Add extension', extReload: 'Reload', extRemove: 'Remove', extStore: 'Chrome Web Store',
+    extInstalled: 'Installed extensions', extOpenLibrary: 'Open library', extNone: 'No extensions yet.',
+    tLinkCopied: 'Link copied', tImageCopied: 'Image copied to clipboard', tCopyFailed: 'Could not copy image',
+    tDownloadStarted: 'Download started', tAddedReading: 'Added to reading list', tAlreadyReading: 'Already in your reading list',
+    tTabPinned: 'Tab pinned', tTabUnpinned: 'Tab unpinned', readerLight: 'Light', readerDark: 'Dark', hintEmbed: 'Some sites block embedding.', hintOpenExt: 'Open externally', hintDesktop: 'In the desktop app every site opens in full.',
+    readerSave: 'Reading list', readerOriginal: 'Original',
+    extPageSub: 'Your extensions, in ByAzen style. Add unpacked folders or .crx files, import from Chrome, or browse the Chrome Web Store.',
+    extHowTo: 'How to add: open the Chrome Web Store, enable Developer mode on the Extensions page there, download an unpacked build — or use “Add extension” here. Import from Chrome pulls everything from your Chrome profile.',
+  },
+  ru: {
+    back: 'Назад', forward: 'Вперёд', reload: 'Обновить', home: 'Домой', newTab: 'Новая вкладка',
+    searchOrUrl: 'Поиск или URL', minimize: 'Свернуть', maximize: 'Развернуть', closeW: 'Закрыть',
+    findPh: 'Найти на странице',
+    sideHome: 'Главная', sideBookmarks: 'Закладки', sideHistory: 'История', sideDownloads: 'Загрузки', sideFocus: 'Фокус-режим', sideSettings: 'Настройки',
+    mNewTab: 'Новая вкладка', mNewWindow: 'Новое окно', mGuest: 'Гостевое окно', mHistory: 'История', mBookmarks: 'Закладки',
+    mDownloads: 'Загрузки', mFind: 'Найти на странице', mReader: 'Режим чтения', mReading: 'Список чтения', mTasks: 'Диспетчер задач',
+    mTrackers: 'Трекеры на этой странице', mPrint: 'Печать страницы', mSaveHtml: 'Сохранить страницу как HTML', mAllImages: 'Скачать все картинки',
+    mFloatVideo: 'Плавающее видео (PiP)', mSpeed: 'Скорость видео', mCopyLink: 'Копировать ссылку страницы', mSettings: 'Настройки',
+    mFocus: 'Фокус-режим', mExitFocus: 'Выйти из фокус-режима', mAbout: 'О ByAzen', mQuit: 'Выйти из ByAzen', mExtensions: 'Библиотека расширений',
+    page_history: 'История', page_bookmarks: 'Закладки', page_downloads: 'Загрузки', page_settings: 'Настройки',
+    page_about: 'О ByAzen', page_reader: 'Чтение', page_trackers: 'Трекеры', page_tasks: 'Диспетчер задач',
+    page_reading: 'Список чтения', page_extensions: 'Расширения', page_search: 'Поиск', page_image: 'Изображение', page_newtab: 'Новая вкладка',
+    sSearch: 'Поиск', sEngine: 'Поисковик', sHomepage: 'Домашняя страница', sAppearance: 'Внешний вид', sFocus: 'Фокус-режим',
+    sBmBar: 'Панель закладок', sAutoSidebar: 'Авто-скрытие панели', sAnimations: 'Анимации', sHideTabs: 'Скрыть полосу вкладок',
+    sTheme: 'Тема', sZoom: 'Масштаб интерфейса', sClock: 'Часы на новой вкладке', sQuote: 'Цитата дня', sWallpaperMode: 'Обои',
+    sWallpaperUrl: 'URL картинки обоев', sTiles: 'Плитки на стартовой', sPrivacy: 'Приватность', sBlockAds: 'Блокировать рекламу и трекеры',
+    sHttps: 'Только HTTPS', sTextOnly: 'Только текст', sDiscard: 'Выгружать простаивающие вкладки', sRetention: 'Хранить историю',
+    sPermissions: 'Разрешения сайтов', sStorage: 'Занято места', sDownloadsSec: 'Загрузки', sOrganize: 'Сортировать по папкам',
+    sTemplate: 'Шаблон имени файла', sExtensionsSec: 'Расширения', sUserscripts: 'Юзерскрипты', sClearData: 'Очистить данные браузера',
+    sClearHistory: 'Очистить историю', sLanguage: 'Язык интерфейса', aboutTxt: 'Открыть страницу «О программе»',
+    thDark: 'Тёмная', thLight: 'Светлая', thSystem: 'Системная', clockHidden: 'Hidden'.replace('Hidden', 'Скрыты'), clockDigital: 'Цифровые', clockAnalog: 'Аналоговые',
+    wpNone: 'Нет', wpSeasonal: 'Сезонный градиент', wpCustom: 'Своя картинка…', langAuto: 'Авто (система)', retForever: 'Вечно',
+    dPauseAll: 'Пауза всем', dResumeAll: 'Возобновить все', dClearFinished: 'Очистить завершённые', dSearchPh: 'Поиск загрузок',
+    dNoDownloads: 'Загрузок пока нет.', dNothingFound: 'Ничего не нашлось по поиску.',
+    bExport: 'Экспорт', bImport: 'Импорт', bCheckLinks: 'Проверить ссылки', bDuplicates: 'Дубликаты',
+    bSortAdded: 'Сначала новые', bSortTitle: 'По названию', bSortDomain: 'По домену', bSortRecent: 'Недавно открытые',
+    bNoBookmarks: 'Закладок пока нет.',
+    hSearchPh: 'Поиск по истории', hClear: 'Очистить историю', hAllDomains: 'Все домены',
+    ntTopSites: 'Частые сайты', ntRecentDl: 'Недавние загрузки', ntTip: 'Совет дня', ntSearchPh: 'Поиск или URL',
+    cmdSwitchTab: 'Перейти к вкладке', cmdAddReading: 'В список чтения', cmdBookmarkPage: 'Закладка этой страницы',
+    tabPin: 'Закрепить вкладку', tabUnpin: 'Открепить вкладку', tabDuplicate: 'Дублировать вкладку', tabReload: 'Перезагрузить', tabCloseOthers: 'Закрыть остальные', tabClose: 'Закрыть вкладку',
+    extAdd: 'Добавить расширение', extReload: 'Перезагрузить', extRemove: 'Убрать', extStore: 'Chrome Web Store',
+    extInstalled: 'Установленные расширения', extOpenLibrary: 'Открыть библиотеку', extNone: 'Расширений пока нет.',
+    tLinkCopied: 'Ссылка скопирована', tImageCopied: 'Изображение скопировано в буфер обмена', tCopyFailed: 'Не удалось скопировать изображение',
+    tDownloadStarted: 'Загрузка началась', tAddedReading: 'Добавлено в список чтения', tAlreadyReading: 'Уже в списке чтения',
+    tTabPinned: 'Вкладка закреплена', tTabUnpinned: 'Вкладка откреплена', readerLight: 'Светлая', readerDark: 'Тёмная', hintEmbed: 'Некоторые сайты запрещают встраивание.', hintOpenExt: 'Открыть снаружи', hintDesktop: 'В десктопном приложении сайты открываются полностью.',
+    readerSave: 'Список чтения', readerOriginal: 'Оригинал',
+    extPageSub: 'Ваши расширения в стиле ByAzen. Добавляйте unpacked-папки и .crx, импортируйте из Chrome или заходите в Chrome Web Store.',
+    extHowTo: 'Как добавить: откройте Chrome Web Store, включите режим разработчика на странице расширений там и скачайте unpacked-сборку — или нажмите «Добавить расширение» здесь. Импорт из Chrome подтянет всё из вашего профиля Chrome.',
+  },
+  de: {
+    back: 'Zurück', forward: 'Vorwärts', reload: 'Neu laden', home: 'Start', newTab: 'Neuer Tab',
+    searchOrUrl: 'Suchen oder URL eingeben', minimize: 'Minimieren', maximize: 'Maximieren', closeW: 'Schließen',
+    findPh: 'Auf Seite suchen',
+    sideHome: 'Start', sideBookmarks: 'Lesezeichen', sideHistory: 'Verlauf', sideDownloads: 'Downloads', sideFocus: 'Fokusmodus', sideSettings: 'Einstellungen',
+    mNewTab: 'Neuer Tab', mNewWindow: 'Neues Fenster', mGuest: 'Gastfenster', mHistory: 'Verlauf', mBookmarks: 'Lesezeichen',
+    mDownloads: 'Downloads', mFind: 'Auf Seite suchen', mReader: 'Lesemodus', mReading: 'Leseliste', mTasks: 'Task-Manager',
+    mTrackers: 'Tracker auf dieser Seite', mPrint: 'Seite drucken', mSaveHtml: 'Seite als HTML speichern', mAllImages: 'Alle Bilder herunterladen',
+    mFloatVideo: 'Video schwebend (PiP)', mSpeed: 'Wiedergabegeschwindigkeit', mCopyLink: 'Seitenlink kopieren', mSettings: 'Einstellungen',
+    mFocus: 'Fokusmodus', mExitFocus: 'Fokusmodus beenden', mAbout: 'Über ByAzen', mQuit: 'ByAzen beenden', mExtensions: 'Erweiterungsbibliothek',
+    page_history: 'Verlauf', page_bookmarks: 'Lesezeichen', page_downloads: 'Downloads', page_settings: 'Einstellungen',
+    page_about: 'Über ByAzen', page_reader: 'Leser', page_trackers: 'Tracker', page_tasks: 'Task-Manager',
+    page_reading: 'Leseliste', page_extensions: 'Erweiterungen', page_search: 'Suche', page_image: 'Bild', page_newtab: 'Neuer Tab',
+    sSearch: 'Suche', sEngine: 'Suchmaschine', sHomepage: 'Startseite', sAppearance: 'Aussehen', sFocus: 'Fokusmodus',
+    sBmBar: 'Lesezeichenleiste', sAutoSidebar: 'Sidebar automatisch ausblenden', sAnimations: 'Animationen', sHideTabs: 'Tab-Leiste ausblenden',
+    sTheme: 'Design', sZoom: 'Oberflächen-Zoom', sClock: 'Uhr auf neuer Tab-Seite', sQuote: 'Spruch des Tages', sWallpaperMode: 'Hintergrund',
+    sWallpaperUrl: 'Bild-URL für Hintergrund', sTiles: 'Kacheln auf Startseite', sPrivacy: 'Datenschutz', sBlockAds: 'Werbung & Tracker blockieren',
+    sHttps: 'Nur HTTPS', sTextOnly: 'Nur Text', sDiscard: 'Untätige Tabs entladen', sRetention: 'Verlauf behalten',
+    sPermissions: 'Website-Berechtigungen', sStorage: 'Speicherverbrauch', sDownloadsSec: 'Downloads', sOrganize: 'In Ordner sortieren',
+    sTemplate: 'Dateinamen-Vorlage', sExtensionsSec: 'Erweiterungen', sUserscripts: 'Userscripts', sClearData: 'Browserverlaufsdaten löschen',
+    sClearHistory: 'Verlauf löschen', sLanguage: 'Oberflächensprache', aboutTxt: 'Über-Seite öffnen',
+    thDark: 'Dunkel', thLight: 'Hell', thSystem: 'System', clockHidden: 'Ausgeblendet', clockDigital: 'Digital', clockAnalog: 'Analog',
+    wpNone: 'Keiner', wpSeasonal: 'Saisonaler Verlauf', wpCustom: 'Eigenes Bild…', langAuto: 'Auto (System)', retForever: 'Für immer',
+    dPauseAll: 'Alle pausieren', dResumeAll: 'Alle fortsetzen', dClearFinished: 'Fertige löschen', dSearchPh: 'Downloads suchen',
+    dNoDownloads: 'Noch keine Downloads.', dNothingFound: 'Nichts gefunden.',
+    bExport: 'Export', bImport: 'Import', bCheckLinks: 'Links prüfen', bDuplicates: 'Duplikate',
+    bSortAdded: 'Zuletzt hinzugefügt', bSortTitle: 'Titel A–Z', bSortDomain: 'Domain', bSortRecent: 'Zuletzt geöffnet',
+    bNoBookmarks: 'Noch keine Lesezeichen.',
+    hSearchPh: 'Verlauf suchen', hClear: 'Verlauf löschen', hAllDomains: 'Alle Domains',
+    ntTopSites: 'Häufige Seiten', ntRecentDl: 'Letzte Downloads', ntTip: 'Tipp des Tages', ntSearchPh: 'Suchen oder URL eingeben',
+    cmdSwitchTab: 'Zu Tab wechseln', cmdAddReading: 'Zur Leseliste', cmdBookmarkPage: 'Seite als Lesezeichen speichern',
+    tabPin: 'Tab anpinnen', tabUnpin: 'Tab lösen', tabDuplicate: 'Tab duplizieren', tabReload: 'Neu laden', tabCloseOthers: 'Andere Tabs schließen', tabClose: 'Tab schließen',
+    extAdd: 'Erweiterung hinzufügen', extReload: 'Neu laden', extRemove: 'Entfernen', extStore: 'Chrome Web Store',
+    extInstalled: 'Installierte Erweiterungen', extOpenLibrary: 'Bibliothek öffnen', extNone: 'Noch keine Erweiterungen.',
+    tLinkCopied: 'Link kopiert', tImageCopied: 'Bild in Zwischenablage kopiert', tCopyFailed: 'Bild konnte nicht kopiert werden',
+    tDownloadStarted: 'Download gestartet', tAddedReading: 'Zur Leseliste hinzugefügt', tAlreadyReading: 'Bereits in der Leseliste',
+    tTabPinned: 'Tab angepinnt', tTabUnpinned: 'Tab gelöst', readerLight: 'Hell', readerDark: 'Dunkel', hintEmbed: 'Manche Seiten blockieren Einbettung.', hintOpenExt: 'Extern öffnen', hintDesktop: 'In der Desktop-App öffnen sich alle Seiten vollständig.',
+    readerSave: 'Leseliste', readerOriginal: 'Original',
+    extPageSub: 'Ihre Erweiterungen im ByAzen-Stil. Entpackte Ordner oder .crx hinzufügen, aus Chrome importieren oder den Chrome Web Store besuchen.',
+    extHowTo: 'So geht’s: Chrome Web Store öffnen, Entwicklermodus auf der Erweiterungsseite dort aktivieren und einen entpackten Build laden — oder hier „Erweiterung hinzufügen“ nutzen. Der Chrome-Import zieht alles aus Ihrem Chrome-Profil.',
+  },
+};
+function curLang() {
+  const setting = (settings && settings.language) || 'auto';
+  if (setting === 'ru' || setting === 'en' || setting === 'de') return setting;
+  const nav = String((typeof navigator !== 'undefined' && navigator.language) || '').toLowerCase();
+  return nav.startsWith('ru') ? 'ru' : nav.startsWith('de') ? 'de' : 'en';
+}
+function t(key) {
+  const lang = curLang();
+  return (STR[lang] && STR[lang][key]) || STR.en[key] || key;
+}
+function pageTitle(kind) {
+  return t(`page_${kind}`) !== `page_${kind}` ? t(`page_${kind}`) : (PAGE_TITLES[kind] || 'ByAzen');
+}
+function applyStaticI18n() {
+  const setTitle = (sel, key) => { const el = $(sel); if (el) { el.title = t(key); el.setAttribute('aria-label', t(key)); } };
+  setTitle('#navBack', 'back'); setTitle('#navForward', 'forward'); setTitle('#navReload', 'reload'); setTitle('#navHome', 'home');
+  setTitle('#btnNewTab', 'newTab'); setTitle('#btnReader', 'mReader'); setTitle('#btnShield', 'mTrackers');
+  setTitle('#btnExtensions', 'mExtensions'); setTitle('#btnPanel', 'sAutoSidebar'); setTitle('#btnMenu', 'mSettings');
+  setTitle('#winMin', 'minimize'); setTitle('#winMax', 'maximize'); setTitle('#winClose', 'closeW');
+  setTitle('#sideHome', 'sideHome'); setTitle('#sideBookmarks', 'sideBookmarks'); setTitle('#sideHistory', 'sideHistory');
+  setTitle('#sideDownloads', 'sideDownloads'); setTitle('#sideFocus', 'sideFocus'); setTitle('#sideSettings', 'sideSettings');
+  const omni = $('#omniInput'); if (omni) omni.placeholder = t('searchOrUrl');
+  const find = $('#findInput'); if (find) find.placeholder = t('findPh');
+  document.documentElement.lang = curLang();
+}
+
+const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto' };
 const ENGINES = ['byazen', 'duckduckgo', 'google', 'bing'];
 
 let bookmarks = [];
@@ -76,6 +229,7 @@ let history = [];
 let settings = { ...DEFAULT_SETTINGS };
 let closedStack = [];
 let downloadsCache = [];
+let frameHintDismissed = false;
 let reading = [];
 let searchHistory = [];
 const dlPrev = new Map(); // download id -> { t, bytes } for speed/ETA
@@ -116,6 +270,7 @@ function sanitizeState(raw) {
   settings.tiles = Array.isArray(settings.tiles) ? settings.tiles.filter((x) => x && typeof x.label === 'string' && x.label.trim() && typeof x.url === 'string' && x.url.trim()).slice(0, 8).map((x) => ({ label: x.label.trim().slice(0, 40), url: x.url.trim().slice(0, 500) })) : null;
   if (!settings.tiles || !settings.tiles.length) settings.tiles = null;
   settings.historyRetentionDays = String(settings.historyRetentionDays || '0');
+  if (!['auto', 'ru', 'en', 'de'].includes(settings.language)) settings.language = 'auto';
   reading = (Array.isArray(r.reading) ? r.reading : []).filter((x) => x && /^https?:\/\//i.test(x.url || '')).slice(0, 200).map((x) => ({ url: x.url, title: String(x.title || x.url), addedAt: Number(x.addedAt) || Date.now(), done: !!x.done }));
   searchHistory = (Array.isArray(r.searchHistory) ? r.searchHistory : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 50);
   closedStack = (Array.isArray(r.closedTabs) ? r.closedTabs : []).slice(0, 10).map(sanitizeSeed);
@@ -182,10 +337,10 @@ function pushSearchHistory(seed) {
   searchHistory = [q, ...searchHistory.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 50);
 }
 function addToReading(url, title) {
-  if (reading.some((r) => r.url === url)) { toast('Already in your reading list'); return; }
+  if (reading.some((r) => r.url === url)) { toast(t('tAlreadyReading')); return; }
   reading.unshift({ url, title: title || url, addedAt: Date.now(), done: false });
   save();
-  toast('Added to reading list');
+  toast(t('tAddedReading'));
 }
 const fileUrl = (p) => `file:///${String(p).replace(/\\/g, '/').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/')}`;
 function refreshNewtabTabs() {
@@ -206,7 +361,7 @@ function togglePin(tab) {
   }
   tabsSig = '';
   renderTabs(); save();
-  toast(tab.pinned ? 'Tab pinned' : 'Tab unpinned');
+  toast(tab.pinned ? t('tTabPinned') : t('tTabUnpinned'));
 }
 
 function looksLikeUrl(s) {
@@ -383,6 +538,57 @@ function showTabPreview(tab, rect) {
   el.hidden = false;
 }
 
+const TIPS = {
+  en: [
+    'Right-click any image: copy it, download it, or copy its address.',
+    'Press Ctrl+Shift+P for the command palette — every action, one key.',
+    'Pin a tab with right-click to keep it compact and safe from accidental closes.',
+    'Ctrl+Shift+R turns any article into clean reading text.',
+    'Type a math expression like 12*8% in the address bar — ByAzen calculates.',
+    'Guest windows (Ctrl+Shift+G) leave nothing behind.',
+    'Downloads appear in the little panel at the bottom-right as they happen.',
+  ],
+  ru: [
+    'Правый клик по картинке: копирование, скачивание или адрес — на выбор.',
+    'Ctrl+Shift+P — палитра команд: все действия одним нажатием.',
+    'Закрепляйте вкладки правым кликом — они станут компактными и не закроются случайно.',
+    'Ctrl+Shift+R превращает любую статью в чистый текст для чтения.',
+    'Печатайте в адресной строке 12*8% — ByAzen сосчитает.',
+    'Гостевые окна (Ctrl+Shift+G) не оставляют следов.',
+    'Загрузки появляются в панели справа внизу по ходу скачивания.',
+  ],
+  de: [
+    'Rechtsklick auf ein Bild: kopieren, herunterladen oder Adresse kopieren.',
+    'Strg+Umschalt+P öffnet die Befehlspalette — alles mit einem Tastendruck.',
+    'Tabs anpinnen geht per Rechtsklick — kompakt und vor versehentlichem Schließen sicher.',
+    'Strg+Umschalt+R macht aus jedem Artikel sauberen Lesetext.',
+    'Tippen Sie 12*8% in die Adressleiste — ByAzen rechnet.',
+    'Gastfenster (Strg+Umschalt+G) hinterlassen keine Spuren.',
+    'Downloads erscheinen unten rechts in einem kleinen Panel.',
+  ],
+};
+function tipOfDay() {
+  const arr = TIPS[curLang()] || TIPS.en;
+  const start = new Date(new Date().getFullYear(), 0, 0);
+  const day = Math.floor((Date.now() - start.getTime()) / 86400000);
+  return arr[day % arr.length];
+}
+function newtabWidgetsHTML() {
+  const counts = new Map();
+  history.forEach((h) => { const d = hostOf(h.url); if (d) counts.set(d, (counts.get(d) || 0) + 1); });
+  const topSites = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const recentDl = downloadsCache.filter((d) => d.state === 'completed' && d.savePath).slice(0, 3);
+  const parts = [];
+  if (topSites.length) {
+    parts.push(`<div class="nt-widget"><div class="nt-widget-title">${t('ntTopSites')}</div><div class="nt-topsites">${topSites.map(([dom]) => `<button class="nt-site" data-nt-open="https://${esc(dom)}" title="${esc(dom)}">${favImg(`https://${dom}`)}<span>${esc(dom.replace(/^www\./, ''))}</span></button>`).join('')}</div></div>`);
+  }
+  if (recentDl.length) {
+    parts.push(`<div class="nt-widget"><div class="nt-widget-title">${t('ntRecentDl')}</div><div class="nt-recentdl">${recentDl.map((d) => `<button class="nt-dl" data-nt-openfile="${esc(d.id)}" title="${esc(d.filename || '')}">${I.check}<span>${esc(d.filename || 'Download')}</span></button>`).join('')}</div></div>`);
+  }
+  parts.push(`<div class="nt-widget nt-tip"><div class="nt-widget-title">${t('ntTip')}</div><div class="nt-tip-text">${esc(tipOfDay())}</div></div>`);
+  return `<div class="nt-widgets">${parts.join('')}</div>`;
+}
+
 function newtabHTML() {
   const tiles = settingsTiles().map((tile) => ({ ...tile, icon: tileIcon(tile) }));
   const seasonIdx = Math.floor(new Date().getMonth() / 3);
@@ -397,11 +603,12 @@ function newtabHTML() {
       <h1 class="nt-title">ByAzen</h1>
       <div class="nt-sub">BROWSE BEYOND.</div>
       <form class="nt-search" autocomplete="off">${I.search}
-        <input class="nt-search-input" type="text" placeholder="Search or enter a URL" spellcheck="false" autocomplete="off" aria-label="Search or enter a URL">
+        <input class="nt-search-input" type="text" placeholder="${t('ntSearchPh')}" spellcheck="false" autocomplete="off" aria-label="${t('ntSearchPh')}">
         <span class="nt-kbd">${esc(KBD_LABEL)}</span>
       </form>
       <div class="tiles">${tiles.map((t) => `<button class="tile" data-open-url="${esc(t.url)}" title="${esc(t.url)}">${t.icon}<span>${esc(t.label)}</span></button>`).join('')}</div>
       ${quoteHtml}
+      ${newtabWidgetsHTML()}
     </div>
     <footer class="nt-foot">
       <div class="nt-date-block"><div class="nt-date"></div><div class="nt-greet"></div></div>
@@ -440,10 +647,20 @@ function buildTabElement(tab) {
     const el = document.createElement('div');
     el.className = 'tab-view';
     el.innerHTML = `<div class="web-frame-wrap">
-      <div class="web-frame-hint">${I.globe}<span>Preview: if the site blocks embedding, <a href="${esc(tab.url)}" target="_blank" rel="noreferrer">open it externally</a> — in the desktop app every site opens in full.</span></div>
+      <div class="web-frame-hint">${I.globe}<span>${esc(t('hintEmbed'))} <a href="${esc(tab.url)}" target="_blank" rel="noreferrer">${esc(t('hintOpenExt'))} →</a> · ${esc(t('hintDesktop'))}</span><button class="hint-x" title="Dismiss" aria-label="Dismiss">${I.close}</button></div>
       <iframe class="web-frame" title="${esc(tab.title || tab.url)}" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" referrerpolicy="no-referrer"></iframe>
     </div>`;
     tab.frame = $('iframe', el);
+    {
+      const hint = $('.web-frame-hint', el);
+      if (hint) {
+        if (frameHintDismissed) hint.style.display = 'none';
+        const x = $('.hint-x', hint);
+        if (x) x.addEventListener('click', () => { frameHintDismissed = true; hint.style.display = 'none'; });
+        setTimeout(() => { if (!frameHintDismissed) hint.classList.add('hint-faded'); }, 8000);
+        hint.addEventListener('mouseenter', () => hint.classList.remove('hint-faded'));
+      }
+    }
     tab.frame.addEventListener('load', () => { tab.loading = false; renderTabs(); updateNavButtons(); });
     return el;
   }
@@ -569,7 +786,7 @@ function activateTab(id, { focusNewtab = false } = {}) {
 function openPage(kind) {
   const existing = tabs.find((t) => t.kind === kind);
   if (existing) { activateTab(existing.id); return existing; }
-  return createTab({ kind, url: `byazen://${kind}`, title: PAGE_TITLES[kind], query: '' });
+  return createTab({ kind, url: `byazen://${kind}`, title: pageTitle(kind), query: '' });
 }
 function navigateInput(input, tab = activeTab()) {
   if (!tab) return;
@@ -637,7 +854,7 @@ function tabIconHTML(tab) {
   }
   if (tab.kind === 'image') return `<span class="tab-favicon">${favImg(tab.url)}</span>`;
   if (tab.kind === 'newtab') return `<span class="tab-favicon">${logoSVG()}</span>`;
-  const icons = { history: I.history, bookmarks: I.bookmark, downloads: I.download, settings: I.gear, about: I.globe, search: I.search, reader: I.book, trackers: I.shield, tasks: I.activity, reading: I.list };
+  const icons = { history: I.history, bookmarks: I.bookmark, downloads: I.download, settings: I.gear, about: I.globe, search: I.search, reader: I.book, trackers: I.shield, tasks: I.activity, reading: I.list, extensions: I.puzzle };
   return `<span class="tab-favicon">${icons[tab.kind] || I.globe}</span>`;
 }
 function positionTabIndicator() {
@@ -650,6 +867,50 @@ function positionTabIndicator() {
   ind.style.transform = `translateX(${act.offsetLeft}px)`;
 }
 let tabsSig = '';
+function updateTabsOverflow() {
+  const btn = $('#tabsOverflowBtn');
+  if (btn) btn.hidden = !(tabsEl.scrollWidth > tabsEl.clientWidth + 4);
+}
+function scrollActiveTabIntoView() {
+  const act = $('.tab.active', tabsEl);
+  if (!act) return;
+  const left = act.offsetLeft; const right = left + act.offsetWidth;
+  const viewL = tabsEl.scrollLeft; const viewR = viewL + tabsEl.clientWidth;
+  if (left < viewL || right > viewR) tabsEl.scrollTo({ left: Math.max(0, left - 16), behavior: 'smooth' });
+}
+function showAllTabsMenu() {
+  const btn = $('#tabsOverflowBtn');
+  if (!btn) return;
+  document.querySelectorAll('.tab-menu').forEach((el) => el.remove());
+  const menu = document.createElement('div');
+  menu.className = 'tab-menu menu-pop tabs-all-menu';
+  menu.innerHTML = tabs.map((t) => `<button data-atab="${t.id}">${tabIconHTML(t)}<span>${esc(t.title || 'New Tab')}</span>${t.pinned ? '<span class="atab-pin">•</span>' : ''}</button>`).join('');
+  document.body.appendChild(menu);
+  const r = btn.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 250))}px`;
+  menu.style.top = `${r.bottom + 6}px`;
+  const remove = () => { menu.remove(); document.removeEventListener('click', onDoc, true); };
+  const onDoc = (e) => { if (!menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) remove(); };
+  setTimeout(() => document.addEventListener('click', onDoc, true), 0);
+  menu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-atab]');
+    if (!b) return;
+    remove();
+    activateTab(b.dataset.atab);
+  });
+}
+function wireTabsChrome() {
+  tabsEl.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && tabsEl.scrollWidth > tabsEl.clientWidth) {
+      tabsEl.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
+  }, { passive: false });
+  const btn = $('#tabsOverflowBtn');
+  if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); showAllTabsMenu(); });
+  window.addEventListener('resize', updateTabsOverflow);
+}
+
 function renderTabs() {
   // Skip the DOM rebuild when nothing visible changed (navigation/title events
   // fire in bursts) — fewer layout/paint cycles, less CPU.
@@ -681,6 +942,8 @@ function renderTabs() {
   });
   $$('[data-close]', tabsEl).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); closeTab(tabs.find((t) => t.id === b.dataset.close)); }));
   positionTabIndicator();
+  scrollActiveTabIntoView();
+  updateTabsOverflow();
 }
 tabsEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
 
@@ -961,7 +1224,7 @@ function renderImageViewer(tab) {
       else toast('Could not derive a search from this file name');
     }
     else if (act === 'download') downloadFile(tab.url);
-    else if (act === 'copyimage') copyImageToClipboard(tab.url).then((ok) => toast(ok ? 'Image copied to clipboard' : 'Copy failed — try Open original'));
+    else if (act === 'copyimage') copyImageToClipboard(tab.url).then((r) => toast(r && r.ok ? t('tImageCopied') : `${t('tCopyFailed')}${r && r.error ? `: ${r.error}` : ''}`));
     else if (act === 'copy') {
       if (navigator.clipboard) navigator.clipboard.writeText(tab.url).then(() => toast('Image link copied')).catch(() => toast('Copy failed'));
       else toast('Copy unavailable here');
@@ -1085,9 +1348,9 @@ function renderReaderPage(tab) {
     <div class="reader-bar">
       <button class="btn" data-rd="smaller" title="Smaller text">A−</button>
       <button class="btn" data-rd="bigger" title="Larger text">A+</button>
-      <button class="btn" data-rd="theme">${tab._rdTheme === 'light' ? 'Dark' : 'Light'}</button>
-      <button class="btn" data-rd="save">${I.bookmark} Reading list</button>
-      <button class="btn" data-rd="original">${I.external} Original</button>
+      <button class="btn" data-rd="theme">${tab._rdTheme === 'light' ? t('readerDark') : t('readerLight')}</button>
+      <button class="btn" data-rd="save">${I.bookmark} ${t('readerSave')}</button>
+      <button class="btn" data-rd="original">${I.external} ${t('readerOriginal')}</button>
     </div>
     <h1 class="reader-title">${esc(rd.title || 'Reader')}</h1>
     <div class="reader-body" style="font-size:${tab._rdSize}px">${rd.blocks.map((b) => `<p>${esc(b)}</p>`).join('')}</div>
@@ -1153,7 +1416,7 @@ function fmtMem(v) {
 function renderTasksPage(tab) {
   clearInterval(tab._taskTimer);
   pageShell(tab, {
-    title: 'Task Manager',
+    title: t('page_tasks'),
     sub: 'Live CPU and memory per process. End a stuck renderer without closing ByAzen.',
     sub2disabled: true,
     body: `<div class="row-list" id="taskList"></div>`,
@@ -1184,7 +1447,7 @@ function renderTasksPage(tab) {
 /* --------------------------------------------------------- reading list */
 function renderReadingPage(tab) {
   pageShell(tab, {
-    title: 'Reading List',
+    title: t('page_reading'),
     sub: reading.length ? `${reading.length} saved article(s) — stored locally, offline-friendly.` : 'Save articles with Ctrl+Shift+D or from Reader mode.',
     body: `<div class="row-list" id="readingList"></div>`,
   });
@@ -1256,6 +1519,132 @@ function openSlideshow(list) {
   show(); play();
 }
 
+/* ----------------------------------------------------- download panel */
+const dlCompletedAt = new Map();
+let dlPanelTimer = null;
+function renderDownloadPanel(list) {
+  const panel = $('#dlPanel');
+  if (!panel) return;
+  const now = Date.now();
+  const all = list || [];
+  for (const id of [...dlCompletedAt.keys()]) {
+    const d = all.find((x) => x.id === id);
+    if (!d || d.state !== 'completed') dlCompletedAt.delete(id);
+  }
+  const items = all.filter((d) => {
+    if (d.state === 'completed') {
+      if (!dlCompletedAt.has(d.id)) dlCompletedAt.set(d.id, now);
+      return now - dlCompletedAt.get(d.id) < 6000;
+    }
+    return ['progressing', 'paused', 'interrupted'].includes(d.state);
+  });
+  document.body.classList.toggle('dl-activeNow', all.some((d) => d.state === 'progressing'));
+  if (!items.length) { panel.hidden = true; panel.innerHTML = ''; return; }
+  panel.hidden = false;
+  const nowMs = Date.now();
+  panel.innerHTML = items.map((d) => {
+    const pct = d.total ? Math.min(100, Math.round((d.received / d.total) * 100)) : 0;
+    const prev = dlPrev.get(d.id);
+    const rate = prev && nowMs > prev.t && d.state === 'progressing' ? Math.max(0, (d.received - prev.bytes) / ((nowMs - prev.t) / 1000)) : 0;
+    if (d.state === 'progressing') dlPrev.set(d.id, { t: nowMs, bytes: d.received });
+    const eta = rate > 0 && d.total > d.received ? ` · ~${Math.ceil((d.total - d.received) / rate)}s` : '';
+    const done = d.state === 'completed';
+    const meta = done
+      ? `${fmtBytes(d.received)} · ${t('page_downloads')}`
+      : `${pct}% · ${fmtBytes(d.received)}${d.total ? ' / ' + fmtBytes(d.total) : ''}${rate ? ` · ${fmtRate(rate)}${eta}` : ''}${d.state === 'paused' ? ` · ${t('dPauseAll').split(' ')[0]}` : ''}`;
+    const controls = done
+      ? `<button class="mini-btn" data-dp-open="${esc(d.id)}" title="Open file">${I.external}</button><button class="mini-btn" data-dp-reveal="${esc(d.id)}" title="Show in folder">${I.folder}</button>`
+      : d.state === 'progressing'
+        ? `<button class="mini-btn" data-dp-pause="${esc(d.id)}" title="Pause">${I.pause}</button><button class="mini-btn" data-dp-cancel="${esc(d.id)}" title="Cancel">${I.close}</button>`
+        : `<button class="mini-btn" data-dp-resume="${esc(d.id)}" title="Resume">${I.play}</button><button class="mini-btn" data-dp-cancel="${esc(d.id)}" title="Cancel">${I.close}</button>`;
+    return `<div class="dl-card ${done ? 'done' : ''}" data-dl-card="${esc(d.id)}">
+      <span class="dl-card-icon">${done ? I.check : I.download}</span>
+      <span class="dl-card-main"><span class="dl-card-name">${esc(d.filename || 'Download')}</span>
+      <span class="dl-card-meta">${esc(meta)}</span>
+      <span class="dl-progress"><span class="dl-progress-bar ${d.state === 'progressing' ? 'live' : ''}" style="width:${pct}%"></span></span></span>
+      <span class="dl-card-actions">${controls}</span>
+    </div>`;
+  }).join('');
+  if (api) {
+    $$('[data-dp-open]', panel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); api.downloads.open(b.dataset.dpOpen); }));
+    $$('[data-dp-reveal]', panel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); api.downloads.reveal(b.dataset.dpReveal); }));
+    $$('[data-dp-pause]', panel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); api.downloads.pause && api.downloads.pause(b.dataset.dpPause); }));
+    $$('[data-dp-resume]', panel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); api.downloads.resume && api.downloads.resume(b.dataset.dpResume); }));
+    $$('[data-dp-cancel]', panel).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); api.downloads.cancel && api.downloads.cancel(b.dataset.dpCancel); }));
+  }
+  $$('.dl-card', panel).forEach((c) => c.addEventListener('click', () => openPage('downloads')));
+  clearTimeout(dlPanelTimer);
+  if (items.some((d) => d.state === 'completed')) dlPanelTimer = setTimeout(() => renderDownloadPanel(downloadsCache), 6500);
+}
+
+/* ------------------------------------------------------ extensions page */
+function renderExtensionsPage(tab) {
+  pageShell(tab, {
+    title: t('page_extensions'),
+    sub: t('extPageSub'),
+    actions: `<span style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="extPageAdd">${I.plus} ${t('extAdd')}</button>
+      <button class="btn" id="extPageImport">${I.download} Chrome</button>
+      <button class="btn" id="extPageStore">${I.external} ${t('extStore')}</button></span>`,
+    body: `<div class="card" style="margin-bottom:18px"><div class="card-row"><div><div class="hint" style="white-space:normal">${t('extHowTo')}</div></div></div></div>
+      <div class="section-title">${t('extInstalled')}</div>
+      <div class="ext-grid" id="extGrid"><div class="empty-state">${I.puzzle}<br>Loading…</div></div>`,
+  });
+  const grid = $('#extGrid', tab.el);
+  const renderList = async () => {
+    if (!grid) return;
+    if (!api || !api.extensions) {
+      grid.innerHTML = `<div class="empty-state">${I.puzzle}<br>Extensions are available in the desktop app (.exe).</div>`;
+      return;
+    }
+    const list = await api.extensions.list().catch(() => []);
+    if (!grid.isConnected) return;
+    grid.innerHTML = list.length ? list.map((e) => `
+      <div class="ext-card">
+        <div class="ext-card-head">
+          ${e.icon ? `<img class="ext-icon" src="${esc(fileUrl(e.icon))}" alt="">` : `<span class="ext-icon ext-letter">${esc((e.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>`}
+          <div class="ext-card-titles"><div class="ext-name" title="${esc(e.name || '')}">${esc(e.name || e.id)}</div>
+          ${e.version ? `<span class="ext-ver">v${esc(e.version)}</span>` : ''}</div>
+        </div>
+        ${e.description ? `<div class="ext-desc">${esc(e.description)}</div>` : ''}
+        <div class="ext-path">${esc(e.path || '')}</div>
+        <div class="ext-card-actions">
+          <button class="btn" data-ext-reload="${esc(e.id)}">${I.reload} ${t('extReload')}</button>
+          <button class="btn danger" data-ext-remove="${esc(e.id)}">${I.close} ${t('extRemove')}</button>
+        </div>
+      </div>`).join('')
+      : `<div class="empty-state">${I.puzzle}<br>${t('extNone')}<br>Use “Add extension” or “Import from Chrome” above.</div>`;
+    $$('[data-ext-remove]', grid).forEach((b) => b.addEventListener('click', async () => {
+      await api.extensions.remove(b.dataset.extRemove).catch(() => {});
+      toast('Extension removed'); renderList();
+    }));
+    $$('[data-ext-reload]', grid).forEach((b) => b.addEventListener('click', async () => {
+      const res = api.extensions.reload ? await api.extensions.reload(b.dataset.extReload).catch(() => null) : null;
+      toast(res && res.ok ? 'Extension reloaded' : 'Could not reload extension');
+      renderList();
+    }));
+  };
+  renderList();
+  const addBtn = $('#extPageAdd', tab.el);
+  if (addBtn) addBtn.addEventListener('click', async () => {
+    if (!api || !api.extensions) { toast('Extensions are available in the desktop app'); return; }
+    const res = await api.extensions.load().catch((e) => ({ ok: false, error: String(e) }));
+    if (res && res.ok) { toast(`Extension loaded: ${res.extension ? res.extension.name : ''}`); renderList(); }
+    else if (res && !res.canceled) toast(`Could not load extension${res.error ? ': ' + res.error : ''}`);
+  });
+  const importBtn = $('#extPageImport', tab.el);
+  if (importBtn) importBtn.addEventListener('click', async () => {
+    if (!api || !api.extensions || !api.extensions.importFromChrome) { toast('Chrome import is available in the desktop app'); return; }
+    const res = await api.extensions.importFromChrome().catch(() => null);
+    if (res) {
+      toast(res.loaded && res.loaded.length ? `Imported ${res.loaded.length} extension(s)${res.failed ? `, ${res.failed} failed` : ''}` : 'No Chrome extensions found');
+      renderList();
+    }
+  });
+  const storeBtn = $('#extPageStore', tab.el);
+  if (storeBtn) storeBtn.addEventListener('click', () => openInputInNewTab('https://chromewebstore.google.com/category/extensions'));
+}
+
 function renderPage(tab) {
   if (!tab || tab.kind === 'web' || tab.kind === 'newtab') return;
   if (tab.kind === 'image') return renderImageViewer(tab);
@@ -1269,13 +1658,14 @@ function renderPage(tab) {
   if (tab.kind === 'trackers') return renderTrackersPage(tab);
   if (tab.kind === 'tasks') return renderTasksPage(tab);
   if (tab.kind === 'reading') return renderReadingPage(tab);
+  if (tab.kind === 'extensions') return renderExtensionsPage(tab);
 }
 
 function renderHistoryPage(tab) {
   pageShell(tab, {
-    title: 'History', sub: history.length ? `${history.length} visited page${history.length === 1 ? '' : 's'} — stored only on this device` : 'Pages you visit will appear here.',
-    actions: history.length ? `<button class="btn danger" id="clearHistoryBtn">${I.trash} Clear history</button>` : '',
-    body: `<div class="page-search">${I.search}<input id="historySearch" type="text" placeholder="Search history" value="${esc(tab.pageQuery || '')}" spellcheck="false"></div><div class="chip-row" id="historyChips"></div><div class="row-list" id="historyList"></div>`,
+    title: t('page_history'), sub: history.length ? `${history.length} visited page${history.length === 1 ? '' : 's'} — stored only on this device` : 'Pages you visit will appear here.',
+    actions: history.length ? `<button class="btn danger" id="clearHistoryBtn">${I.trash} ${t('hClear')}</button>` : '',
+    body: `<div class="page-search">${I.search}<input id="historySearch" type="text" placeholder="${t('hSearchPh')}" value="${esc(tab.pageQuery || '')}" spellcheck="false"></div><div class="chip-row" id="historyChips"></div><div class="row-list" id="historyList"></div>`,
   });
   function renderChips() {
     const counts = new Map();
@@ -1284,7 +1674,7 @@ function renderHistoryPage(tab) {
     const box = $('#historyChips', tab.el);
     if (!box) return;
     box.innerHTML = top.length
-      ? `<button class="chip ${!tab.pageDomain ? 'active' : ''}" data-domain="">All domains</button>` + top.map(([dom, c]) => `<button class="chip ${tab.pageDomain === dom ? 'active' : ''}" data-domain="${esc(dom)}">${esc(dom.replace(/^www\./, ''))} · ${c}</button>`).join('')
+      ? `<button class="chip ${!tab.pageDomain ? 'active' : ''}" data-domain="">${t('hAllDomains')}</button>` + top.map(([dom, c]) => `<button class="chip ${tab.pageDomain === dom ? 'active' : ''}" data-domain="${esc(dom)}">${esc(dom.replace(/^www\./, ''))} · ${c}</button>`).join('')
       : '';
     $$('.chip', box).forEach((ch) => ch.addEventListener('click', () => { tab.pageDomain = ch.dataset.domain || ''; renderChips(); renderList(); }));
   }
@@ -1327,17 +1717,17 @@ function renderHistoryPage(tab) {
 
 function renderBookmarksPage(tab) {
   pageShell(tab, {
-    title: 'Bookmarks', sub: bookmarks.length ? `${bookmarks.length} saved page${bookmarks.length === 1 ? '' : 's'}` : 'Press Ctrl+D on any page to save it here.',
+    title: t('page_bookmarks'), sub: bookmarks.length ? `${bookmarks.length} saved page${bookmarks.length === 1 ? '' : 's'}` : 'Press Ctrl+D on any page to save it here.',
     actions: `<span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-      <button class="btn" id="bmExport">${I.download} Export</button>
-      <button class="btn" id="bmImport">${I.external} Import</button>
-      <button class="btn" id="bmCheck">${I.check} Check links</button>
-      <button class="btn" id="bmDup">${I.copy} Duplicates</button>
+      <button class="btn" id="bmExport">${I.download} ${t('bExport')}</button>
+      <button class="btn" id="bmImport">${I.external} ${t('bImport')}</button>
+      <button class="btn" id="bmCheck">${I.check} ${t('bCheckLinks')}</button>
+      <button class="btn" id="bmDup">${I.copy} ${t('bDuplicates')}</button>
       <select class="select" id="bmSort" aria-label="Sort bookmarks">
-        <option value="added" ${tab._bmSort === 'added' || !tab._bmSort ? 'selected' : ''}>Recently added</option>
-        <option value="title" ${tab._bmSort === 'title' ? 'selected' : ''}>Title A–Z</option>
-        <option value="domain" ${tab._bmSort === 'domain' ? 'selected' : ''}>Domain</option>
-        <option value="recent" ${tab._bmSort === 'recent' ? 'selected' : ''}>Recently opened</option>
+        <option value="added" ${tab._bmSort === 'added' || !tab._bmSort ? 'selected' : ''}>${t('bSortAdded')}</option>
+        <option value="title" ${tab._bmSort === 'title' ? 'selected' : ''}>${t('bSortTitle')}</option>
+        <option value="domain" ${tab._bmSort === 'domain' ? 'selected' : ''}>${t('bSortDomain')}</option>
+        <option value="recent" ${tab._bmSort === 'recent' ? 'selected' : ''}>${t('bSortRecent')}</option>
       </select></span>`,
     body: `<input type="file" id="bmImportFile" accept="application/json,.json" hidden><div class="row-list" id="bmList"></div>`,
   });
@@ -1425,9 +1815,9 @@ function renderBookmarksPage(tab) {
 
 function renderDownloadsPage(tab) {
   pageShell(tab, {
-    title: 'Downloads', sub: 'Files you download in ByAzen.',
-    actions: `<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="pauseAllBtn">${I.pause} Pause all</button><button class="btn" id="resumeAllBtn">${I.play} Resume all</button>${downloadsCache.length ? `<button class="btn" id="clearDlBtn">Clear finished</button>` : ''}</span>`,
-    body: `<div class="page-search">${I.search}<input id="dlSearch" type="text" placeholder="Search downloads" value="${esc(tab.pageQuery || '')}" spellcheck="false"></div><div class="row-list" id="dlList"></div>`,
+    title: t('page_downloads'), sub: 'Files you download in ByAzen.',
+    actions: `<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="pauseAllBtn">${I.pause} ${t('dPauseAll')}</button><button class="btn" id="resumeAllBtn">${I.play} ${t('dResumeAll')}</button>${downloadsCache.length ? `<button class="btn" id="clearDlBtn">${t('dClearFinished')}</button>` : ''}</span>`,
+    body: `<div class="page-search">${I.search}<input id="dlSearch" type="text" placeholder="${t('dSearchPh')}" value="${esc(tab.pageQuery || '')}" spellcheck="false"></div><div class="row-list" id="dlList"></div>`,
   });
   const renderList = () => {
     const listEl = $('#dlList', tab.el);
@@ -1457,7 +1847,7 @@ function renderDownloadsPage(tab) {
           ${d.savePath ? `<button class="mini-btn" data-copypath="${esc(d.savePath)}" title="Copy file path" aria-label="Copy file path">${I.link}</button>` : ''}
           <button class="mini-btn" data-remove="${esc(d.id)}" title="Remove from list">${I.close}</button>
         </span></div>`;
-    }).join('') : `<div class="empty-state">${I.download}<br>${q ? 'Nothing matches your search.' : 'No downloads yet.<br>Files you save from the web will appear here.'}</div>`;
+    }).join('') : `<div class="empty-state">${I.download}<br>${q ? t('dNothingFound') : t('dNoDownloads')}</div>`;
     if (api) {
       $$('[data-open]', listEl).forEach((b) => b.addEventListener('click', () => api.downloads.open(b.dataset.open)));
       $$('[data-reveal]', listEl).forEach((b) => b.addEventListener('click', () => api.downloads.reveal(b.dataset.reveal)));
@@ -1497,95 +1887,104 @@ function refreshDownloadsPages() {
 function renderSettingsPage(tab) {
   const engNames = { byazen: 'ByAzen Search', duckduckgo: 'DuckDuckGo', google: 'Google', bing: 'Bing' };
   pageShell(tab, {
-    title: 'Settings', sub: 'Dark, minimal, yours. Everything is stored only on this device.',
+    title: t('page_settings'), sub: 'Dark, minimal, yours. Everything is stored only on this device.',
     body: `
-    <div class="section-title">Search</div>
+    <div class="section-title">${t('sSearch')}</div>
     <div class="card">
-      <div class="card-row"><div><div class="label">Search engine</div><div class="hint">Used for text typed in the address bar.<br>ByAzen Search shows your local history &amp; bookmarks first, then clean web results — no ads.</div></div>
+      <div class="card-row"><div><div class="label">${t('sEngine')}</div><div class="hint">Used for text typed in the address bar.<br>ByAzen Search shows your local history &amp; bookmarks first, then clean web results — no ads.</div></div>
         <select class="select" id="setEngine">${ENGINES.map((e) => `<option value="${e}" ${settings.engine === e ? 'selected' : ''}>${engNames[e]}</option>`).join('')}</select></div>
-      <div class="card-row"><div><div class="label">Home page</div><div class="hint">Opened by the Home button. Use byazen://newtab for the start page.</div></div>
+      <div class="card-row"><div><div class="label">${t('sHomepage')}</div><div class="hint">Opened by the Home button. Use byazen://newtab for the start page.</div></div>
         <input class="text-input" id="setHomepage" type="text" value="${esc(settings.homepage)}" spellcheck="false"></div>
     </div>
-    <div class="section-title">Appearance</div>
+    <div class="section-title">${t('sAppearance')}</div>
     <div class="card">
-      <div class="card-row"><div><div class="label">Focus mode</div><div class="hint">Hides the bars and sidebar. Move the pointer to the top or left edge to bring them back.</div></div>
-        <button class="switch ${settings.focusMode ? 'on' : ''}" id="setFocus" aria-label="Focus mode"></button></div>
-      <div class="card-row"><div><div class="label">Bookmarks bar</div><div class="hint">Show saved pages under the address bar. Shortcut: Ctrl+Shift+B.</div></div>
-        <button class="switch ${settings.showBookmarksBar ? 'on' : ''}" id="setBmBar" aria-label="Bookmarks bar"></button></div>
-      <div class="card-row"><div><div class="label">Auto-hide sidebar</div><div class="hint">The left panel slides away and reappears when you move the pointer to the left edge. Turn off to pin it.</div></div>
-        <button class="switch ${settings.autoHideSidebar ? 'on' : ''}" id="setAutoSidebar" aria-label="Auto-hide sidebar"></button></div>
-      <div class="card-row"><div><div class="label">Animations</div><div class="hint">Smooth transitions everywhere. Turn off for a snappier, calmer feel.</div></div>
-        <button class="switch ${settings.animations ? 'on' : ''}" id="setAnimations" aria-label="Animations"></button></div>
-      <div class="card-row"><div><div class="label">Hide tab strip</div><div class="hint">Hides the top tab bar for a cleaner look. Tabs stay reachable from the sidebar list.</div></div>
-        <button class="switch ${settings.hideTabs ? 'on' : ''}" id="setHideTabs" aria-label="Hide tab strip"></button></div>
-      <div class="card-row"><div><div class="label">Theme</div><div class="hint">Dark is the ByAzen classic. Light flips the chrome to white.</div></div>
-        <select class="select" id="setTheme">
-          <option value="dark" ${settings.theme === 'dark' ? 'selected' : ''}>Dark</option>
-          <option value="light" ${settings.theme === 'light' ? 'selected' : ''}>Light</option>
-          <option value="system" ${settings.theme === 'system' ? 'selected' : ''}>System</option>
+      <div class="card-row"><div><div class="label">${t('sLanguage')}</div><div class="hint">Русский · English · Deutsch — applies to the whole interface incl. right-click menus.</div></div>
+        <select class="select" id="setLanguage">
+          <option value="auto" ${settings.language === 'auto' ? 'selected' : ''}>${t('langAuto')}</option>
+          <option value="ru" ${settings.language === 'ru' ? 'selected' : ''}>Русский</option>
+          <option value="en" ${settings.language === 'en' ? 'selected' : ''}>English</option>
+          <option value="de" ${settings.language === 'de' ? 'selected' : ''}>Deutsch</option>
         </select></div>
-      <div class="card-row"><div><div class="label">Interface zoom</div><div class="hint">Scales the whole ByAzen UI.</div></div>
+      <div class="card-row"><div><div class="label">${t('sFocus')}</div><div class="hint">Hides the bars and sidebar. Move the pointer to the top or left edge to bring them back.</div></div>
+        <button class="switch ${settings.focusMode ? 'on' : ''}" id="setFocus" aria-label="Focus mode"></button></div>
+      <div class="card-row"><div><div class="label">${t('sBmBar')}</div><div class="hint">Show saved pages under the address bar. Shortcut: Ctrl+Shift+B.</div></div>
+        <button class="switch ${settings.showBookmarksBar ? 'on' : ''}" id="setBmBar" aria-label="Bookmarks bar"></button></div>
+      <div class="card-row"><div><div class="label">${t('sAutoSidebar')}</div><div class="hint">The left panel slides away and reappears when you move the pointer to the left edge. Turn off to pin it.</div></div>
+        <button class="switch ${settings.autoHideSidebar ? 'on' : ''}" id="setAutoSidebar" aria-label="Auto-hide sidebar"></button></div>
+      <div class="card-row"><div><div class="label">${t('sAnimations')}</div><div class="hint">Smooth transitions everywhere. Turn off for a snappier, calmer feel.</div></div>
+        <button class="switch ${settings.animations ? 'on' : ''}" id="setAnimations" aria-label="Animations"></button></div>
+      <div class="card-row"><div><div class="label">${t('sHideTabs')}</div><div class="hint">Hides the top tab bar for a cleaner look. Tabs stay reachable from the sidebar list.</div></div>
+        <button class="switch ${settings.hideTabs ? 'on' : ''}" id="setHideTabs" aria-label="Hide tab strip"></button></div>
+      <div class="card-row"><div><div class="label">${t('sTheme')}</div><div class="hint">Dark is the ByAzen classic. Light flips the chrome to white.</div></div>
+        <select class="select" id="setTheme">
+          <option value="dark" ${settings.theme === 'dark' ? 'selected' : ''}>${t('thDark')}</option>
+          <option value="light" ${settings.theme === 'light' ? 'selected' : ''}>${t('thLight')}</option>
+          <option value="system" ${settings.theme === 'system' ? 'selected' : ''}>${t('thSystem')}</option>
+        </select></div>
+      <div class="card-row"><div><div class="label">${t('sZoom')}</div><div class="hint">Scales the whole ByAzen UI.</div></div>
         <select class="select" id="setZoom">
           ${['0.9', '1', '1.1', '1.25'].map((z) => `<option value="${z}" ${String(settings.uiZoom) === z ? 'selected' : ''}>${Math.round(Number(z) * 100)}%</option>`).join('')}
         </select></div>
-      <div class="card-row"><div><div class="label">New-tab clock</div><div class="hint">A clock above the logo on the start page.</div></div>
+      <div class="card-row"><div><div class="label">${t('sClock')}</div><div class="hint">A clock above the logo on the start page.</div></div>
         <select class="select" id="setClock">
-          <option value="hidden" ${settings.clockMode === 'hidden' ? 'selected' : ''}>Hidden</option>
-          <option value="digital" ${settings.clockMode === 'digital' ? 'selected' : ''}>Digital</option>
-          <option value="analog" ${settings.clockMode === 'analog' ? 'selected' : ''}>Analog</option>
+          <option value="hidden" ${settings.clockMode === 'hidden' ? 'selected' : ''}>${t('clockHidden')}</option>
+          <option value="digital" ${settings.clockMode === 'digital' ? 'selected' : ''}>${t('clockDigital')}</option>
+          <option value="analog" ${settings.clockMode === 'analog' ? 'selected' : ''}>${t('clockAnalog')}</option>
         </select></div>
-      <div class="card-row"><div><div class="label">Daily quote</div><div class="hint">A short line under the tiles on the start page, changing daily.</div></div>
+      <div class="card-row"><div><div class="label">${t('sQuote')}</div><div class="hint">A short line under the tiles on the start page, changing daily.</div></div>
         <button class="switch ${settings.showQuote !== false ? 'on' : ''}" id="setQuote" aria-label="Daily quote"></button></div>
-      <div class="card-row"><div><div class="label">Wallpaper</div><div class="hint">Custom image URL, or a subtle seasonal gradient.</div></div>
+      <div class="card-row"><div><div class="label">${t('sWallpaperMode')}</div><div class="hint">Custom image URL, or a subtle seasonal gradient.</div></div>
         <select class="select" id="setWallpaperMode">
-          <option value="none" ${settings.wallpaperMode === 'none' ? 'selected' : ''}>None</option>
-          <option value="seasonal" ${settings.wallpaperMode === 'seasonal' ? 'selected' : ''}>Seasonal gradient</option>
-          <option value="custom" ${settings.wallpaperMode === 'custom' ? 'selected' : ''}>Custom image…</option>
+          <option value="none" ${settings.wallpaperMode === 'none' ? 'selected' : ''}>${t('wpNone')}</option>
+          <option value="seasonal" ${settings.wallpaperMode === 'seasonal' ? 'selected' : ''}>${t('wpSeasonal')}</option>
+          <option value="custom" ${settings.wallpaperMode === 'custom' ? 'selected' : ''}>${t('wpCustom')}</option>
         </select></div>
-      <div class="card-row" id="wallpaperUrlRow" style="${settings.wallpaperMode === 'custom' ? '' : 'display:none'}"><div><div class="label">Wallpaper image URL</div><div class="hint">Any direct image link (https:// or data:).</div></div>
+      <div class="card-row" id="wallpaperUrlRow" style="${settings.wallpaperMode === 'custom' ? '' : 'display:none'}"><div><div class="label">${t('sWallpaperUrl')}</div><div class="hint">Any direct image link (https:// or data:).</div></div>
         <input class="text-input" id="setWallpaperUrl" type="text" value="${esc(settings.wallpaperUrl)}" spellcheck="false"></div>
-      <div class="card-row"><div><div class="label">Start-page tiles</div><div class="hint">One tile per line as “Label = https://url”. Up to 8. Leave empty for defaults.</div></div>
+      <div class="card-row"><div><div class="label">${t('sTiles')}</div><div class="hint">One tile per line as “Label = https://url”. Up to 8. Leave empty for defaults.</div></div>
         <textarea class="text-input" id="setTiles" rows="4" spellcheck="false" placeholder="Watch = https://youtube.com">${esc(settingsTiles().filter((x) => settings.tiles && settings.tiles.length).map((x) => `${x.label} = ${x.url}`).join('\n'))}</textarea></div>
     </div>
-    <div class="section-title">Privacy</div>
+    <div class="section-title">${t('sPrivacy')}</div>
     <div class="card">
-      <div class="card-row"><div><div class="label">Block ads &amp; trackers</div><div class="hint">Built-in filter for known ad, analytics and mining hosts. Pages keep working — only those requests are dropped.</div></div>
+      <div class="card-row"><div><div class="label">${t('sBlockAds')}</div><div class="hint">Built-in filter for known ad, analytics and mining hosts. Pages keep working — only those requests are dropped.</div></div>
         <button class="switch ${settings.blockAds !== false ? 'on' : ''}" id="setBlockAds" aria-label="Block ads and trackers"></button></div>
-      <div class="card-row"><div><div class="label">HTTPS-only mode</div><div class="hint">Refuses plain http:// pages (except localhost). Safer, but some old sites will not open.</div></div>
+      <div class="card-row"><div><div class="label">${t('sHttps')}</div><div class="hint">Refuses plain http:// pages (except localhost). Safer, but some old sites will not open.</div></div>
         <button class="switch ${settings.httpsOnly ? 'on' : ''}" id="setHttpsOnly" aria-label="HTTPS only"></button></div>
-      <div class="card-row"><div><div class="label">Text-only loading</div><div class="hint">Skips images, media and fonts — pages load fast and light. Great on slow connections.</div></div>
+      <div class="card-row"><div><div class="label">${t('sTextOnly')}</div><div class="hint">Skips images, media and fonts — pages load fast and light. Great on slow connections.</div></div>
         <button class="switch ${settings.textOnly ? 'on' : ''}" id="setTextOnly" aria-label="Text only"></button></div>
-      <div class="card-row"><div><div class="label">Auto-discard idle tabs</div><div class="hint">Background tabs idle for 15+ minutes unload to save RAM; they reload when you return.</div></div>
+      <div class="card-row"><div><div class="label">${t('sDiscard')}</div><div class="hint">Background tabs idle for 15+ minutes unload to save RAM; they reload when you return.</div></div>
         <button class="switch ${settings.discardTabs ? 'on' : ''}" id="setDiscard" aria-label="Auto-discard idle tabs"></button></div>
-      <div class="card-row"><div><div class="label">Keep history for</div><div class="hint">Older entries are removed automatically. “Forever” keeps everything.</div></div>
+      <div class="card-row"><div><div class="label">${t('sRetention')}</div><div class="hint">Older entries are removed automatically. “Forever” keeps everything.</div></div>
         <select class="select" id="setRetention">
-          ${[['0', 'Forever'], ['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '1 year']].map(([v, l]) => `<option value="${v}" ${String(settings.historyRetentionDays || '0') === v ? 'selected' : ''}>${l}</option>`).join('')}
+          ${[['0', t('retForever')], ['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '1 year']].map(([v, l]) => `<option value="${v}" ${String(settings.historyRetentionDays || '0') === v ? 'selected' : ''}>${l}</option>`).join('')}
         </select></div>
-      <div class="card-row"><div><div class="label">Site permissions</div><div class="hint" id="permHint">Camera, microphone, location and notifications you allowed, per site.</div></div>
+      <div class="card-row"><div><div class="label">${t('sPermissions')}</div><div class="hint" id="permHint">Camera, microphone, location and notifications you allowed, per site.</div></div>
         <button class="btn" id="setPermissions">Review…</button></div>
       <div id="permList"></div>
-      <div class="card-row"><div><div class="label">Storage used</div><div class="hint" id="storageHint">Profile + cache size on this device.</div></div>
+      <div class="card-row"><div><div class="label">${t('sStorage')}</div><div class="hint" id="storageHint">Profile + cache size on this device.</div></div>
         <button class="btn" id="setStorage">Details</button></div>
-      <div class="card-row"><div><div class="label">Clear browsing data</div><div class="hint">Cookies, cache and site storage for the built-in browser engine.</div></div>
+      <div class="card-row"><div><div class="label">${t('sClearData')}</div><div class="hint">Cookies, cache and site storage for the built-in browser engine.</div></div>
         <button class="btn danger" id="setClearData">${I.trash} Clear</button></div>
-      <div class="card-row"><div><div class="label">Clear history</div><div class="hint">Deletes the locally stored list of visited pages.</div></div>
+      <div class="card-row"><div><div class="label">${t('sClearHistory')}</div><div class="hint">Deletes the locally stored list of visited pages.</div></div>
         <button class="btn danger" id="setClearHistory">${I.trash} Clear</button></div>
     </div>
-    <div class="section-title">Downloads</div>
+    <div class="section-title">${t('sDownloadsSec')}</div>
     <div class="card">
-      <div class="card-row"><div><div class="label">Organize into folders</div><div class="hint">Downloads go into Images / Videos / Audio / Documents / Archives / Apps subfolders of your Downloads folder.</div></div>
+      <div class="card-row"><div><div class="label">${t('sOrganize')}</div><div class="hint">Downloads go into Images / Videos / Audio / Documents / Archives / Apps subfolders of your Downloads folder.</div></div>
         <button class="switch ${settings.downloadOrganize ? 'on' : ''}" id="setDlOrganize" aria-label="Organize downloads"></button></div>
-      <div class="card-row"><div><div class="label">File name template</div><div class="hint">Tokens: {name} {ext} {domain} {date} {time}. Example: {date}_{name} or {domain}_{name}.</div></div>
+      <div class="card-row"><div><div class="label">${t('sTemplate')}</div><div class="hint">Tokens: {name} {ext} {domain} {date} {time}. Example: {date}_{name} or {domain}_{name}.</div></div>
         <input class="text-input" id="setDlTemplate" type="text" value="${esc(settings.downloadTemplate || '{name}')}" spellcheck="false"></div>
     </div>
-    <div class="section-title">Extensions</div>
+    <div class="section-title">${t('sExtensionsSec')}</div>
     <div class="card">
-      <div class="card-row"><div><div class="label">Chrome extensions</div><div class="hint">Load an unpacked extension folder or a .crx file (Chrome Web Store → Developer mode → Load unpacked). Loaded extensions stay active after restart. Note: extension toolbar popups may not work in ByAzen yet.</div></div>
+      <div class="card-row"><div><div class="label">${t('sExtensionsSec')}</div><div class="hint">Load an unpacked extension folder or a .crx file (Chrome Web Store → Developer mode → Load unpacked). Loaded extensions stay active after restart. Note: extension toolbar popups may not work in ByAzen yet.</div></div>
         <button class="btn" id="extAdd">${I.plus} Add extension</button></div>
       <div class="card-row"><div><div class="label">Import from Chrome</div><div class="hint">Copies extensions installed in your Google Chrome profile (Default, Profile 1–3).</div></div>
         <button class="btn" id="extImportChrome">Import</button></div>
-      <div class="card-row"><div><div class="label">Userscripts</div><div class="hint">JavaScript files from the ByAzenScripts folder run on matching pages. Optional // @match pattern line supported.</div></div>
+      <div class="card-row"><div><div class="label">${t('sUserscripts')}</div><div class="hint">JavaScript files from the ByAzenScripts folder run on matching pages. Optional // @match pattern line supported.</div></div>
         <span style="display:flex;gap:8px"><button class="switch ${settings.userscripts ? 'on' : ''}" id="setUserscripts" aria-label="Userscripts"></button><button class="btn" id="scriptsFolderBtn">Folder</button></span></div>
+      <div class="card-row"><div><div class="label">${t('extInstalled')}</div><div class="hint">A beautiful library page with icons, descriptions, reload and remove.</div></div>
+        <button class="btn" id="extOpenLib">${I.puzzle} ${t('extOpenLibrary')}</button></div>
       <div id="extList"><div class="card-row"><div><div class="hint">Loading…</div></div></div></div>
     </div>
     <div class="section-title">About</div>
@@ -1602,6 +2001,12 @@ function renderSettingsPage(tab) {
     settings[key] = !settings[key]; save(); $(sel, tab.el).classList.toggle('on', settings[key]); if (after) after();
   });
   bindSwitch('#setFocus', 'focusMode', applyPrefs);
+  const langSel = $('#setLanguage', tab.el);
+  if (langSel) langSel.addEventListener('change', () => {
+    settings.language = langSel.value; save();
+    toast(t('sLanguage'));
+    setTimeout(() => window.location.reload(), 350);
+  });
   bindSwitch('#setAnimations', 'animations', () => { document.body.classList.toggle('no-anim', !settings.animations); });
   bindSwitch('#setHideTabs', 'hideTabs', () => { document.body.classList.toggle('tabs-hidden', !!settings.hideTabs); });
   bindSwitch('#setQuote', 'showQuote', refreshNewtabTabs);
@@ -1705,6 +2110,8 @@ function renderSettingsPage(tab) {
     }));
   };
   refreshExtList();
+  const extOpenLib = $('#extOpenLib', tab.el);
+  if (extOpenLib) extOpenLib.addEventListener('click', () => openPage('extensions'));
   const extAdd = $('#extAdd', tab.el);
   if (extAdd) extAdd.addEventListener('click', async () => {
     if (!api || !api.extensions) { toast('Extensions are available in the desktop app'); return; }
@@ -1961,31 +2368,32 @@ function closeMenu() { menuEl.hidden = true; }
 function toggleMenu() {
   if (!menuEl.hidden) { closeMenu(); return; }
   const items = [
-    { icon: I.plus, label: 'New tab', kbd: 'Ctrl+T', fn: () => createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }, { activate: true }) },
-    { icon: I.external, label: 'New window', kbd: 'Ctrl+N', fn: () => api ? api.window.newWindow() : toast('New window is available in the desktop app') },
+    { icon: I.plus, label: t('mNewTab'), kbd: 'Ctrl+T', fn: () => createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }, { activate: true }) },
+    { icon: I.external, label: t('mNewWindow'), kbd: 'Ctrl+N', fn: () => api ? api.window.newWindow() : toast('New window is available in the desktop app') },
     { sep: true },
-    { icon: I.history, label: 'History', kbd: 'Ctrl+H', fn: () => openPage('history') },
-    { icon: I.bookmark, label: 'Bookmarks', fn: () => openPage('bookmarks') },
-    { icon: I.download, label: 'Downloads', kbd: 'Ctrl+J', fn: () => openPage('downloads') },
-    { icon: I.search, label: 'Find in page', kbd: 'Ctrl+F', fn: openFind },
-    { icon: I.book, label: 'Reader mode', kbd: 'Ctrl+Shift+R', fn: () => openReader() },
+    { icon: I.history, label: t('mHistory'), kbd: 'Ctrl+H', fn: () => openPage('history') },
+    { icon: I.bookmark, label: t('mBookmarks'), fn: () => openPage('bookmarks') },
+    { icon: I.download, label: t('mDownloads'), kbd: 'Ctrl+J', fn: () => openPage('downloads') },
+    { icon: I.search, label: t('mFind'), kbd: 'Ctrl+F', fn: openFind },
+    { icon: I.book, label: t('mReader'), kbd: 'Ctrl+Shift+R', fn: () => openReader() },
     { sep: true },
-    { icon: I.list, label: 'Reading list', fn: () => openPage('reading') },
-    { icon: I.activity, label: 'Task manager', fn: () => openPage('tasks') },
-    { icon: I.shield, label: 'Trackers on this page', fn: () => openTrackers() },
-    { icon: I.doc, label: 'Print page', kbd: 'Ctrl+P', fn: () => printActive() },
-    { icon: I.download, label: 'Save page as HTML', fn: () => savePageHtml() },
-    { icon: I.image, label: 'Download all images', fn: () => downloadAllImages() },
-    { icon: I.play, label: 'Float video (PiP)', fn: () => floatVideo() },
-    { icon: I.clock, label: 'Playback speed', fn: () => cyclePlaybackRate() },
-    { icon: I.globe, label: 'Guest window', fn: () => { if (api && api.window.guest) api.window.guest(); else toast('Guest windows are available in the desktop app'); } },
+    { icon: I.list, label: t('mReading'), fn: () => openPage('reading') },
+    { icon: I.activity, label: t('mTasks'), fn: () => openPage('tasks') },
+    { icon: I.shield, label: t('mTrackers'), fn: () => openTrackers() },
+    { icon: I.doc, label: t('mPrint'), kbd: 'Ctrl+P', fn: () => printActive() },
+    { icon: I.download, label: t('mSaveHtml'), fn: () => savePageHtml() },
+    { icon: I.image, label: t('mAllImages'), fn: () => downloadAllImages() },
+    { icon: I.play, label: t('mFloatVideo'), fn: () => floatVideo() },
+    { icon: I.clock, label: t('mSpeed'), fn: () => cyclePlaybackRate() },
+    { icon: I.globe, label: t('mGuest'), fn: () => { if (api && api.window.guest) api.window.guest(); else toast('Guest windows are available in the desktop app'); } },
     { sep: true },
-    { icon: I.link, label: 'Copy page link', fn: async () => { const t = activeTab(); if (t && (t.kind === 'web' || t.kind === 'image') && (await copyText(t.url))) toast('Link copied'); else toast('Nothing to copy on this page'); } },
-    { icon: I.gear, label: 'Settings', kbd: 'Ctrl+,', fn: () => openPage('settings') },
-    { icon: I.moon, label: settings.focusMode ? 'Exit focus mode' : 'Focus mode', fn: () => { settings.focusMode = !settings.focusMode; save(); applyPrefs(); } },
-    { icon: I.globe, label: 'About ByAzen', fn: () => openPage('about') },
+    { icon: I.link, label: t('mCopyLink'), fn: async () => { const t = activeTab(); if (t && (t.kind === 'web' || t.kind === 'image') && (await copyText(t.url))) toast('Link copied'); else toast('Nothing to copy on this page'); } },
+    { icon: I.gear, label: t('mSettings'), kbd: 'Ctrl+,', fn: () => openPage('settings') },
+    { icon: I.moon, label: settings.focusMode ? t('mExitFocus') : t('mFocus'), fn: () => { settings.focusMode = !settings.focusMode; save(); applyPrefs(); } },
+    { icon: I.puzzle, label: t('mExtensions'), fn: () => openPage('extensions') },
+    { icon: I.globe, label: t('mAbout'), fn: () => openPage('about') },
   ];
-  if (api) items.push({ sep: true }, { icon: I.close, label: 'Quit ByAzen', fn: () => api.app.quit() });
+  if (api) items.push({ sep: true }, { icon: I.close, label: t('mQuit'), fn: () => api.app.quit() });
   menuEl.innerHTML = items.map((it, i) => it.sep
     ? '<div class="menu-sep"></div>'
     : `<button class="menu-item" data-menu="${i}" role="menuitem">${it.icon}<span>${esc(it.label)}</span>${it.kbd ? `<span class="kbd">${esc(it.kbd)}</span>` : ''}</button>`).join('');
@@ -2023,7 +2431,10 @@ function copyText(text) {
 }
 async function copyImageToClipboard(url) {
   if (api && api.clipboard && api.clipboard.copyImage) {
-    try { return !!(await api.clipboard.copyImage(url)); } catch { return false; }
+    try {
+      const r = await api.clipboard.copyImage(url);
+      return r && typeof r === 'object' ? r : { ok: !!r };
+    } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
   }
   try {
     const resp = await fetch(url);
@@ -2037,8 +2448,8 @@ async function copyImageToClipboard(url) {
       blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
     }
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    return true;
-  } catch { return false; }
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
 }
 async function downloadFile(url, filename) {
   if (api && api.downloads && api.downloads.download) {
@@ -2175,12 +2586,12 @@ function showTabMenu(tab, x, y) {
   const menu = document.createElement('div');
   menu.className = 'tab-menu menu-pop';
   menu.innerHTML = `
-    <button data-tm="pin">${I.pin || I.star}<span>${tab.pinned ? 'Unpin tab' : 'Pin tab'}</span></button>
-    <button data-tm="dup">${I.plus}<span>Duplicate tab</span></button>
-    <button data-tm="reload">${I.reload}<span>Reload</span></button>
+    <button data-tm="pin">${I.pin || I.star}<span>${tab.pinned ? t('tabUnpin') : t('tabPin')}</span></button>
+    <button data-tm="dup">${I.plus}<span>${t('tabDuplicate')}</span></button>
+    <button data-tm="reload">${I.reload}<span>${t('tabReload')}</span></button>
     <div class="menu-sep"></div>
-    <button data-tm="others">${I.close}<span>Close other tabs</span></button>
-    <button data-tm="close">${I.close}<span>Close tab</span></button>`;
+    <button data-tm="others">${I.close}<span>${t('tabCloseOthers')}</span></button>
+    <button data-tm="close">${I.close}<span>${t('tabClose')}</span></button>`;
   document.body.appendChild(menu);
   menu.style.left = `${Math.min(x, window.innerWidth - 210)}px`;
   menu.style.top = `${Math.min(y, window.innerHeight - 190)}px`;
@@ -2207,27 +2618,28 @@ let paletteItems = [];
 let paletteIndex = 0;
 function paletteCommands() {
   const cmds = [
-    { label: 'New tab', hint: 'Ctrl+T', run: () => createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }, { activate: true }) },
-    { label: 'Reader mode', hint: 'Ctrl+Shift+R', run: () => openReader() },
-    { label: 'Add to reading list', hint: 'Ctrl+Shift+D', run: () => { const t = activeTab(); if (t && t.kind !== 'newtab') addToReading(t.url, t.title); } },
-    { label: 'Bookmark this page', hint: 'Ctrl+D', run: () => toggleBookmark() },
-    { label: 'Find in page', hint: 'Ctrl+F', run: () => openFind() },
-    { label: 'Print page', hint: 'Ctrl+P', run: () => printActive() },
-    { label: 'Save page as HTML', run: () => savePageHtml() },
-    { label: 'Download all images', run: () => downloadAllImages() },
-    { label: 'Float video (PiP)', run: () => floatVideo() },
-    { label: 'Playback speed', run: () => cyclePlaybackRate() },
-    { label: 'Guest window', hint: 'Ctrl+Shift+G', run: () => { if (api && api.window.guest) api.window.guest(); else toast('Guest windows are available in the desktop app'); } },
-    { label: 'Open history', hint: 'Ctrl+H', run: () => openPage('history') },
-    { label: 'Open bookmarks', run: () => openPage('bookmarks') },
-    { label: 'Open downloads', hint: 'Ctrl+J', run: () => openPage('downloads') },
-    { label: 'Open reading list', run: () => openPage('reading') },
-    { label: 'Open task manager', run: () => openPage('tasks') },
-    { label: 'Open settings', hint: 'Ctrl+,', run: () => openPage('settings') },
-    { label: 'Toggle focus mode', run: () => { settings.focusMode = !settings.focusMode; save(); applyPrefs(); } },
-    { label: 'Toggle bookmarks bar', hint: 'Ctrl+Shift+B', run: () => { settings.showBookmarksBar = !settings.showBookmarksBar; save(); applyPrefs(); } },
+    { label: t('mNewTab'), hint: 'Ctrl+T', run: () => createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }, { activate: true }) },
+    { label: t('mReader'), hint: 'Ctrl+Shift+R', run: () => openReader() },
+    { label: t('cmdAddReading'), hint: 'Ctrl+Shift+D', run: () => { const t = activeTab(); if (t && t.kind !== 'newtab') addToReading(t.url, t.title); } },
+    { label: t('cmdBookmarkPage'), hint: 'Ctrl+D', run: () => toggleBookmark() },
+    { label: t('mFind'), hint: 'Ctrl+F', run: () => openFind() },
+    { label: t('mPrint'), hint: 'Ctrl+P', run: () => printActive() },
+    { label: t('mSaveHtml'), run: () => savePageHtml() },
+    { label: t('mAllImages'), run: () => downloadAllImages() },
+    { label: t('mFloatVideo'), run: () => floatVideo() },
+    { label: t('mSpeed'), run: () => cyclePlaybackRate() },
+    { label: t('mGuest'), hint: 'Ctrl+Shift+G', run: () => { if (api && api.window.guest) api.window.guest(); else toast('Guest windows are available in the desktop app'); } },
+    { label: t('mHistory'), hint: 'Ctrl+H', run: () => openPage('history') },
+    { label: t('mBookmarks'), run: () => openPage('bookmarks') },
+    { label: t('mDownloads'), hint: 'Ctrl+J', run: () => openPage('downloads') },
+    { label: t('mReading'), run: () => openPage('reading') },
+    { label: t('mTasks'), run: () => openPage('tasks') },
+    { label: t('mSettings'), hint: 'Ctrl+,', run: () => openPage('settings') },
+    { label: t('mExtensions'), run: () => openPage('extensions') },
+    { label: t('mFocus'), run: () => { settings.focusMode = !settings.focusMode; save(); applyPrefs(); } },
+    { label: t('sBmBar'), hint: 'Ctrl+Shift+B', run: () => { settings.showBookmarksBar = !settings.showBookmarksBar; save(); applyPrefs(); } },
   ];
-  for (const t of tabs) cmds.push({ label: `Switch to tab: ${t.title || 'New Tab'}`, hint: 'Tab', run: () => activateTab(t.id) });
+  for (const tabEntry of tabs) cmds.push({ label: `${t('cmdSwitchTab')}: ${tabEntry.title || 'New Tab'}`, hint: 'Tab', run: () => activateTab(tabEntry.id) });
   return cmds;
 }
 function renderPalette(filter) {
@@ -2293,6 +2705,7 @@ function applyZoom() {
   document.body.style.zoom = String(settings.uiZoom || '1');
 }
 function applyPrefs() {
+  applyStaticI18n();
   document.body.classList.toggle('focus', !!settings.focusMode);
   document.body.classList.toggle('no-anim', !settings.animations);
   document.body.classList.toggle('tabs-hidden', !!settings.hideTabs);
@@ -2314,6 +2727,7 @@ function initStaticIcons() {
   setIcon('#omniStar', I.star); setIcon('#omniLock', I.globe);
   setIcon('#btnShield', I.shield); setIcon('#btnExtensions', I.puzzle); setIcon('#btnPanel', I.panel);
   setIcon('#btnReader', I.book);
+  setIcon('#tabsOverflowBtn', svg('<path d="m6 9 6 6 6-6"/>'));
   setIcon('#btnAvatar', I.user); setIcon('#btnMenu', I.dots);
   setIcon('#sideLogo', logoSVG());
   setIcon('#sideHome', I.grid); setIcon('#sideBookmarks', I.bookmark); setIcon('#sideHistory', I.history);
@@ -2329,6 +2743,7 @@ function wireChrome() {
     document.body.appendChild(banner);
   }
   wirePalette();
+  wireTabsChrome();
   $('#btnNewTab').addEventListener('click', () => { createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }); const i = $('.nt-search-input', activeTab()?.el || document); if (i) i.focus(); });
   $('#navBack').addEventListener('click', () => { const t = activeTab(); if (t) wvCall(t, 'goBack'); });
   $('#navForward').addEventListener('click', () => { const t = activeTab(); if (t) wvCall(t, 'goForward'); });
@@ -2420,10 +2835,12 @@ window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').addEvent
     try { appInfo = await api.app.info(); } catch {}
     try {
       downloadsCache = (await api.downloads.list()) || [];
-      api.downloads.onChanged((list) => { downloadsCache = list || []; refreshDownloadsPages(); });
+      api.downloads.onChanged((list) => { downloadsCache = list || []; refreshDownloadsPages(); renderDownloadPanel(list); });
       refreshDownloadsPages();
+      renderDownloadPanel(downloadsCache);
     } catch {}
     api.tabs.onOpenUrl((url) => openUrlSmart(url));
+    if (api.ui && api.ui.onToast) api.ui.onToast((msg) => { if (msg) toast(String(msg)); });
     api.tabs.onSearch((text) => { const t = activeTab(); if (t) navigateInput(text, t); else openInputInNewTab(text); });
     api.tabs.onShortcut((action) => doAction(action));
   }

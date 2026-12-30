@@ -59,6 +59,10 @@ contextBridge.exposeInMainWorld('byazen', {
     onChanged: (callback) => subscribe('downloads:changed', callback),
   },
 
+  ui: {
+    onToast: (callback) => subscribe('ui:toast', callback),
+  },
+
   tabs: {
     onOpenUrl: (callback) => subscribe('tabs:open-url', callback),
     onSearch: (callback) => subscribe('tabs:search', callback),
@@ -92,6 +96,7 @@ contextBridge.exposeInMainWorld('byazen', {
     load: () => ipcRenderer.invoke('extensions:load-dialog'),
     remove: (id) => ipcRenderer.invoke('extensions:remove', id),
     importFromChrome: () => ipcRenderer.invoke('extensions:import-from-chrome'),
+    reload: (id) => ipcRenderer.invoke('extensions:reload', id),
   },
 
   app: {
