@@ -58,12 +58,26 @@ const bridge = new Proxy({}, {
       return {
         detect: async () => null,
         models: async () => null,
-        chat: async () => {
+        chat: async (payload) => {
           aiChatCalls += 1;
-          if (aiChatCalls === 1) {
+          const messages = (payload && payload.messages) || [];
+          // What the person actually asked — not the "Tool result: …" turns.
+          const humans = messages.filter((item) => item.role === 'user' && !/^Tool result/i.test(String(item.content || '')));
+          const said = humans.length ? String(humans[humans.length - 1].content || '') : '';
+          const hasToolResult = messages.some((item) => item.role === 'tool' || /^Tool result/i.test(String(item.content || '')));
+          if (/ютуб/.test(said)) {
+            if (hasToolResult) return { ok: true, local: true, message: { role: 'assistant', content: 'Открыл YouTube.', toolCalls: [] } };
             return { ok: true, local: true, message: { role: 'assistant', content: '', toolCalls: [{ id: 'call_1', name: 'open_url', args: { url: 'https://youtube.example/feed' } }] } };
           }
-          return { ok: true, local: true, message: { role: 'assistant', content: 'Открыл YouTube.', toolCalls: [] } };
+          if (/действие/.test(said)) {
+            if (hasToolResult) return { ok: true, local: true, message: { role: 'assistant', content: 'Готово, открыл.', toolCalls: [] } };
+            return { ok: true, local: true, message: { role: 'assistant', content: 'Открываю: {"action":"open_url","args":{"url":"https://news.example/today"}}', toolCalls: [] } };
+          }
+          if (/молча/.test(said)) {
+            if (hasToolResult) return { ok: true, local: true, message: { role: 'assistant', content: '', toolCalls: [] } };
+            return { ok: true, local: true, message: { role: 'assistant', content: '', toolCalls: [{ id: 'call_x', name: 'list_tabs', args: {} }] } };
+          }
+          return { ok: true, local: true, message: { role: 'assistant', content: 'Здравствуйте! Чем помочь?', toolCalls: [] } };
         },
         transcribe: async () => ({ ok: true, text: 'открой ютуб' }),
         endpoints: async () => ({ chat: [], stt: [] }),
@@ -505,6 +519,77 @@ check('unblocking adds the site to the ad-block exceptions', () => {
 check('the exception survives into saved settings', () => {
   const saved = state.settings || {};
   if (!Array.isArray(saved.adBlockExceptions) || !saved.adBlockExceptions.includes('youtube.com')) throw new Error(JSON.stringify(saved.adBlockExceptions));
+});
+
+/* ------------------------------------ a model without tool-calling still acts ----- */
+check('a JSON action in plain text is understood by the renderer', () => {
+  const action = window.parseActionFromText('Готово: {"action":"open_url","args":{"url":"https://a.test/x"}} — всё');
+  if (!action || action.name !== 'open_url') throw new Error(JSON.stringify(action));
+  if (!action.args || action.args.url !== 'https://a.test/x') throw new Error(JSON.stringify(action));
+  if (window.parseActionFromText('Просто текст без действий.') !== null) throw new Error('prose matched an action');
+});
+
+const errorsBefore = window.document.querySelectorAll('#aiLog .ai-msg.error').length;
+await window.aiSendText('сделай действие').catch(() => {});
+await wait(120);
+
+const jsonTabs = await window.aiExecuteTool('list_tabs').catch((error) => `threw: ${error.message}`);
+
+check('a JSON answer becomes a real browser action', () => {
+  const toolLines = [...window.document.querySelectorAll('#aiLog .ai-msg.tool')].map((el) => el.textContent);
+  if (!toolLines.some((line) => /open_url/.test(line) && /news\.example/.test(line))) throw new Error(toolLines.join(' | '));
+  const answers = [...window.document.querySelectorAll('#aiLog .ai-msg.assistant')].map((el) => el.textContent);
+  if (!answers.some((line) => /Открываю/.test(line))) throw new Error(answers.join(' | '));
+});
+
+check('the JSON action moved the page', () => {
+  if (!/news\.example/.test(String(jsonTabs))) throw new Error(String(jsonTabs));
+});
+
+check('a normal answered turn does not report a failure', () => {
+  const errors = window.document.querySelectorAll('#aiLog .ai-msg.error').length;
+  if (errors !== errorsBefore) throw new Error(`${errors - errorsBefore} new error line(s)`);
+});
+
+/* ------------------------------- the chat log stays readable, and never lies ---- */
+check('a long tool result collapses to one line', () => {
+  const line = window.aiToolLine('read_page', { max_chars: '4000' }, 'x'.repeat(2000));
+  if (line.length > 260) throw new Error(`tool line is ${line.length} characters`);
+  if (!/read_page\(/.test(line)) throw new Error(line);
+  if (!/2000/.test(line)) throw new Error(`no size hint: ${line}`);
+});
+
+check('page text starts at the content, not the site menu', () => {
+  const cleaned = window.cleanPageText('Skip navigation\nRU\nCreate\n\n\n\nReal content here');
+  if (/Skip navigation/.test(cleaned)) throw new Error(cleaned);
+  if (!/Real content here/.test(cleaned)) throw new Error(cleaned);
+});
+
+const brokenPage = {
+  url: 'https://www.youtube.com/watch?v=4iDT7GEV68B',
+  wv: { executeJavaScript: async () => ({ text: 'RU\nSkip navigation\nSomething went wrong. Refresh or try again later.', broken: true, title: 'YouTube' }) },
+};
+const brokenRead = await window.aiReadPage(brokenPage, 4000);
+check('a page that draws its own error is reported as broken, not as content', () => {
+  if (!brokenRead || brokenRead.broken !== true) throw new Error(JSON.stringify(brokenRead));
+});
+
+const goodPage = {
+  url: 'https://example.test/article',
+  wv: { executeJavaScript: async () => ({ text: 'Заголовок\n\nПервый абзац статьи.', broken: false, title: 'Article' }) },
+};
+const goodRead = await window.aiReadPage(goodPage, 4000);
+check('a normal page is handed over as text', () => {
+  if (!goodRead || goodRead.broken) throw new Error(JSON.stringify(goodRead));
+  if (!/Первый абзац/.test(goodRead.text)) throw new Error(goodRead.text);
+});
+
+await window.aiSendText('молча покажи вкладки').catch(() => {});
+check('a model that acts but never answers says so instead of dumping text', () => {
+  const messages = [...window.document.querySelectorAll('#aiLog .ai-msg')];
+  const last = messages[messages.length - 1];
+  if (!last || !last.classList.contains('system')) throw new Error(`${last ? last.className : 'empty log'} :: ${last ? last.textContent : ''}`);
+  if (!/не написала|never wrote|keine Antwort/i.test(last.textContent)) throw new Error(last.textContent);
 });
 
 const failed = checks.filter((line) => line.startsWith('FAIL'));

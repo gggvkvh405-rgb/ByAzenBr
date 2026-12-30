@@ -88,6 +88,8 @@ const STR = {
     aiMicFailed: 'Microphone unavailable', aiChatFailed: 'The model did not answer', aiUnavailable: 'The assistant is only available in the ByAzen app',
     aiOpenOllama: 'Get Ollama', aiOpenLmStudio: 'Get LM Studio', aiOpenSettings: 'Open settings',
     aiEmptyHint: 'Ask a question, or say “open steam and find a sale”. The model runs on this machine.',
+    aiChars: 'chars',
+    aiNoAnswer: 'The model did the action but never wrote an answer — ask again in a shorter way, or start a new chat.',
     sAiSection: 'AI assistant', sAiEndpoint: 'Model server', sAiEndpointHint: 'OpenAI-compatible address of a local server — Ollama, LM Studio, llama.cpp. Detected automatically.',
     sAiModel: 'Model', sAiModelHint: 'Which model the assistant should use. Reload the list after starting a server.',
     sAiStt: 'Speech-to-text server', sAiSttHint: 'OpenAI-compatible Whisper endpoint for voice input (speaches, faster-whisper-server, whisper.cpp /inference).',
@@ -174,6 +176,8 @@ const STR = {
     aiMicFailed: 'Микрофон недоступен', aiChatFailed: 'Модель не ответила', aiUnavailable: 'Помощник работает только в приложении ByAzen',
     aiOpenOllama: 'Скачать Ollama', aiOpenLmStudio: 'Скачать LM Studio', aiOpenSettings: 'Открыть настройки',
     aiEmptyHint: 'Спросите что-нибудь или скажите «открой Steam и найди скидки». Модель работает на этом компьютере.',
+    aiChars: 'симв.',
+    aiNoAnswer: 'Модель выполнила действие, но ответ не написала — спросите короче или начните новый чат.',
     sAiSection: 'ИИ-помощник', sAiEndpoint: 'Сервер модели', sAiEndpointHint: 'OpenAI-совместимый адрес локального сервера — Ollama, LM Studio, llama.cpp. Определяется автоматически.',
     sAiModel: 'Модель', sAiModelHint: 'Какую модель использовать. Обновите список после запуска сервера.',
     sAiStt: 'Сервер распознавания речи', sAiSttHint: 'OpenAI-совместимый Whisper для голосового ввода (speaches, faster-whisper-server, whisper.cpp /inference).',
@@ -260,6 +264,8 @@ const STR = {
     aiMicFailed: 'Mikrofon nicht verfügbar', aiChatFailed: 'Das Modell hat nicht geantwortet', aiUnavailable: 'Der Assistent ist nur in der ByAzen-App verfügbar',
     aiOpenOllama: 'Ollama holen', aiOpenLmStudio: 'LM Studio holen', aiOpenSettings: 'Einstellungen öffnen',
     aiEmptyHint: 'Stellen Sie eine Frage oder sagen Sie „öffne Steam und finde Angebote“. Das Modell läuft auf diesem Rechner.',
+    aiChars: 'Zeichen',
+    aiNoAnswer: 'Das Modell hat gehandelt, aber keine Antwort geschrieben — kürzer fragen oder einen neuen Chat beginnen.',
     sAiSection: 'KI-Assistent', sAiEndpoint: 'Modellserver', sAiEndpointHint: 'OpenAI-kompatible Adresse eines lokalen Servers — Ollama, LM Studio, llama.cpp. Wird automatisch erkannt.',
     sAiModel: 'Modell', sAiModelHint: 'Welches Modell genutzt wird. Liste nach dem Start des Servers neu laden.',
     sAiStt: 'Spracherkennungsserver', sAiSttHint: 'OpenAI-kompatibler Whisper-Endpunkt für Spracheingabe (speaches, faster-whisper-server, whisper.cpp /inference).',
@@ -4371,7 +4377,7 @@ const AI_TOOLS = [
     type: 'function',
     function: {
       name: 'read_page',
-      description: 'Read the visible text of the active page. Use it before summarising or answering questions about the page.',
+      description: 'Read the visible text of the active page. Use it only when the user asks about the page or its content (summarise, translate, find something) — never for greetings or general questions.',
       parameters: {
         type: 'object',
         properties: { max_chars: { type: 'number', description: 'How much text to read, default 4000' } },
@@ -4427,6 +4433,8 @@ const AI_SYSTEM_PROMPT = [
   'When the user asks for something that changes the browser, call a tool instead of describing what you would do. After the tool result, tell the user in one short sentence what happened.',
   'If you need a page\'s content to answer, call read_page first instead of guessing.',
   'Never invent URLs you were not given and never claim you did something you did not do.',
+  'Never paste page text back to the user: summarise it in a sentence or two, in their language.',
+  'If a tool result says the page is showing its own error screen, tell the user that the site failed to load instead of answering about its content.',
 ].join(' ');
 
 /* --------------------------------------------------------- audio helpers */
@@ -4593,6 +4601,23 @@ function aiUpdateHint() {
 
 const aiConfigured = () => !!aiEndpoint() && !!settings.aiModel;
 
+/**
+ * What the log shows for a tool call. A `read_page` result is thousands of
+ * characters of page text — the chat is not the place for it: keep one line,
+ * say how much there was, and let the model summarise.
+ */
+function aiToolLine(name, args, output) {
+  const argText = args && Object.keys(args).length ? `(${JSON.stringify(args)})` : '';
+  const text = String(output == null ? '' : output).replace(/\s+/g, ' ').trim();
+  const cut = text.length > 180;
+  return `${name}${argText} → ${cut ? `${text.slice(0, 180)}…` : text}${cut ? ` · ${text.length} ${t('aiChars')}` : ''}`;
+}
+
+/** Logged as one line, but the whole result stays available on hover. */
+function aiToolMessage(name, args, output) {
+  aiMessage('tool', aiToolLine(name, args, output), { full: String(output == null ? '' : output) });
+}
+
 function aiMessage(role, text, extra = {}) {
   aiState.log.push({ role, text: String(text == null ? '' : text), ...extra });
   aiRenderLog();
@@ -4603,7 +4628,8 @@ function aiRenderLog() {
   if (!log) return;
   log.innerHTML = aiState.log.map((item) => {
     const cls = item.role === 'assistant' ? 'assistant' : item.role === 'tool' ? 'tool' : item.role === 'system' ? 'system' : item.role === 'error' ? 'error' : 'user';
-    return `<div class="ai-msg ${cls}">${esc(item.text)}</div>`;
+    const title = item.full ? ` title="${esc(String(item.full).slice(0, 1500))}"` : '';
+    return `<div class="ai-msg ${cls}"${title}>${esc(item.text)}</div>`;
   }).join('');
   log.scrollTop = log.scrollHeight;
   aiUpdateHint();
@@ -4684,14 +4710,46 @@ async function ensureAiReady() {
 /* --------------------------------------------------------------- tools */
 function aiActiveTab() { return activeTab(); }
 
+/*
+ * Page text for the model. Two lessons from a real session:
+ *  - `document.body.innerText` starts with the site's navigation ("Skip
+ *    navigation", "Create", "History" …), so the model saw menus before content;
+ *  - a page that draws its own error ("Something went wrong") has nothing to
+ *    read, and handing that text to the model produced a confident answer about
+ *    nothing. The probe reports both: the main region's text and whether the
+ *    page is really an error screen.
+ */
+const AI_PAGE_PROBE = `(() => {
+  try {
+    const text = (document.body && document.body.innerText || '');
+    const main = document.querySelector('main, [role="main"], article, #content, ytd-watch-metadata');
+    const mainText = main && main.innerText ? main.innerText : '';
+    const pick = mainText.length > 400 || mainText.length > text.length * 0.5 ? mainText : text;
+    const broken = /Something went wrong|Что-то пошло не так|Что-то не так|Ein Fehler ist aufgetreten|Algo salió mal/i.test(text)
+      && !document.querySelector('video');
+    return { text: pick, broken: !!broken, title: document.title || '' };
+  } catch (error) { return { text: '', broken: false, title: '' }; }
+})()`;
+
+function cleanPageText(raw) {
+  return String(raw || '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .split('\n')
+    .filter((line) => !/^\s*(Skip navigation|Пропустить навигацию|Zum Inhalt springen)\s*$/i.test(line))
+    .join('\n')
+    .trim();
+}
+
 async function aiReadPage(tab, maxChars = 4000) {
-  if (!tab || !tab.wv || typeof tab.wv.executeJavaScript !== 'function') return '';
-  const script = `(() => { try { return document.body ? document.body.innerText : ''; } catch (error) { return ''; } })()`;
-  let text = '';
-  try { text = await withTimeout(tab.wv.executeJavaScript(script, false), 4000, ''); } catch { text = ''; }
-  const clean = String(text || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   const limit = Math.max(200, Math.min(12000, Number(maxChars) || 4000));
-  return clean.length > limit ? `${clean.slice(0, limit)}…` : clean;
+  if (!tab || !tab.wv || typeof tab.wv.executeJavaScript !== 'function') return { text: '', broken: false, length: 0 };
+  let probe = null;
+  try { probe = await withTimeout(tab.wv.executeJavaScript(AI_PAGE_PROBE, false), 4000, null); } catch { probe = null; }
+  if (!probe || typeof probe !== 'object') return { text: '', broken: false, length: 0 };
+  const clean = cleanPageText(probe.text);
+  const text = clean.length > limit ? `${clean.slice(0, limit)}…` : clean;
+  return { text, broken: !!probe.broken, length: clean.length };
 }
 
 async function aiExecuteTool(name, args) {
@@ -4734,9 +4792,10 @@ async function aiExecuteTool(name, args) {
     case 'list_tabs':
       return tabs.map((item, index) => `${index + 1}. ${item.title || 'Tab'} — ${item.url}`).join('\n') || 'no tabs';
     case 'read_page': {
-      const text = await aiReadPage(tab, a.max_chars);
-      if (!text) return 'the active page has no readable text (internal page, or the tab is not a web page)';
-      return `${tab ? tab.url : ''}\n\n${text}`;
+      const page = await aiReadPage(tab, a.max_chars);
+      if (page.broken) return `the active page (${hostOf(tab ? tab.url : '') || 'this site'}) is showing its own error screen — there is no readable content. Tell the user the site failed to load and suggest reloading it, do not guess what was on it.`;
+      if (!page.text) return 'the active page has no readable text (internal page, or the tab is not a web page)';
+      return `${tab ? tab.url : ''}\n\n${page.text}`;
     }
     case 'find_in_page': {
       const text = String(a.text || '').trim();
@@ -4773,6 +4832,51 @@ async function aiExecuteTool(name, args) {
 }
 
 /* ----------------------------------------------------------- chat loop */
+/**
+ * A model without tool-calling still has to be able to act, so a plain JSON
+ * action in the text is accepted too:
+ *   {"action": "open_url", "args": {"url": "…"}}
+ * Same rule as src/main/ai.js (the renderer cannot require main-process code).
+ */
+function jsonObjects(text) {
+  const found = [];
+  const source = String(text || '');
+  for (let start = source.indexOf('{'); start >= 0; start = source.indexOf('{', start + 1)) {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = start; i < source.length; i += 1) {
+      const ch = source[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === '{') depth += 1;
+      else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) { found.push(source.slice(start, i + 1)); break; }
+      }
+    }
+  }
+  return found;
+}
+
+function parseActionFromText(content) {
+  for (const candidate of jsonObjects(content)) {
+    let parsed = null;
+    try { parsed = JSON.parse(candidate); } catch { continue; }
+    if (!parsed || typeof parsed.action !== 'string') continue;
+    const args = parsed.args && typeof parsed.args === 'object'
+      ? parsed.args
+      : parsed.arguments && typeof parsed.arguments === 'object' ? parsed.arguments : {};
+    return { name: parsed.action, args };
+  }
+  return null;
+}
+
 function aiHistory() {
   const messages = [{ role: 'system', content: AI_SYSTEM_PROMPT }];
   for (const item of aiState.log) {
@@ -4796,6 +4900,7 @@ async function aiSendText(rawText) {
 
   let messages = aiHistory();
   const tools = AI_TOOLS;
+  let answered = false;
   try {
     for (let round = 0; round < 4; round += 1) {
       const result = await api.ai.chat({
@@ -4811,13 +4916,13 @@ async function aiSendText(rawText) {
       }
       const message = result.message || {};
       const calls = Array.isArray(message.toolCalls) ? message.toolCalls : [];
-      if (message.content) aiMessage('assistant', message.content);
+      if (message.content) { aiMessage('assistant', message.content); answered = true; }
       if (!calls.length) {
         // A model without tool support may still answer with a JSON action.
         const action = parseActionFromText(message.content);
         if (action) {
           const output = await aiExecuteTool(action.name, action.args);
-          aiMessage('tool', `${action.name} → ${output}`);
+          aiToolMessage(action.name, action.args, output);
           messages = messages.concat([
             { role: 'assistant', content: message.content },
             { role: 'user', content: `Tool result (${action.name}): ${output}` },
@@ -4838,13 +4943,18 @@ async function aiSendText(rawText) {
       messages = messages.concat([assistantTurn]);
       for (const call of calls) {
         const output = await aiExecuteTool(call.name, call.args);
-        aiMessage('tool', `${call.name}${call.args && Object.keys(call.args).length ? `(${JSON.stringify(call.args)})` : ''} → ${output}`);
+        aiToolMessage(call.name, call.args, output);
         messages = messages.concat([{ role: 'tool', tool_call_id: call.id, name: call.name, content: output }]);
       }
     }
   } catch (error) {
     aiMessage('error', `${t('aiChatFailed')}: ${(error && error.message) || error}`);
   } finally {
+    // A tool-only round leaves the chat full of action lines and no answer; say so
+    // instead of letting the last tool line look like the model's reply.
+    if (!answered && aiState.log.length && aiState.log[aiState.log.length - 1].role === 'tool') {
+      aiMessage('system', t('aiNoAnswer'));
+    }
     aiState.busy = false;
     aiSetStatus(aiConfigured() ? `${hostOf(aiEndpoint())} · ${settings.aiModel}` : t('aiNotConfigured'), aiConfigured() ? 'ok' : 'warn');
     const last = [...aiState.log].reverse().find((item) => item.role === 'assistant');
