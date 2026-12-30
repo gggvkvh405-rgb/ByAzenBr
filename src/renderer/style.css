@@ -638,6 +638,8 @@ body.dl-activeNow #sideDownloads { animation: dlPulse 1.6s ease-in-out infinite;
 .web-error-box { text-align: center; max-width: 440px; padding: 24px; }
 .web-error-box > svg { width: 44px; height: 44px; color: var(--muted); margin-bottom: 14px; }
 .web-error-box h2 { font-size: 20px; font-weight: 600; margin: 0 0 8px; }
+.ctx-menu { min-width: 216px; max-width: 280px; }
+.ctx-menu button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .web-error-desc { font-size: 12.5px; color: var(--muted); margin: 0 0 18px; overflow-wrap: anywhere; }
 .ext-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 6px; }
 .ext-card { background: var(--bg-2); border: 1px solid #232325; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px; transition: transform .22s cubic-bezier(.22,1,.36,1), border-color .22s ease, box-shadow .22s ease; animation: viewIn .35s ease backwards; }

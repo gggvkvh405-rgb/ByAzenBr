@@ -107,7 +107,7 @@ const STR = {
     extInstalled: 'Installed extensions', extOpenLibrary: 'Open library', extNone: 'No extensions yet.',
     tLinkCopied: 'Link copied', tImageCopied: 'Image copied to clipboard', tCopyFailed: 'Could not copy image',
     tDownloadStarted: 'Download started', tAddedReading: 'Added to reading list', tAlreadyReading: 'Already in your reading list',
-    tTabPinned: 'Tab pinned', tTabUnpinned: 'Tab unpinned', readerLight: 'Light', readerDark: 'Dark', hintEmbed: 'Some sites block embedding.', hintOpenExt: 'Open externally', hintDesktop: 'In the desktop app every site opens in full.', extManage: 'Manage extensions', errTitle: 'This page failed to load', errOpenExt: 'Open in default browser', extOn: 'On', extOff: 'Off',
+    tTabPinned: 'Tab pinned', tTabUnpinned: 'Tab unpinned', readerLight: 'Light', readerDark: 'Dark', hintEmbed: 'Some sites block embedding.', hintOpenExt: 'Open externally', hintDesktop: 'In the desktop app every site opens in full.', extManage: 'Manage extensions', errTitle: 'This page failed to load', suggestWeb: 'Search suggestion', ctxCopyImage: 'Copy image', ctxDownloadImage: 'Download image', ctxCopyAddress: 'Copy image address', ctxOpenImage: 'Open image in new tab', ctxOpenLink: 'Open link in new tab', ctxCopyLink: 'Copy link address', ctxDownloadLink: 'Download linked file', errOpenExt: 'Open in default browser', extOn: 'On', extOff: 'Off',
     readerSave: 'Reading list', readerOriginal: 'Original',
     extPageSub: 'Your extensions, in ByAzen style. Add unpacked folders or .crx files, import from Chrome, or browse the Chrome Web Store.',
     extHowTo: 'How to add: open the Chrome Web Store, enable Developer mode on the Extensions page there, download an unpacked build — or use “Add extension” here. Import from Chrome pulls everything from your Chrome profile.',
@@ -148,7 +148,7 @@ const STR = {
     extInstalled: 'Установленные расширения', extOpenLibrary: 'Открыть библиотеку', extNone: 'Расширений пока нет.',
     tLinkCopied: 'Ссылка скопирована', tImageCopied: 'Изображение скопировано в буфер обмена', tCopyFailed: 'Не удалось скопировать изображение',
     tDownloadStarted: 'Загрузка началась', tAddedReading: 'Добавлено в список чтения', tAlreadyReading: 'Уже в списке чтения',
-    tTabPinned: 'Вкладка закреплена', tTabUnpinned: 'Вкладка откреплена', readerLight: 'Светлая', readerDark: 'Тёмная', hintEmbed: 'Некоторые сайты запрещают встраивание.', hintOpenExt: 'Открыть снаружи', hintDesktop: 'В десктопном приложении сайты открываются полностью.', extManage: 'Управление расширениями', errTitle: 'Страница не загрузилась', errOpenExt: 'Открыть в браузере по умолчанию', extOn: 'Вкл', extOff: 'Выкл',
+    tTabPinned: 'Вкладка закреплена', tTabUnpinned: 'Вкладка откреплена', readerLight: 'Светлая', readerDark: 'Тёмная', hintEmbed: 'Некоторые сайты запрещают встраивание.', hintOpenExt: 'Открыть снаружи', hintDesktop: 'В десктопном приложении сайты открываются полностью.', extManage: 'Управление расширениями', errTitle: 'Страница не загрузилась', suggestWeb: 'Подсказка поиска', ctxCopyImage: 'Копировать изображение', ctxDownloadImage: 'Скачать изображение', ctxCopyAddress: 'Копировать адрес изображения', ctxOpenImage: 'Открыть изображение в новой вкладке', ctxOpenLink: 'Открыть ссылку в новой вкладке', ctxCopyLink: 'Копировать адрес ссылки', ctxDownloadLink: 'Скачать файл по ссылке', errOpenExt: 'Открыть в браузере по умолчанию', extOn: 'Вкл', extOff: 'Выкл',
     readerSave: 'Список чтения', readerOriginal: 'Оригинал',
     extPageSub: 'Ваши расширения в стиле ByAzen. Добавляйте unpacked-папки и .crx, импортируйте из Chrome или заходите в Chrome Web Store.',
     extHowTo: 'Как добавить: откройте Chrome Web Store, включите режим разработчика на странице расширений там и скачайте unpacked-сборку — или нажмите «Добавить расширение» здесь. Импорт из Chrome подтянет всё из вашего профиля Chrome.',
@@ -189,7 +189,7 @@ const STR = {
     extInstalled: 'Installierte Erweiterungen', extOpenLibrary: 'Bibliothek öffnen', extNone: 'Noch keine Erweiterungen.',
     tLinkCopied: 'Link kopiert', tImageCopied: 'Bild in Zwischenablage kopiert', tCopyFailed: 'Bild konnte nicht kopiert werden',
     tDownloadStarted: 'Download gestartet', tAddedReading: 'Zur Leseliste hinzugefügt', tAlreadyReading: 'Bereits in der Leseliste',
-    tTabPinned: 'Tab angepinnt', tTabUnpinned: 'Tab gelöst', readerLight: 'Hell', readerDark: 'Dunkel', hintEmbed: 'Manche Seiten blockieren Einbettung.', hintOpenExt: 'Extern öffnen', hintDesktop: 'In der Desktop-App öffnen sich alle Seiten vollständig.', extManage: 'Erweiterungen verwalten', errTitle: 'Die Seite konnte nicht geladen werden', errOpenExt: 'Im Standardbrowser öffnen', extOn: 'An', extOff: 'Aus',
+    tTabPinned: 'Tab angepinnt', tTabUnpinned: 'Tab gelöst', readerLight: 'Hell', readerDark: 'Dunkel', hintEmbed: 'Manche Seiten blockieren Einbettung.', hintOpenExt: 'Extern öffnen', hintDesktop: 'In der Desktop-App öffnen sich alle Seiten vollständig.', extManage: 'Erweiterungen verwalten', errTitle: 'Die Seite konnte nicht geladen werden', suggestWeb: 'Suchvorschlag', ctxCopyImage: 'Bild kopieren', ctxDownloadImage: 'Bild herunterladen', ctxCopyAddress: 'Bildadresse kopieren', ctxOpenImage: 'Bild in neuem Tab öffnen', ctxOpenLink: 'Link in neuem Tab öffnen', ctxCopyLink: 'Linkadresse kopieren', ctxDownloadLink: 'Verknüpfte Datei herunterladen', errOpenExt: 'Im Standardbrowser öffnen', extOn: 'An', extOff: 'Aus',
     readerSave: 'Leseliste', readerOriginal: 'Original',
     extPageSub: 'Ihre Erweiterungen im ByAzen-Stil. Entpackte Ordner oder .crx hinzufügen, aus Chrome importieren oder den Chrome Web Store besuchen.',
     extHowTo: 'So geht’s: Chrome Web Store öffnen, Entwicklermodus auf der Erweiterungsseite dort aktivieren und einen entpackten Build laden — oder hier „Erweiterung hinzufügen“ nutzen. Der Chrome-Import zieht alles aus Ihrem Chrome-Profil.',
@@ -716,7 +716,7 @@ function buildTabElement(tab) {
     el.className = 'tab-view';
     el.innerHTML = `<div class="web-frame-wrap"><iframe class="web-frame" title="${esc(tab.title || tab.url)}" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" referrerpolicy="no-referrer"></iframe></div>`;
     tab.frame = $('iframe', el);
-    tab.frame.addEventListener('load', () => { tab.loading = false; tab._frameLoaded = true; renderTabs(); updateNavButtons(); hideWebError(tab); });
+    tab.frame.addEventListener('load', () => { tab.loading = false; tab._frameLoaded = true; renderTabs(); updateNavButtons(); hideWebError(tab); attachFrameCtxMenu(tab); });
     tab.frame.addEventListener('error', () => showWebError(tab, ''));
     return el;
   }
@@ -1809,6 +1809,132 @@ function toggleExtensionsPanel() {
   if (store) store.addEventListener('click', () => { closeExtensionsPanel(); openInputInNewTab('https://chromewebstore.google.com/category/extensions'); });
 }
 
+/* ----------------------------------------------------- context menus */
+function closeCtxMenu() {
+  document.querySelectorAll('.ctx-menu').forEach((el) => el.remove());
+  document.removeEventListener('click', ctxOutside, true);
+}
+function ctxOutside(e) {
+  if (!e.target.closest || !e.target.closest('.ctx-menu')) closeCtxMenu();
+}
+function showCtxMenu(x, y, items) {
+  closeCtxMenu();
+  if (!items || !items.length) return;
+  const m = document.createElement('div');
+  m.className = 'ctx-menu tab-menu menu-pop';
+  m.innerHTML = items.map((it, i) => it.sep
+    ? '<div class="menu-sep"></div>'
+    : `<button data-ctx="${i}">${it.icon || I.globe}<span>${esc(it.label)}</span></button>`).join('');
+  document.body.appendChild(m);
+  m.style.left = `${Math.max(8, Math.min(x, window.innerWidth - 240))}px`;
+  m.style.top = `${Math.max(8, Math.min(y, window.innerHeight - 320))}px`;
+  setTimeout(() => document.addEventListener('click', ctxOutside, true), 0);
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ctx]');
+    if (!b) return;
+    const it = items[Number(b.dataset.ctx)];
+    closeCtxMenu();
+    if (it && it.fn) it.fn();
+  });
+}
+function resolveAbs(u, doc) {
+  if (!u) return '';
+  try { return new URL(u, (doc && doc.baseURI) || window.location.href).href; }
+  catch { return /^https?:/i.test(u) ? u : ''; }
+}
+function imageUrlFromElement(el) {
+  let n = el;
+  for (let i = 0; i < 7 && n; i++) {
+    if (n.tagName === 'IMG') {
+      const s = n.currentSrc || n.getAttribute('src') || '';
+      if (s) return s;
+    }
+    if (n.tagName === 'VIDEO') {
+      const poster = n.getAttribute('poster') || '';
+      if (poster) return poster;
+    }
+    try {
+      const bg = getComputedStyle(n).backgroundImage;
+      if (bg && bg.indexOf('url(') === 0) {
+        const found = bg.slice(4, -1).replace(/^["']|["']$/g, '');
+        if (found) return found;
+      }
+    } catch {}
+    n = n.parentElement;
+  }
+  return '';
+}
+async function copyImageCtx(url) {
+  const r = await copyImageToClipboard(url).catch((e) => ({ ok: false, error: String(e && e.message ? e.message : e) }));
+  toast(r && r.ok ? t('tImageCopied') : `${t('tCopyFailed')}${r && r.error ? `: ${r.error}` : ''}`);
+}
+function ctxItemsFor(tab, targetEl, doc) {
+  const items = [];
+  const imgUrl = targetEl ? imageUrlFromElement(targetEl) : '';
+  if (imgUrl) {
+    const abs = resolveAbs(imgUrl, doc);
+    if (abs) {
+      items.push({ icon: I.image, label: t('ctxCopyImage'), fn: () => copyImageCtx(abs) });
+      items.push({ icon: I.download, label: t('ctxDownloadImage'), fn: () => downloadFile(abs) });
+      items.push({ icon: I.link, label: t('ctxCopyAddress'), fn: async () => { if (await copyText(abs)) toast(t('tLinkCopied')); } });
+      items.push({ icon: I.external, label: t('ctxOpenImage'), fn: () => openInputInNewTab(abs) });
+      items.push({ sep: true });
+    }
+  }
+  const linkEl = targetEl && targetEl.closest ? targetEl.closest('a[href]') : null;
+  if (linkEl) {
+    const href = resolveAbs(linkEl.getAttribute('href'), doc);
+    if (href) {
+      items.push({ icon: I.external, label: t('ctxOpenLink'), fn: () => openInputInNewTab(href) });
+      items.push({ icon: I.link, label: t('ctxCopyLink'), fn: async () => { if (await copyText(href)) toast(t('tLinkCopied')); } });
+      items.push({ icon: I.download, label: t('ctxDownloadLink'), fn: () => downloadFile(href) });
+      items.push({ sep: true });
+    }
+  }
+  const tileEl = targetEl && targetEl.closest ? targetEl.closest('[data-open-url]') : null;
+  if (tileEl && tileEl.dataset.openUrl) {
+    const href = tileEl.dataset.openUrl;
+    items.push({ icon: I.external, label: t('ctxOpenLink'), fn: () => navigateInput(href) });
+    items.push({ icon: I.link, label: t('ctxCopyLink'), fn: async () => { if (await copyText(href)) toast(t('tLinkCopied')); } });
+    items.push({ sep: true });
+  }
+  const at = tab || activeTab();
+  if (at && (at.kind === 'web' || at.kind === 'image')) {
+    items.push({ icon: I.link, label: t('mCopyLink'), fn: async () => { if (await copyText(at.url)) toast(t('tLinkCopied')); } });
+    items.push({ icon: I.reload, label: t('reload'), fn: () => wvNavigate(at, at.url) });
+    items.push({ sep: true });
+  }
+  items.push({ icon: I.search, label: t('mFind'), fn: () => openFind() });
+  return items;
+}
+function wireUiContextMenu() {
+  document.addEventListener('contextmenu', (e) => {
+    if (e.defaultPrevented) return; // tab menus etc. already handled
+    const target = e.target;
+    if (!target || target.tagName === 'WEBVIEW') return; // desktop: native menu for pages
+    if (target.closest && target.closest('.web-frame-wrap')) return; // inside preview iframe: frame handler
+    if (target.closest && target.closest('input, textarea, [contenteditable]')) return; // keep text editing natural
+    const items = ctxItemsFor(activeTab(), target, document);
+    if (!items.length) return;
+    e.preventDefault();
+    showCtxMenu(e.clientX, e.clientY, items);
+  });
+}
+function attachFrameCtxMenu(tab) {
+  const frame = tab && tab.frame;
+  if (!frame) return;
+  let doc = null;
+  try { doc = frame.contentWindow.document; } catch { return; } // cross-origin: browser menu stays
+  if (!doc || doc.__byazenCtx) return;
+  doc.__byazenCtx = true;
+  doc.addEventListener('contextmenu', (e) => {
+    const items = ctxItemsFor(tab, e.target, doc);
+    if (!items.length) return;
+    e.preventDefault();
+    showCtxMenu(e.clientX, e.clientY, items);
+  }, true);
+}
+
 function renderPage(tab) {
   if (!tab || tab.kind === 'web' || tab.kind === 'newtab') return;
   if (tab.kind === 'image') return renderImageViewer(tab);
@@ -2456,16 +2582,15 @@ function buildSuggestions(value) {
   history.filter((h) => h.title.toLowerCase().includes(ql) || h.url.toLowerCase().includes(ql)).slice(0, 5).forEach((h) => pushLocal(h.url, h.title, 'history'));
   return items.slice(0, 7);
 }
-function showSuggest() {
-  suggestItems = buildSuggestions(omniInput.value);
-  suggestIndex = -1;
+function paintSuggest() {
   if (!suggestItems.length) { hideSuggest(); return; }
+  suggestIndex = Math.max(-1, Math.min(suggestIndex, suggestItems.length - 1));
   const omniRect = omniForm.getBoundingClientRect();
   suggestEl.style.left = `${omniRect.left}px`;
   suggestEl.style.top = `${omniRect.bottom + 8}px`;
   suggestEl.style.width = `${omniRect.width}px`;
   suggestEl.innerHTML = suggestItems.map((it, i) => `
-    <div class="suggest-item" data-i="${i}" role="option">
+    <div class="suggest-item ${i === suggestIndex ? 'sel' : ''}" data-i="${i}" role="option">
       ${it.faviconFor ? favImg(it.faviconFor) : it.icon}
       <span class="suggest-text"><span class="suggest-title">${highlightMatch(it.title, omniInput.value)}</span><br><span class="suggest-sub">${esc(it.sub)}</span></span>
     </div>`).join('');
@@ -2477,6 +2602,52 @@ function showSuggest() {
     if (it.act === 'calc') { omniInput.value = it.value; omniInput.focus(); omniInput.select(); return; }
     navigateInput(it.input); omniInput.blur();
   }));
+}
+const suggestCache = new Map();
+let suggestTimer = null;
+let suggestSeq = 0;
+async function fetchWebSuggestions(q) {
+  if (api && api.search && api.search.suggest) {
+    const r = await api.search.suggest(q).catch(() => []);
+    return Array.isArray(r) ? r : [];
+  }
+  try {
+    const resp = await fetch(`https://duckduckgo.com/ac/?q=${encodeURIComponent(q)}&type=list`);
+    if (!resp.ok) return [];
+    const data = await resp.json().catch(() => null);
+    if (Array.isArray(data) && Array.isArray(data[1])) return data[1].map(String).slice(0, 6);
+  } catch {}
+  return [];
+}
+function scheduleWebSuggest(q) {
+  clearTimeout(suggestTimer);
+  if (!q || q.length < 2 || looksLikeUrl(q) || evaluateCalc(q) !== null) return;
+  const mySeq = ++suggestSeq;
+  suggestTimer = setTimeout(async () => {
+    let list = suggestCache.get(q.toLowerCase());
+    if (!list) {
+      list = await fetchWebSuggestions(q).catch(() => []);
+      if (list && list.length) {
+        suggestCache.set(q.toLowerCase(), list);
+        if (suggestCache.size > 60) suggestCache.clear();
+      }
+    }
+    if (mySeq !== suggestSeq || omniInput.value.trim() !== q || !list || !list.length) return;
+    const have = new Set(suggestItems.map((it) => String(it.input || it.title || '').toLowerCase()));
+    const extra = list
+      .filter((s) => s && s.toLowerCase() !== q.toLowerCase() && !have.has(s.toLowerCase()))
+      .slice(0, 5)
+      .map((s) => ({ type: 'suggest', title: s, sub: t('suggestWeb'), input: s, icon: I.search }));
+    if (!extra.length) return;
+    suggestItems = [...suggestItems, ...extra].slice(0, 9);
+    paintSuggest();
+  }, 180);
+}
+function showSuggest() {
+  suggestItems = buildSuggestions(omniInput.value);
+  suggestIndex = -1;
+  paintSuggest();
+  scheduleWebSuggest(omniInput.value.trim());
 }
 function moveSuggest(dir) {
   if (suggestEl.hidden || !suggestItems.length) return;
@@ -2719,7 +2890,7 @@ function doAction(action) {
 document.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (e.key === 'Escape') { closeMenu(); hideSuggest(); closePalette(); closeExtensionsPanel(); if (!findbar.hidden) closeFind(); return; }
+  if (e.key === 'Escape') { closeMenu(); hideSuggest(); closePalette(); closeExtensionsPanel(); closeCtxMenu(); if (!findbar.hidden) closeFind(); return; }
   if (mod && key === 't' && e.shiftKey) { e.preventDefault(); doAction('tab:reopen'); return; }
   if (mod && key === 't') { e.preventDefault(); createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }, { activate: true }); const i = $('.nt-search-input', activeTab()?.el || document); if (i) i.focus(); return; }
   if (mod && key === 'w') { e.preventDefault(); closeTab(activeTab()); return; }
@@ -2908,6 +3079,7 @@ function wireChrome() {
   }
   wirePalette();
   wireTabsChrome();
+  wireUiContextMenu();
   $('#btnNewTab').addEventListener('click', () => { createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }); const i = $('.nt-search-input', activeTab()?.el || document); if (i) i.focus(); });
   $('#navBack').addEventListener('click', () => { const t = activeTab(); if (t) wvCall(t, 'goBack'); });
   $('#navForward').addEventListener('click', () => { const t = activeTab(); if (t) wvCall(t, 'goForward'); });

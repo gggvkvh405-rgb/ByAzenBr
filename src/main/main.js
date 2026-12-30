@@ -505,7 +505,27 @@ function attachContentHooks(contents) {
       { label: tr('external'), click: () => shell.openExternal(contents.getURL()) },
     );
 
-    Menu.buildFromTemplate(template).popup({ window: owner });
+    const finishMenu = () => Menu.buildFromTemplate(template).popup({ window: owner });
+    if (params.mediaType !== 'image' && typeof params.x === 'number' && typeof params.y === 'number') {
+      const probeScript = `(() => { try { let n = document.elementFromPoint(${Math.round(params.x)}, ${Math.round(params.y)}); for (let i = 0; i < 7 && n; i++) { if (n.tagName === 'IMG') { const s = n.currentSrc || n.src; if (s) return s; } if (n.tagName === 'VIDEO' && n.poster) return n.poster; const bg = getComputedStyle(n).backgroundImage; if (bg && bg.indexOf('url(') === 0) return bg.slice(4, -1).replace(/^["']|["']$/g, ''); n = n.parentElement; } } catch (e) {} return ''; })()`;
+      const probe = contents.executeJavaScript(probeScript).then((v) => (typeof v === 'string' ? v : '')).catch(() => '');
+      Promise.race([probe, new Promise((res) => setTimeout(() => res(''), 450))]).then((found) => {
+        if (found && /^(https?:|data:image)/i.test(found)) {
+          const items = [
+            { label: tr('copyImage'), click: async () => { const res = await copyImageToClipboard(found).catch(() => ({ ok: false })); toastTo(res && res.ok ? tr('copiedImageOk') : `${tr('copiedImageFail')}${res && res.error ? `: ${res.error}` : ''}`); } },
+            { label: tr('copyImageAddress'), click: () => clipboard.writeText(found) },
+            { label: tr('downloadImage'), click: () => { contents.downloadURL(found); toastTo(tr('downloadStarted')); } },
+            { label: tr('openImage'), click: () => owner && sendToWindow(owner, 'tabs:open-url', found) },
+            { type: 'separator' },
+          ];
+          const at = template.findIndex((it) => it.type === 'separator');
+          if (at >= 0) template.splice(at, 0, ...items); else template.push(...items);
+        }
+        finishMenu();
+      });
+      return;
+    }
+    finishMenu();
   });
 
   contents.on('enter-html-full-screen', () => {
@@ -776,6 +796,38 @@ function registerIpc() {
   ipcMain.handle('win:new', () => {
     const win = createWindow();
     return win.id;
+  });
+
+  ipcMain.handle('search:suggest', async (_event, query) => {
+    const q = String(query || '').trim();
+    if (q.length < 2) return [];
+    const ua = session.defaultSession.getUserAgent();
+    const parseDdg = (data) => {
+      try {
+        const arr = JSON.parse(data);
+        if (Array.isArray(arr) && Array.isArray(arr[1])) return arr[1].map((s) => String(s)).filter(Boolean).slice(0, 6);
+      } catch {}
+      return [];
+    };
+    const parseGoogle = (data) => {
+      try {
+        const arr = JSON.parse(data);
+        if (Array.isArray(arr) && Array.isArray(arr[1])) return arr[1].map((s) => String(s)).filter(Boolean).slice(0, 6);
+      } catch {}
+      return [];
+    };
+    try {
+      const r = await net.fetch(`https://duckduckgo.com/ac/?q=${encodeURIComponent(q)}&type=list`, { headers: { 'User-Agent': ua } });
+      if (r.ok) {
+        const list = parseDdg(await r.text());
+        if (list.length) return list;
+      }
+    } catch { /* fall through */ }
+    try {
+      const r = await net.fetch(`https://suggestqueries.google.com/complete/search?client=firefox&q=${encodeURIComponent(q)}`, { headers: { 'User-Agent': ua } });
+      if (r.ok) return parseGoogle(await r.text());
+    } catch { /* no suggestions */ }
+    return [];
   });
 
   ipcMain.handle('search:web', async (_event, query) => {
