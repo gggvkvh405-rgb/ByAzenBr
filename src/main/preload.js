@@ -90,6 +90,11 @@ contextBridge.exposeInMainWorld('byazen', {
     suggest: (query) => ipcRenderer.invoke('search:suggest', query),
   },
 
+  ai: {
+    status: (endpoint) => ipcRenderer.invoke('ai:status', endpoint),
+    chat: (payload) => ipcRenderer.invoke('ai:chat', payload),
+  },
+
   clipboard: {
     copyImage: (url) => ipcRenderer.invoke('clipboard:image', url),
   },

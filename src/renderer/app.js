@@ -58,6 +58,10 @@ const I = {
   book: svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-17A2.5 2.5 0 0 1 6.5 2z"/>'),
   activity: svg('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
   list: svg('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>'),
+  sparkles: svg('<path d="M12 3.5 13.9 8.9l5.4 1.9-5.4 1.9L12 18l-1.9-5.3L4.7 10.8l5.4-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'),
+  mic: svg('<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
+  send: svg('<path d="M21 3 10.5 13.5"/><path d="M21 3 14.5 21l-4-7.5L3 9.5z"/>'),
+  volume: svg('<path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M15 9.5a4 4 0 0 1 0 5M17.5 7a7.5 7.5 0 0 1 0 10"/>'),
 };
 const logoSVG = () =>
   `<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M60 4 L14 96 L34 96 L60 44 Z" fill="url(#lgL)"/><path d="M60 4 L106 96 L86 96 L60 44 Z" fill="url(#lgR)"/><path d="M60 4 L106 96 L94 96 L60 28 Z" fill="#fff" opacity="0.16"/><path d="M46 64 L75 64 L81 77 L52 77 Z" fill="url(#lgB)"/></svg>`;
@@ -75,7 +79,7 @@ const STR = {
     back: 'Back', forward: 'Forward', reload: 'Reload', home: 'Home', newTab: 'New tab',
     searchOrUrl: 'Search or enter a URL', minimize: 'Minimize', maximize: 'Maximize', closeW: 'Close',
     findPh: 'Find in page',
-    sideHome: 'Home', sideBookmarks: 'Bookmarks', sideHistory: 'History', sideDownloads: 'Downloads', sideFocus: 'Focus mode', sideSettings: 'Settings',
+    sideHome: 'Home', sideAI: 'AI assistant', sideBookmarks: 'Bookmarks', sideHistory: 'History', sideDownloads: 'Downloads', sideFocus: 'Focus mode', sideSettings: 'Settings',
     mNewTab: 'New tab', mNewWindow: 'New window', mGuest: 'Guest window', mHistory: 'History', mBookmarks: 'Bookmarks',
     mDownloads: 'Downloads', mFind: 'Find in page', mReader: 'Reader mode', mReading: 'Reading list', mTasks: 'Task manager',
     mTrackers: 'Trackers on this page', mPrint: 'Print page', mSaveHtml: 'Save page as HTML', mAllImages: 'Download all images',
@@ -107,7 +111,7 @@ const STR = {
     extInstalled: 'Installed extensions', extOpenLibrary: 'Open library', extNone: 'No extensions yet.',
     tLinkCopied: 'Link copied', tImageCopied: 'Image copied to clipboard', tCopyFailed: 'Could not copy image',
     tDownloadStarted: 'Download started', tAddedReading: 'Added to reading list', tAlreadyReading: 'Already in your reading list',
-    tTabPinned: 'Tab pinned', tTabUnpinned: 'Tab unpinned', readerLight: 'Light', readerDark: 'Dark', hintEmbed: 'Some sites block embedding.', hintOpenExt: 'Open externally', hintDesktop: 'In the desktop app every site opens in full.', extManage: 'Manage extensions', errTitle: 'This page failed to load', suggestWeb: 'Search suggestion', ctxCopyImage: 'Copy image', ctxDownloadImage: 'Download image', ctxCopyAddress: 'Copy image address', ctxOpenImage: 'Open image in new tab', ctxOpenLink: 'Open link in new tab', ctxCopyLink: 'Copy link address', ctxDownloadLink: 'Download linked file', errOpenExt: 'Open in default browser', dlCompleted: 'Completed', extOn: 'On', extOff: 'Off',
+    tTabPinned: 'Tab pinned', tTabUnpinned: 'Tab unpinned', readerLight: 'Light', readerDark: 'Dark', hintEmbed: 'Some sites block embedding.', hintOpenExt: 'Open externally', hintDesktop: 'In the desktop app every site opens in full.', extManage: 'Manage extensions', errTitle: 'This page failed to load', aiTitle: 'Local AI assistant', aiPlaceholder: 'Ask, or tell a command… (e.g. open YouTube)', aiListen: 'Voice command', aiListening: 'Listening… speak now', aiSpeak: 'Voice replies', aiThinking: 'Thinking…', aiOffline: 'Local AI server not found — commands still work. Start Ollama or LM Studio to chat with a model.', aiOnline: 'Local AI connected', aiActionDone: 'Done', aiNoSpeech: 'Voice input is unavailable in this build — type the command', aiMicDenied: 'Microphone access denied', aiEndpoint: 'Local server address (empty = auto-detect)', aiModel: 'Model name (empty = auto)', aiCheck: 'Check connection', aiCommands: 'Try voice or text: “open YouTube”, “find cat pictures”, “download this photo”, “what is on this page?”', aiClear: 'Clear chat', aiNoImage: 'No photo found on this page', aiEmpty: 'Nothing to read on this page', suggestWeb: 'Search suggestion', ctxCopyImage: 'Copy image', ctxDownloadImage: 'Download image', ctxCopyAddress: 'Copy image address', ctxOpenImage: 'Open image in new tab', ctxOpenLink: 'Open link in new tab', ctxCopyLink: 'Copy link address', ctxDownloadLink: 'Download linked file', errOpenExt: 'Open in default browser', dlCompleted: 'Completed', extOn: 'On', extOff: 'Off',
     readerSave: 'Reading list', readerOriginal: 'Original',
     extPageSub: 'Your extensions, in ByAzen style. Add unpacked folders or .crx files, import from Chrome, or browse the Chrome Web Store.',
     extHowTo: 'How to add: open the Chrome Web Store, enable Developer mode on the Extensions page there, download an unpacked build — or use “Add extension” here. Import from Chrome pulls everything from your Chrome profile.',
@@ -140,7 +144,7 @@ const STR = {
     back: 'Назад', forward: 'Вперёд', reload: 'Обновить', home: 'Домой', newTab: 'Новая вкладка',
     searchOrUrl: 'Поиск или URL', minimize: 'Свернуть', maximize: 'Развернуть', closeW: 'Закрыть',
     findPh: 'Найти на странице',
-    sideHome: 'Главная', sideBookmarks: 'Закладки', sideHistory: 'История', sideDownloads: 'Загрузки', sideFocus: 'Фокус-режим', sideSettings: 'Настройки',
+    sideHome: 'Главная', sideAI: 'ИИ-помощник', sideBookmarks: 'Закладки', sideHistory: 'История', sideDownloads: 'Загрузки', sideFocus: 'Фокус-режим', sideSettings: 'Настройки',
     mNewTab: 'Новая вкладка', mNewWindow: 'Новое окно', mGuest: 'Гостевое окно', mHistory: 'История', mBookmarks: 'Закладки',
     mDownloads: 'Загрузки', mFind: 'Найти на странице', mReader: 'Режим чтения', mReading: 'Список чтения', mTasks: 'Диспетчер задач',
     mTrackers: 'Трекеры на этой странице', mPrint: 'Печать страницы', mSaveHtml: 'Сохранить страницу как HTML', mAllImages: 'Скачать все картинки',
@@ -172,7 +176,7 @@ const STR = {
     extInstalled: 'Установленные расширения', extOpenLibrary: 'Открыть библиотеку', extNone: 'Расширений пока нет.',
     tLinkCopied: 'Ссылка скопирована', tImageCopied: 'Изображение скопировано в буфер обмена', tCopyFailed: 'Не удалось скопировать изображение',
     tDownloadStarted: 'Загрузка началась', tAddedReading: 'Добавлено в список чтения', tAlreadyReading: 'Уже в списке чтения',
-    tTabPinned: 'Вкладка закреплена', tTabUnpinned: 'Вкладка откреплена', readerLight: 'Светлая', readerDark: 'Тёмная', hintEmbed: 'Некоторые сайты запрещают встраивание.', hintOpenExt: 'Открыть снаружи', hintDesktop: 'В десктопном приложении сайты открываются полностью.', extManage: 'Управление расширениями', errTitle: 'Страница не загрузилась', suggestWeb: 'Подсказка поиска', ctxCopyImage: 'Копировать изображение', ctxDownloadImage: 'Скачать изображение', ctxCopyAddress: 'Копировать адрес изображения', ctxOpenImage: 'Открыть изображение в новой вкладке', ctxOpenLink: 'Открыть ссылку в новой вкладке', ctxCopyLink: 'Копировать адрес ссылки', ctxDownloadLink: 'Скачать файл по ссылке', errOpenExt: 'Открыть в браузере по умолчанию', dlCompleted: 'Завершено', extOn: 'Вкл', extOff: 'Выкл',
+    tTabPinned: 'Вкладка закреплена', tTabUnpinned: 'Вкладка откреплена', readerLight: 'Светлая', readerDark: 'Тёмная', hintEmbed: 'Некоторые сайты запрещают встраивание.', hintOpenExt: 'Открыть снаружи', hintDesktop: 'В десктопном приложении сайты открываются полностью.', extManage: 'Управление расширениями', errTitle: 'Страница не загрузилась', aiTitle: 'Локальный ИИ-помощник', aiPlaceholder: 'Спросите или скажите команду… (например: открой YouTube)', aiListen: 'Голосовая команда', aiListening: 'Слушаю… говорите', aiSpeak: 'Озвучивать ответы', aiThinking: 'Думаю…', aiOffline: 'Локальный сервер ИИ не найден — команды всё равно работают. Запустите Ollama или LM Studio для чата с моделью.', aiOnline: 'Локальный ИИ подключён', aiActionDone: 'Готово', aiNoSpeech: 'Голосовой ввод недоступен в этой сборке — напишите команду текстом', aiMicDenied: 'Доступ к микрофону запрещён', aiEndpoint: 'Адрес локального сервера (пусто = автоопределение)', aiModel: 'Название модели (пусто = авто)', aiCheck: 'Проверить подключение', aiCommands: 'Попробуйте голосом или текстом: «открой YouTube», «найди картинки кота», «скачай это фото», «что на этой странице?»', aiClear: 'Очистить чат', aiNoImage: 'На этой странице нет фото', aiEmpty: 'Нечего читать на этой странице', suggestWeb: 'Подсказка поиска', ctxCopyImage: 'Копировать изображение', ctxDownloadImage: 'Скачать изображение', ctxCopyAddress: 'Копировать адрес изображения', ctxOpenImage: 'Открыть изображение в новой вкладке', ctxOpenLink: 'Открыть ссылку в новой вкладке', ctxCopyLink: 'Копировать адрес ссылки', ctxDownloadLink: 'Скачать файл по ссылке', errOpenExt: 'Открыть в браузере по умолчанию', dlCompleted: 'Завершено', extOn: 'Вкл', extOff: 'Выкл',
     readerSave: 'Список чтения', readerOriginal: 'Оригинал',
     extPageSub: 'Ваши расширения в стиле ByAzen. Добавляйте unpacked-папки и .crx, импортируйте из Chrome или заходите в Chrome Web Store.',
     extHowTo: 'Как добавить: откройте Chrome Web Store, включите режим разработчика на странице расширений там и скачайте unpacked-сборку — или нажмите «Добавить расширение» здесь. Импорт из Chrome подтянет всё из вашего профиля Chrome.',
@@ -205,7 +209,7 @@ const STR = {
     back: 'Zurück', forward: 'Vorwärts', reload: 'Neu laden', home: 'Start', newTab: 'Neuer Tab',
     searchOrUrl: 'Suchen oder URL eingeben', minimize: 'Minimieren', maximize: 'Maximieren', closeW: 'Schließen',
     findPh: 'Auf Seite suchen',
-    sideHome: 'Start', sideBookmarks: 'Lesezeichen', sideHistory: 'Verlauf', sideDownloads: 'Downloads', sideFocus: 'Fokusmodus', sideSettings: 'Einstellungen',
+    sideHome: 'Start', sideAI: 'KI-Assistent', sideBookmarks: 'Lesezeichen', sideHistory: 'Verlauf', sideDownloads: 'Downloads', sideFocus: 'Fokusmodus', sideSettings: 'Einstellungen',
     mNewTab: 'Neuer Tab', mNewWindow: 'Neues Fenster', mGuest: 'Gastfenster', mHistory: 'Verlauf', mBookmarks: 'Lesezeichen',
     mDownloads: 'Downloads', mFind: 'Auf Seite suchen', mReader: 'Lesemodus', mReading: 'Leseliste', mTasks: 'Task-Manager',
     mTrackers: 'Tracker auf dieser Seite', mPrint: 'Seite drucken', mSaveHtml: 'Seite als HTML speichern', mAllImages: 'Alle Bilder herunterladen',
@@ -237,7 +241,7 @@ const STR = {
     extInstalled: 'Installierte Erweiterungen', extOpenLibrary: 'Bibliothek öffnen', extNone: 'Noch keine Erweiterungen.',
     tLinkCopied: 'Link kopiert', tImageCopied: 'Bild in Zwischenablage kopiert', tCopyFailed: 'Bild konnte nicht kopiert werden',
     tDownloadStarted: 'Download gestartet', tAddedReading: 'Zur Leseliste hinzugefügt', tAlreadyReading: 'Bereits in der Leseliste',
-    tTabPinned: 'Tab angepinnt', tTabUnpinned: 'Tab gelöst', readerLight: 'Hell', readerDark: 'Dunkel', hintEmbed: 'Manche Seiten blockieren Einbettung.', hintOpenExt: 'Extern öffnen', hintDesktop: 'In der Desktop-App öffnen sich alle Seiten vollständig.', extManage: 'Erweiterungen verwalten', errTitle: 'Die Seite konnte nicht geladen werden', suggestWeb: 'Suchvorschlag', ctxCopyImage: 'Bild kopieren', ctxDownloadImage: 'Bild herunterladen', ctxCopyAddress: 'Bildadresse kopieren', ctxOpenImage: 'Bild in neuem Tab öffnen', ctxOpenLink: 'Link in neuem Tab öffnen', ctxCopyLink: 'Linkadresse kopieren', ctxDownloadLink: 'Verknüpfte Datei herunterladen', errOpenExt: 'Im Standardbrowser öffnen', dlCompleted: 'Fertig', extOn: 'An', extOff: 'Aus',
+    tTabPinned: 'Tab angepinnt', tTabUnpinned: 'Tab gelöst', readerLight: 'Hell', readerDark: 'Dunkel', hintEmbed: 'Manche Seiten blockieren Einbettung.', hintOpenExt: 'Extern öffnen', hintDesktop: 'In der Desktop-App öffnen sich alle Seiten vollständig.', extManage: 'Erweiterungen verwalten', errTitle: 'Die Seite konnte nicht geladen werden', aiTitle: 'Lokaler KI-Assistent', aiPlaceholder: 'Fragen oder Befehl sagen… (z. B. öffne YouTube)', aiListen: 'Sprachbefehl', aiListening: 'Ich höre zu… sprich jetzt', aiSpeak: 'Antworten vorlesen', aiThinking: 'Nachdenken…', aiOffline: 'Lokaler KI-Server nicht gefunden — Befehle funktionieren trotzdem. Starte Ollama oder LM Studio für Modell-Chat.', aiOnline: 'Lokaler KI verbunden', aiActionDone: 'Fertig', aiNoSpeech: 'Spracheingabe ist in diesem Build nicht verfügbar — tippe den Befehl', aiMicDenied: 'Mikrofonzugriff abgelehnt', aiEndpoint: 'Adresse des lokalen Servers (leer = automatisch)', aiModel: 'Modellname (leer = automatisch)', aiCheck: 'Verbindung prüfen', aiCommands: 'Versuche per Sprache oder Text: „öffne YouTube“, „finde Katzenbilder“, „lade dieses Foto herunter“, „was steht auf dieser Seite?“', aiClear: 'Chat leeren', aiNoImage: 'Kein Foto auf dieser Seite gefunden', aiEmpty: 'Nichts zu lesen auf dieser Seite', suggestWeb: 'Suchvorschlag', ctxCopyImage: 'Bild kopieren', ctxDownloadImage: 'Bild herunterladen', ctxCopyAddress: 'Bildadresse kopieren', ctxOpenImage: 'Bild in neuem Tab öffnen', ctxOpenLink: 'Link in neuem Tab öffnen', ctxCopyLink: 'Linkadresse kopieren', ctxDownloadLink: 'Verknüpfte Datei herunterladen', errOpenExt: 'Im Standardbrowser öffnen', dlCompleted: 'Fertig', extOn: 'An', extOff: 'Aus',
     readerSave: 'Leseliste', readerOriginal: 'Original',
     extPageSub: 'Ihre Erweiterungen im ByAzen-Stil. Entpackte Ordner oder .crx hinzufügen, aus Chrome importieren oder den Chrome Web Store besuchen.',
     extHowTo: 'So geht’s: Chrome Web Store öffnen, Entwicklermodus auf der Erweiterungsseite dort aktivieren und einen entpackten Build laden — oder hier „Erweiterung hinzufügen“ nutzen. Der Chrome-Import zieht alles aus Ihrem Chrome-Profil.',
@@ -287,13 +291,14 @@ function applyStaticI18n() {
   setTitle('#btnExtensions', 'mExtensions'); setTitle('#btnPanel', 'sAutoSidebar'); setTitle('#btnMenu', 'mSettings');
   setTitle('#winMin', 'minimize'); setTitle('#winMax', 'maximize'); setTitle('#winClose', 'closeW');
   setTitle('#sideHome', 'sideHome'); setTitle('#sideBookmarks', 'sideBookmarks'); setTitle('#sideHistory', 'sideHistory');
-  setTitle('#sideDownloads', 'sideDownloads'); setTitle('#sideFocus', 'sideFocus'); setTitle('#sideSettings', 'sideSettings');
+  setTitle('#sideDownloads', 'sideDownloads'); setTitle('#sideFocus', 'sideFocus'); setTitle('#sideSettings', 'sideSettings'); setTitle('#sideAI', 'sideAI');
+  aiStaticTexts();
   const omni = $('#omniInput'); if (omni) omni.placeholder = t('searchOrUrl');
   const find = $('#findInput'); if (find) find.placeholder = t('findPh');
   document.documentElement.lang = curLang();
 }
 
-const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto', hardwareAcceleration: true, renderMode: 'auto', safeMode: false, guestSandbox: true };
+const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto', hardwareAcceleration: true, renderMode: 'auto', safeMode: false, guestSandbox: true, aiEndpoint: '', aiModel: '', aiSpeak: false };
 const ENGINES = ['byazen', 'duckduckgo', 'google', 'bing'];
 
 let bookmarks = [];
@@ -342,6 +347,9 @@ function sanitizeState(raw) {
   if (!settings.tiles || !settings.tiles.length) settings.tiles = null;
   settings.historyRetentionDays = String(settings.historyRetentionDays || '0');
   if (!['auto', 'ru', 'en', 'de'].includes(settings.language)) settings.language = 'auto';
+  settings.aiEndpoint = typeof settings.aiEndpoint === 'string' ? settings.aiEndpoint.trim().slice(0, 200) : '';
+  settings.aiModel = typeof settings.aiModel === 'string' ? settings.aiModel.trim().slice(0, 120) : '';
+  if (typeof settings.aiSpeak !== 'boolean') settings.aiSpeak = false;
   reading = (Array.isArray(r.reading) ? r.reading : []).filter((x) => x && /^https?:\/\//i.test(x.url || '')).slice(0, 200).map((x) => ({ url: x.url, title: String(x.title || x.url), addedAt: Number(x.addedAt) || Date.now(), done: !!x.done }));
   searchHistory = (Array.isArray(r.searchHistory) ? r.searchHistory : []).filter((x) => typeof x === 'string' && x.trim()).slice(0, 50);
   closedStack = (Array.isArray(r.closedTabs) ? r.closedTabs : []).slice(0, 10).map(sanitizeSeed);
@@ -3052,6 +3060,17 @@ function renderSettingsPage(tab) {
         <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" id="copyReport">${t('copyReport')}</button><button class="btn" id="reportFile">${t('reportFile')}</button><button class="btn primary" id="restartApp">${I.reload} ${t('restartNow')}</button></span></div>
     </div>
     <div class="section-title">About</div>
+    <div class="section-title">${t('aiTitle')}</div>
+    <div class="card">
+      <div class="card-row"><div><div class="label">${t('aiTitle')}</div><div class="hint" id="setAiStatus">${t('aiCommands')}</div></div>
+        <button class="btn" id="setAiCheck">${t('aiCheck')}</button></div>
+      <div class="card-row"><div><div class="label">${t('aiEndpoint')}</div><div class="hint">Ollama · 11434 — LM Studio · 1234 — llama.cpp · 8080</div></div>
+        <input class="text-input" id="setAiEndpoint" type="text" value="${esc(settings.aiEndpoint)}" placeholder="http://127.0.0.1:11434" spellcheck="false"></div>
+      <div class="card-row"><div><div class="label">${t('aiModel')}</div><div class="hint">llama3.1 · qwen2.5:7b · …</div></div>
+        <input class="text-input" id="setAiModel" type="text" value="${esc(settings.aiModel)}" placeholder="auto" spellcheck="false"></div>
+      <div class="card-row"><div><div class="label">${t('aiSpeak')}</div><div class="hint">${t('aiListen')}</div></div>
+        <button class="switch ${settings.aiSpeak ? 'on' : ''}" id="setAiSpeak" aria-label="${t('aiSpeak')}"></button></div>
+    </div>
     <div class="card">
       <div class="card-row"><div><div class="label">ByAzen</div><div class="hint" id="aboutVersionLine">BROWSE BEYOND. — dark, minimal, focused.</div></div>
         <button class="btn" id="setAbout">Open about page</button></div>
@@ -3065,6 +3084,20 @@ function renderSettingsPage(tab) {
     settings[key] = !settings[key]; save(); $(sel, tab.el).classList.toggle('on', settings[key]); if (after) after();
   });
   bindSwitch('#setFocus', 'focusMode', applyPrefs);
+  const aiEpIn = $('#setAiEndpoint', tab.el);
+  if (aiEpIn) aiEpIn.addEventListener('change', () => { settings.aiEndpoint = aiEpIn.value.trim(); save(); aiProbeStatus(true); });
+  const aiModelIn = $('#setAiModel', tab.el);
+  if (aiModelIn) aiModelIn.addEventListener('change', () => { settings.aiModel = aiModelIn.value.trim(); save(); });
+  bindSwitch('#setAiSpeak', 'aiSpeak', () => aiSyncSpeakBtn());
+  const aiCheckBtn = $('#setAiCheck', tab.el);
+  if (aiCheckBtn) aiCheckBtn.addEventListener('click', async () => {
+    aiCheckBtn.disabled = true;
+    const st = await aiProbeStatus(true);
+    const stEl = $('#setAiStatus', tab.el);
+    if (stEl) stEl.textContent = aiStatusText(st);
+    aiCheckBtn.disabled = false;
+    toast(st && st.online ? `${t('aiOnline')} · ${st.kind}` : t('aiOffline'));
+  });
   const langSel = $('#setLanguage', tab.el);
   if (langSel) langSel.addEventListener('change', () => {
     settings.language = langSel.value; save();
@@ -3760,7 +3793,7 @@ function doAction(action) {
 document.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (e.key === 'Escape') { closeMenu(); hideSuggest(); closePalette(); closeExtensionsPanel(); closeCtxMenu(); if (!findbar.hidden) closeFind(); return; }
+  if (e.key === 'Escape') { closeMenu(); hideSuggest(); closePalette(); closeExtensionsPanel(); closeCtxMenu(); closeAiPanel(); if (!findbar.hidden) closeFind(); return; }
   if (mod && key === 't' && e.shiftKey) { e.preventDefault(); doAction('tab:reopen'); return; }
   if (mod && key === 't') { e.preventDefault(); createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }, { activate: true }); const i = $('.nt-search-input', activeTab()?.el || document); if (i) i.focus(); return; }
   if (mod && key === 'w') { e.preventDefault(); closeTab(activeTab()); return; }
@@ -3772,6 +3805,7 @@ document.addEventListener('keydown', (e) => {
   if (mod && e.shiftKey && key === 'r') { e.preventDefault(); openReader(); return; }
   if (mod && e.shiftKey && key === 'd') { e.preventDefault(); const at = activeTab(); if (at && at.kind !== 'newtab') addToReading(at.url, at.title); return; }
   if (mod && e.shiftKey && key === 'p') { e.preventDefault(); openPalette(); return; }
+  if (e.altKey && key === 'a') { e.preventDefault(); toggleAiPanel(); return; }
   if (mod && key === 'p') { e.preventDefault(); printActive(); return; }
   if (mod && e.shiftKey && key === 'g') { e.preventDefault(); if (api && api.window.guest) api.window.guest(); else toast('Guest windows are available in the desktop app'); return; }
   if (mod && key === 'r') { e.preventDefault(); reloadActive(); return; }
@@ -3784,6 +3818,415 @@ document.addEventListener('keydown', (e) => {
   if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); const t = activeTab(); if (t) wvCall(t, 'goBack'); return; }
   if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); const t = activeTab(); if (t) wvCall(t, 'goForward'); return; }
 });
+
+/* ------------------------------------------------------------ local AI assistant */
+const aiPanelEl = $('#aiPanel');
+const aiMsgsEl = $('#aiMsgs');
+const aiInputEl = $('#aiInput');
+let aiHistory = [];
+let aiStatus = { online: false, kind: '', base: '', models: [] };
+let aiBusy = false;
+let aiWired = false;
+
+function aiLangTag() { return ({ ru: 'ru-RU', en: 'en-US', de: 'de-DE' })[curLang()] || 'en-US'; }
+function aiStatusText(st) {
+  const s = st || aiStatus;
+  if (!s || !s.online) return t('aiOffline');
+  const model = settings.aiModel || (s.models && s.models[0]) || '';
+  return `${t('aiOnline')} · ${s.kind}${model ? ' · ' + model : ''}`;
+}
+function aiPaintStatus() {
+  const dot = document.querySelector('#aiDot');
+  const txt = document.querySelector('#aiStatusText');
+  if (dot) dot.classList.toggle('on', !!(aiStatus && aiStatus.online));
+  if (txt) txt.textContent = aiStatusText(aiStatus);
+}
+async function aiProbeStatus() {
+  try {
+    if (api && api.ai && api.ai.status) aiStatus = await api.ai.status(settings.aiEndpoint || '');
+    else aiStatus = await aiDirectStatus();
+  } catch { aiStatus = { online: false, kind: '', base: '', models: [] }; }
+  aiPaintStatus();
+  return aiStatus;
+}
+async function aiDirectStatus() {
+  const bases = [];
+  const custom = String(settings.aiEndpoint || '').trim().replace(/\/+$/, '').replace(/\/(api|v1)(\/.*)?$/, '');
+  if (custom && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(custom)) bases.push(custom);
+  bases.push('http://127.0.0.1:11434', 'http://127.0.0.1:1234', 'http://127.0.0.1:8080');
+  for (const base of [...new Set(bases)]) {
+    try {
+      const r = await fetch(`${base}/api/tags`);
+      if (r.ok) { const d = await r.json().catch(() => null); return { online: true, kind: 'ollama', base, models: d && Array.isArray(d.models) ? d.models.map((mm) => String(mm.name || '')).filter(Boolean) : [] }; }
+    } catch {}
+    try {
+      const r = await fetch(`${base}/v1/models`);
+      if (r.ok) { const d = await r.json().catch(() => null); return { online: true, kind: 'openai', base, models: d && Array.isArray(d.data) ? d.data.map((mm) => String(mm.id || '')).filter(Boolean) : [] }; }
+    } catch {}
+  }
+  return { online: false, kind: '', base: '', models: [] };
+}
+async function aiDirectChat(messages) {
+  const st = await aiDirectStatus();
+  if (!st.online) return { ok: false, error: 'offline' };
+  const model = settings.aiModel || st.models[0] || '';
+  try {
+    if (st.kind === 'ollama') {
+      const r = await fetch(`${st.base}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, messages, stream: false }) });
+      if (!r.ok) return { ok: false, error: 'server' };
+      const d = await r.json().catch(() => null);
+      return { ok: true, text: d && d.message ? String(d.message.content || '') : '' };
+    }
+    const r = await fetch(`${st.base}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, messages, stream: false }) });
+    if (!r.ok) return { ok: false, error: 'server' };
+    const d = await r.json().catch(() => null);
+    return { ok: true, text: d && d.choices && d.choices[0] && d.choices[0].message ? String(d.choices[0].message.content || '') : '' };
+  } catch { return { ok: false, error: 'offline' }; }
+}
+async function aiLlmAsk(text) {
+  const messages = [{ role: 'user', content: text }];
+  if (api && api.ai && api.ai.chat) return api.ai.chat({ endpoint: settings.aiEndpoint || '', model: settings.aiModel || '', messages });
+  return aiDirectChat(messages);
+}
+function aiPaintMsg(role, text) {
+  if (!aiMsgsEl) return null;
+  const d = document.createElement('div');
+  d.className = `ai-msg ${role}`;
+  if (role === 'action') {
+    d.innerHTML = I.check;
+    const sp = document.createElement('span');
+    sp.textContent = text;
+    d.appendChild(sp);
+  } else {
+    d.textContent = text;
+  }
+  aiMsgsEl.appendChild(d);
+  aiMsgsEl.scrollTop = aiMsgsEl.scrollHeight;
+  return d;
+}
+function aiSystemPrompt(pageCtx) {
+  const langName = ({ ru: 'Russian', en: 'English', de: 'German' })[curLang()] || 'English';
+  return [
+    `You are ByAzen AI, an assistant built into the ByAzen browser. Answer in ${langName}, briefly and helpfully.`,
+    'You can control the browser. When the user asks you to do something in the browser, ALSO output one action block on its own line in this exact format:',
+    '```action {"action":"open","url":"https://example.com"}```',
+    'Allowed actions: {"action":"open","url":...} open in current tab; {"action":"openNew","url":...}; {"action":"search","query":...}; {"action":"images","query":...} image search; {"action":"newtab"}; {"action":"closeTab"}; {"action":"back"}; {"action":"forward"}; {"action":"reload"}; {"action":"downloadImage","url":optional}; {"action":"copyImage","url":optional}; {"action":"find","text":...}; {"action":"bookmark"}; {"action":"readPage"} (you will then be given the page text to summarize); {"action":"openPage","page":"settings|history|bookmarks|downloads"}.',
+    'For downloadImage/copyImage without url, the current photo or the first photo on the page is used.',
+    'Use well-known domains for popular sites (youtube.com, wikipedia.org, github.com, steam store, etc.).',
+    pageCtx ? `Current page:\n${pageCtx}` : 'No web page is open right now.',
+  ].join('\n');
+}
+function aiExtractActions(text) {
+  const acts = [];
+  let m;
+  const re = /```action\s*(\{[\s\S]*?\})\s*```/g;
+  while ((m = re.exec(text))) { try { acts.push(JSON.parse(m[1])); } catch {} }
+  if (!acts.length) {
+    const re2 = /\{"action"\s*:\s*"[a-zA-Z]+"[^}]*\}/g;
+    while ((m = re2.exec(text))) { try { acts.push(JSON.parse(m[0])); } catch {} }
+  }
+  const clean = String(text).replace(/```action[\s\S]*?```/g, '').replace(/\{"action"\s*:\s*"[a-zA-Z]+"[^}]*\}/g, '').trim();
+  return { acts, clean: clean || String(text).trim() };
+}
+async function aiPageText(tab, maxLen) {
+  const max = maxLen || 3000;
+  if (!tab || tab.kind !== 'web') return '';
+  try {
+    if (tab.wv && tab.wv.executeJavaScript) {
+      const txt = await tab.wv.executeJavaScript(`(document.body ? document.body.innerText : '').slice(0, ${max})`);
+      return String(txt || '').trim();
+    }
+    if (tab.frame && tab.frame.contentWindow && tab.frame.contentWindow.document) {
+      const doc = tab.frame.contentWindow.document;
+      return String((doc.body && doc.body.innerText) || '').slice(0, max).trim();
+    }
+  } catch {}
+  return '';
+}
+async function aiFirstImage(tab) {
+  if (!tab) return '';
+  if (tab.kind === 'image') return tab.url;
+  if (tab.kind !== 'web') return '';
+  try {
+    if (tab.wv && tab.wv.executeJavaScript) {
+      const u = await tab.wv.executeJavaScript(`(() => { const img = [...document.images].find((i) => i.currentSrc || i.src); return img ? (img.currentSrc || img.src) : ''; })()`);
+      if (u) return String(u);
+    }
+    if (tab.frame && tab.frame.contentWindow && tab.frame.contentWindow.document) {
+      const img = tab.frame.contentWindow.document.querySelector('img');
+      if (img) return img.currentSrc || img.src || '';
+    }
+  } catch {}
+  return '';
+}
+async function aiExecAction(act) {
+  const tab = activeTab();
+  const done = (s) => `${t('aiActionDone')}: ${s}`;
+  const L = (ru, en, de) => ({ ru, en, de })[curLang()] || en;
+  switch (act && act.action) {
+    case 'open': if (act.url) { navigateInput(String(act.url)); return done(String(act.url)); } break;
+    case 'openNew': if (act.url) { openInputInNewTab(String(act.url)); return done(String(act.url)); } break;
+    case 'search': if (act.query) { navigateInput(String(act.query)); return done(String(act.query)); } break;
+    case 'images': if (act.query) { const q = String(act.query); createTab({ kind: 'search', url: `byazen://search?q=${encodeURIComponent(q)}`, title: `${q} — ByAzen Search`, query: q, searchMode: 'images' }); return done(q); } break;
+    case 'newtab': createTab({ kind: 'newtab', url: 'byazen://newtab', title: 'New Tab' }); return done(L('новая вкладка', 'New tab', 'Neuer Tab')); break;
+    case 'closeTab': if (tab) closeTab(tab); return done(L('вкладка закрыта', 'Tab closed', 'Tab geschlossen')); break;
+    case 'back': if (tab) wvCall(tab, 'goBack'); return done('←'); break;
+    case 'forward': if (tab) wvCall(tab, 'goForward'); return done('→'); break;
+    case 'reload': reloadActive(); return done(L('страница обновлена', 'Page reloaded', 'Seite neu geladen')); break;
+    case 'downloadImage': {
+      const u = String(act.url || '') || (await aiFirstImage(tab));
+      if (u) { downloadFile(u); return done(u); }
+      return t('aiNoImage');
+    }
+    case 'copyImage': {
+      const u = String(act.url || '') || (await aiFirstImage(tab));
+      if (u) { const r = await copyImageToClipboard(u).catch(() => ({ ok: false })); return r && r.ok ? done(u) : `${t('aiActionDone')}: ✗ ${r && r.error ? r.error : ''}`; }
+      return t('aiNoImage');
+    }
+    case 'find': if (act.text) { openFind(); const fi = $('#findInput'); if (fi) { fi.value = String(act.text); fi.dispatchEvent(new Event('input', { bubbles: true })); fi.focus(); } return done(String(act.text)); } break;
+    case 'bookmark': toggleBookmark(); return done(tab ? (tab.title || tab.url) : ''); break;
+    case 'openPage': if (['settings', 'history', 'bookmarks', 'downloads'].includes(String(act.page))) { openPage(String(act.page)); return done(String(act.page)); } break;
+    case 'readPage': return '__READPAGE__';
+  }
+  return '';
+}
+const AI_SITES = [
+  [/youtube|ютуб|ютюб/i, 'https://www.youtube.com'],
+  [/google|гугл/i, 'https://www.google.com'],
+  [/wikipedia|википеди/i, 'https://ru.wikipedia.org'],
+  [/steam|стим/i, 'https://store.steampowered.com'],
+  [/github|гитхаб/i, 'https://github.com'],
+  [/twitch|твич/i, 'https://www.twitch.tv'],
+  [/vk\.com|вконтакте|\bвк\b/i, 'https://vk.com'],
+  [/telegram|телеграм/i, 'https://web.telegram.org'],
+  [/amazon|амазон/i, 'https://www.amazon.com'],
+  [/ozon|озон/i, 'https://www.ozon.ru'],
+  [/duckduckgo|дакдак/i, 'https://duckduckgo.com'],
+  [/chatgpt/i, 'https://chatgpt.com'],
+];
+function aiLocalCommand(text0raw) {
+  const text0 = String(text0raw || '').trim();
+  const text = text0.toLowerCase();
+  let m = text0.match(/^(?:открой|открыть|open|go to|перейди(?:те)?(?:\s+на)?|запусти)\s+(.+)$/i);
+  if (m) {
+    const target = m[1];
+    for (const [re, url] of AI_SITES) if (re.test(target)) return { action: { action: 'open', url } };
+    return { action: { action: 'open', url: target } };
+  }
+  if (/(скач|загруз|download|сохрани).*(фото|картинк|изображ|photo|image|pic)/.test(text) || /(фото|картинк|изображ).*(скач|загруз|download)/.test(text)) return { action: { action: 'downloadImage' } };
+  if (/(скопир|копир|copy).*(фото|картинк|изображ|photo|image)/.test(text)) return { action: { action: 'copyImage' } };
+  if (/(что на (?:этой|текущей) странице|опиши страниц|расскажи о страниц|кратко о страниц|прочитай страниц|summari[sz]e|what (?:is|does).*(?:on|say).*page|page (?:say|about)|read (?:the )?page)/.test(text)) return { action: { action: 'readPage' } };
+  m = text0.match(/(?:найди на странице|найди в тексте|find on (?:the )?page)\s+(.+)$/i);
+  if (m) return { action: { action: 'find', text: m[1] } };
+  m = text0.match(/^(?:найди|поищи|покажи|search(?: for)?|find(?: me)?|ищи)\s+(?:картинки|фото|изображения|images?|pictures?)\s+(?:по запросу\s+|of\s+|about\s+)?(.+)$/i);
+  if (m) return { action: { action: 'images', query: m[1] } };
+  m = text0.match(/^(?:картинки|фото|изображения)\s+(.+)$/i);
+  if (m) return { action: { action: 'images', query: m[1] } };
+  if (/(новая вкладка|new tab)/.test(text)) return { action: { action: 'newtab' } };
+  if (/(закрой вкладку|close (?:the )?tab)/.test(text)) return { action: { action: 'closeTab' } };
+  if (/(^|\s)назад(\s|$)|(^|\s)back(\s|$)/.test(text)) return { action: { action: 'back' } };
+  if (/(впер[её]д|forward)/.test(text)) return { action: { action: 'forward' } };
+  if (/(обнови|перезагрузи|reload|refresh)/.test(text)) return { action: { action: 'reload' } };
+  if (/(в закладки|bookmark)/.test(text)) return { action: { action: 'bookmark' } };
+  if (/(настройки|settings)/.test(text)) return { action: { action: 'openPage', page: 'settings' } };
+  if (/(история|history)/.test(text) && (text.includes('открой') || text.includes('open') || text.startsWith('история'))) return { action: { action: 'openPage', page: 'history' } };
+  if (/(загрузки|downloads)/.test(text) && (text.includes('открой') || text.includes('open') || text.startsWith('загрузки'))) return { action: { action: 'openPage', page: 'downloads' } };
+  m = text0.match(/^(?:найди|поищи|search(?: for)?|find(?: me)?)\s+(.+)$/i);
+  if (m) return { action: { action: 'search', query: m[1] } };
+  for (const [re, url] of AI_SITES) if (new RegExp(`^${re.source}$`, 'i').test(text0)) return { action: { action: 'open', url } };
+  return null;
+}
+function aiSpeak(text) {
+  if (!settings.aiSpeak || !text || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const cleanText = String(text).replace(/```[\s\S]*?```/g, '').replace(/[#`*_>]/g, '').slice(0, 700);
+    if (!cleanText.trim()) return;
+    const u = new SpeechSynthesisUtterance(cleanText);
+    u.lang = aiLangTag();
+    speechSynthesis.speak(u);
+  } catch {}
+}
+function aiSyncSpeakBtn() {
+  const b = document.querySelector('#aiSpeakBtn');
+  if (b) { b.classList.toggle('on', !!settings.aiSpeak); b.title = t('aiSpeak'); }
+}
+async function aiSend(textRaw) {
+  const userText = String(textRaw || '').trim();
+  if (!userText || aiBusy) return;
+  aiBusy = true;
+  aiPaintMsg('user', userText);
+  aiHistory.push({ role: 'user', content: userText });
+  const think = aiPaintMsg('bot thinking', t('aiThinking'));
+  try {
+    const tab0 = activeTab();
+    const ctxParts = [];
+    if (tab0) ctxParts.push(`Tab: ${tab0.title || ''} <${tab0.url || ''}>`);
+    const pageTxt = await aiPageText(tab0, 2500);
+    if (pageTxt) ctxParts.push('Page text:\n' + pageTxt);
+    const messages = [{ role: 'system', content: aiSystemPrompt(ctxParts.join('\n')) }, ...aiHistory.slice(-10)];
+    let res = null;
+    if (api && api.ai && api.ai.chat) res = await api.ai.chat({ endpoint: settings.aiEndpoint || '', model: settings.aiModel || '', messages }).catch(() => null);
+    else res = await aiDirectChat(messages).catch(() => null);
+    if (res && res.ok && res.text) {
+      const { acts, clean } = aiExtractActions(res.text);
+      aiHistory.push({ role: 'assistant', content: res.text });
+      if (think) think.remove();
+      let shown = clean;
+      for (const act of acts) {
+        const out = await aiExecAction(act).catch(() => '');
+        if (out === '__READPAGE__') {
+          const txt = await aiPageText(activeTab(), 4000);
+          if (txt) {
+            const sumRes = await aiLlmAsk(`Summarize this page text in ${({ ru: 'Russian', en: 'English', de: 'German' })[curLang()] || 'English'} in 3-5 sentences:\n\n` + txt).catch(() => null);
+            shown = (shown ? shown + '\n' : '') + (sumRes && sumRes.ok ? sumRes.text : txt.slice(0, 700));
+          } else {
+            shown = (shown ? shown + '\n' : '') + t('aiEmpty');
+          }
+          continue;
+        }
+        if (out) aiPaintMsg('action', out);
+      }
+      if (shown && shown !== res.text.trim()) { aiPaintMsg('bot', shown); aiSpeak(shown); }
+      else if (!acts.length) { aiPaintMsg('bot', shown); aiSpeak(shown); }
+      return;
+    }
+    if (think) think.remove();
+    const local = aiLocalCommand(userText);
+    if (local && local.action) {
+      const act = local.action;
+      if (act.action === 'readPage') {
+        const tt = activeTab();
+        const txt = await aiPageText(tt, 4000);
+        if (tt) aiPaintMsg('action', `${t('aiActionDone')}: ${tt.title || tt.url}`);
+        const reply = txt ? txt.slice(0, 700) : t('aiEmpty');
+        aiPaintMsg('bot', reply);
+        aiSpeak(reply);
+        return;
+      }
+      const out = await aiExecAction(act).catch(() => '');
+      if (out) aiPaintMsg('action', out);
+      aiPaintMsg('bot', t('aiOffline'));
+      return;
+    }
+    aiPaintMsg('bot', `${t('aiOffline')}\n${t('aiCommands')}`);
+  } catch (e) {
+    if (think) think.remove();
+    aiPaintMsg('bot', t('aiOffline'));
+  } finally {
+    aiBusy = false;
+  }
+}
+let aiRec = null;
+let aiListening = false;
+function aiToggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast(t('aiNoSpeech')); return; }
+  const micBtn = document.querySelector('#aiMicBtn');
+  if (aiListening) { try { if (aiRec) aiRec.stop(); } catch {} return; }
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch {}
+  aiRec = new SR();
+  aiRec.lang = aiLangTag();
+  aiRec.interimResults = true;
+  aiRec.continuous = false;
+  aiRec.maxAlternatives = 1;
+  aiRec.onstart = () => { aiListening = true; if (micBtn) micBtn.classList.add('recording'); if (aiInputEl) aiInputEl.placeholder = t('aiListening'); };
+  aiRec.onresult = (e) => {
+    let interim = '', fin = '';
+    for (let i = 0; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) fin += r[0].transcript; else interim += r[0].transcript; }
+    if (aiInputEl) aiInputEl.value = (fin || interim).trim();
+  };
+  aiRec.onerror = (e) => {
+    if (e && e.error === 'not-allowed') toast(t('aiMicDenied'));
+    else if (e && (e.error === 'network' || e.error === 'audio-capture')) toast(t('aiNoSpeech'));
+  };
+  aiRec.onend = () => {
+    aiListening = false;
+    if (micBtn) micBtn.classList.remove('recording');
+    if (aiInputEl) {
+      aiInputEl.placeholder = t('aiPlaceholder');
+      const v = aiInputEl.value.trim();
+      if (v) { aiInputEl.value = ''; aiSend(v); }
+    }
+  };
+  try { aiRec.start(); } catch { toast(t('aiNoSpeech')); }
+}
+function toggleAiPanel(force) {
+  if (!aiPanelEl) return;
+  const show = typeof force === 'boolean' ? force : aiPanelEl.hidden;
+  aiPanelEl.hidden = !show;
+  const sideBtn = document.querySelector('#sideAI');
+  if (sideBtn) sideBtn.classList.toggle('active', show);
+  if (show) {
+    aiPaintStatus();
+    aiProbeStatus();
+    if (aiMsgsEl && !aiMsgsEl.children.length) aiPaintMsg('bot', t('aiCommands'));
+    setTimeout(() => { if (aiInputEl) aiInputEl.focus(); }, 60);
+  }
+}
+function closeAiPanel() { if (aiPanelEl && !aiPanelEl.hidden) toggleAiPanel(false); }
+function aiStaticTexts() {
+  const q = (id) => document.querySelector(id);
+  const titleEl = q('#aiTitleText');
+  if (titleEl) titleEl.textContent = t('aiTitle');
+  const hint = q('#aiHint');
+  if (hint && !hint.dataset.set) { hint.textContent = 'Ollama :11434 · LM Studio :1234 · llama.cpp :8080'; hint.dataset.set = '1'; }
+  const inp = q('#aiInput');
+  if (inp && document.activeElement !== inp) inp.placeholder = t('aiPlaceholder');
+  const mic = q('#aiMicBtn'); if (mic) mic.title = t('aiListen');
+  const clr = q('#aiClearBtn'); if (clr) clr.title = t('aiClear');
+  const spk = q('#aiSpeakBtn'); if (spk) spk.title = t('aiSpeak');
+  const chipsEl = q('#aiChips');
+  if (chipsEl) {
+    const chips = ({
+      ru: ['Открой YouTube', 'Найди картинки кота', 'Скачай это фото', 'Что на этой странице?', 'Новая вкладка'],
+      en: ['Open YouTube', 'Find cat pictures', 'Download this photo', 'What is on this page?', 'New tab'],
+      de: ['Öffne YouTube', 'Finde Katzenbilder', 'Lade dieses Foto herunter', 'Was steht auf dieser Seite?', 'Neuer Tab'],
+    })[curLang()] || [];
+    chipsEl.innerHTML = chips.map((c) => `<button class="ai-chip" type="button">${esc(c)}</button>`).join('');
+  }
+  aiSyncSpeakBtn();
+}
+function wireAiPanel() {
+  if (aiWired) return;
+  aiWired = true;
+  const headIcon = document.querySelector('#aiHeadIcon');
+  if (headIcon) headIcon.innerHTML = I.sparkles;
+  const speakBtn = document.querySelector('#aiSpeakBtn');
+  if (speakBtn) {
+    speakBtn.innerHTML = I.volume;
+    speakBtn.addEventListener('click', () => {
+      settings.aiSpeak = !settings.aiSpeak;
+      save();
+      aiSyncSpeakBtn();
+      if (!settings.aiSpeak) { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch {} }
+    });
+  }
+  const clearBtn = document.querySelector('#aiClearBtn');
+  if (clearBtn) {
+    clearBtn.innerHTML = I.trash;
+    clearBtn.addEventListener('click', () => { aiHistory = []; if (aiMsgsEl) aiMsgsEl.innerHTML = ''; aiPaintMsg('bot', t('aiCommands')); });
+  }
+  const closeBtn = document.querySelector('#aiCloseBtn');
+  if (closeBtn) { closeBtn.innerHTML = I.close; closeBtn.addEventListener('click', () => toggleAiPanel(false)); }
+  const micBtn = document.querySelector('#aiMicBtn');
+  if (micBtn) { micBtn.innerHTML = I.mic; micBtn.addEventListener('click', aiToggleMic); }
+  const sendBtn = document.querySelector('#aiSendBtn');
+  if (sendBtn) {
+    sendBtn.innerHTML = I.send;
+    sendBtn.addEventListener('click', () => { if (!aiInputEl) return; const v = aiInputEl.value; aiInputEl.value = ''; aiSend(v); });
+  }
+  if (aiInputEl) {
+    aiInputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const v = aiInputEl.value; aiInputEl.value = ''; aiSend(v); } });
+  }
+  const chipsEl = document.querySelector('#aiChips');
+  if (chipsEl) chipsEl.addEventListener('click', (e) => { const b = e.target.closest('.ai-chip'); if (b) aiSend(b.textContent); });
+  const sideBtn = document.querySelector('#sideAI');
+  if (sideBtn) sideBtn.addEventListener('click', () => toggleAiPanel());
+  aiStaticTexts();
+  aiPaintStatus();
+}
+wireAiPanel();
 
 /* ------------------------------------------------------------ tab menu */
 function showTabMenu(tab, x, y) {
@@ -3834,6 +4277,7 @@ function paletteCommands() {
     { label: t('mFloatVideo'), run: () => floatVideo() },
     { label: t('mSpeed'), run: () => cyclePlaybackRate() },
     { label: t('mGuest'), hint: 'Ctrl+Shift+G', run: () => { if (api && api.window.guest) api.window.guest(); else toast('Guest windows are available in the desktop app'); } },
+    { label: t('aiTitle'), hint: 'Alt+A', run: () => toggleAiPanel(true) },
     { label: t('mHistory'), hint: 'Ctrl+H', run: () => openPage('history') },
     { label: t('mBookmarks'), run: () => openPage('bookmarks') },
     { label: t('mDownloads'), hint: 'Ctrl+J', run: () => openPage('downloads') },
@@ -3937,7 +4381,7 @@ function initStaticIcons() {
   setIcon('#sideLogo', logoSVG());
   setIcon('#sideHome', I.grid); setIcon('#sideBookmarks', I.bookmark); setIcon('#sideHistory', I.history);
   setIcon('#sideDownloads', `${I.download}<span class="side-badge" id="dlBadge" hidden></span>`);
-  setIcon('#sideFocus', I.moon); setIcon('#sideSettings', I.gear);
+  setIcon('#sideFocus', I.moon); setIcon('#sideSettings', I.gear); setIcon('#sideAI', I.sparkles);
   setIcon('#findIcon', I.search); setIcon('#findPrev', svg('<path d="m18 15-6-6-6 6"/>')); setIcon('#findNext', svg('<path d="m6 9 6 6 6-6"/>')); setIcon('#findClose', I.close);
 }
 function wireChrome() {

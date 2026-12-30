@@ -1317,6 +1317,89 @@ function registerIpc() {
     return win.id;
   });
 
+  /* --- local AI (Ollama / LM Studio / llama.cpp on loopback only) --- */
+  const AI_TARGETS = [
+    { kind: 'ollama', base: 'http://127.0.0.1:11434' },
+    { kind: 'lmstudio', base: 'http://127.0.0.1:1234' },
+    { kind: 'llama', base: 'http://127.0.0.1:8080' },
+  ];
+  let aiProbeCache = { key: '', at: 0, result: null };
+  const aiCustomBase = (raw) => {
+    const s = String(raw || '').trim().replace(/\/+$/, '');
+    if (!s) return null;
+    try {
+      const u = new URL(s);
+      if (!['http:', 'https:'].includes(u.protocol)) return null;
+      if (!['127.0.0.1', 'localhost', '::1'].includes(u.hostname)) return null;
+      return u.origin;
+    } catch { return null; }
+  };
+  const aiProbe = async (custom) => {
+    const raw = String(custom || '').trim();
+    const key = raw || 'auto';
+    const now = Date.now();
+    if (aiProbeCache.key === key && now - aiProbeCache.at < 20000 && aiProbeCache.result) return aiProbeCache.result;
+    const targets = [];
+    const cb = aiCustomBase(raw);
+    if (cb) targets.push({ kind: 'custom', base: cb });
+    for (const tg of AI_TARGETS) if (!cb || tg.base !== cb) targets.push(tg);
+    const finish = (result) => { aiProbeCache = { key, at: now, result }; return result; };
+    const probeFetch = async (url) => {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 2500);
+      try { return await net.fetch(url, { signal: ctl.signal }); }
+      finally { clearTimeout(timer); }
+    };
+    for (const tg of targets) {
+      try {
+        const r = await probeFetch(`${tg.base}/api/tags`);
+        if (r.ok) {
+          const data = await r.json().catch(() => null);
+          const models = data && Array.isArray(data.models) ? data.models.map((m) => String(m.name || '')).filter(Boolean) : [];
+          return finish({ online: true, kind: 'ollama', base: tg.base, models });
+        }
+      } catch {}
+      try {
+        const r = await probeFetch(`${tg.base}/v1/models`);
+        if (r.ok) {
+          const data = await r.json().catch(() => null);
+          const models = data && Array.isArray(data.data) ? data.data.map((m) => String(m.id || '')).filter(Boolean) : [];
+          return finish({ online: true, kind: tg.kind === 'ollama' ? 'llama' : tg.kind, base: tg.base, models });
+        }
+      } catch {}
+    }
+    return finish({ online: false, kind: '', base: '', models: [] });
+  };
+  ipcMain.handle('ai:status', async (_event, endpoint) => aiProbe(endpoint));
+  ipcMain.handle('ai:chat', async (_event, payload) => {
+    const p = payload && typeof payload === 'object' ? payload : {};
+    const messages = (Array.isArray(p.messages) ? p.messages : [])
+      .filter((m) => m && typeof m.content === 'string')
+      .slice(-16)
+      .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user', content: m.content.slice(0, 12000) }));
+    if (!messages.length) return { ok: false, error: 'empty' };
+    const probe = await aiProbe(p.endpoint || '');
+    if (!probe.online) return { ok: false, error: 'offline' };
+    const model = String(p.model || '').trim() || probe.models[0] || '';
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 180000);
+    try {
+      if (probe.kind === 'ollama') {
+        const r = await net.fetch(`${probe.base}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, messages, stream: false, options: { temperature: 0.2 } }), signal: ctl.signal });
+        if (!r.ok) return { ok: false, error: `AI server ${r.status}` };
+        const data = await r.json().catch(() => null);
+        return { ok: true, text: data && data.message ? String(data.message.content || '') : '', kind: probe.kind, model };
+      }
+      const r = await net.fetch(`${probe.base}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, messages, temperature: 0.2, stream: false }), signal: ctl.signal });
+      if (!r.ok) return { ok: false, error: `AI server ${r.status}` };
+      const data = await r.json().catch(() => null);
+      const text = data && Array.isArray(data.choices) && data.choices[0] && data.choices[0].message ? String(data.choices[0].message.content || '') : '';
+      return { ok: true, text, kind: probe.kind, model };
+    } catch (e) {
+      return { ok: false, error: e && e.name === 'AbortError' ? 'timeout' : String(e && e.message ? e.message : 'AI error') };
+    } finally { clearTimeout(timer); }
+  });
+
   ipcMain.handle('search:suggest', async (_event, query) => {
     const q = String(query || '').trim();
     if (q.length < 2) return [];

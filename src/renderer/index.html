@@ -89,6 +89,7 @@
             <button class="side-btn" id="sideDownloads" title="Downloads (Ctrl+J)" aria-label="Downloads">
               <span class="side-badge" id="dlBadge" hidden></span>
             </button>
+            <button class="side-btn" id="sideAI" title="AI assistant" aria-label="AI assistant"></button>
           </nav>
           <div class="side-spacer"></div>
           <button class="side-btn" id="sideFocus" title="Focus mode" aria-label="Focus mode"></button>
@@ -113,6 +114,30 @@
       <div class="suggest" id="suggest" hidden role="listbox"></div>
       <div class="tab-preview" id="tabPreview" hidden><div class="tp-title"></div><div class="tp-url"></div></div>
       <div class="dl-panel" id="dlPanel" hidden></div>
+      <aside class="ai-panel" id="aiPanel" hidden aria-label="AI assistant">
+        <div class="ai-head">
+          <div class="ai-head-title">
+            <span id="aiHeadIcon"></span>
+            <div>
+              <div id="aiTitleText">Local AI assistant</div>
+              <div class="ai-status"><span class="ai-dot" id="aiDot"></span><span id="aiStatusText"></span></div>
+            </div>
+          </div>
+          <div class="ai-head-btns">
+            <button class="icon-btn" id="aiSpeakBtn" type="button"></button>
+            <button class="icon-btn" id="aiClearBtn" type="button"></button>
+            <button class="icon-btn" id="aiCloseBtn" type="button"></button>
+          </div>
+        </div>
+        <div class="ai-hint" id="aiHint"></div>
+        <div class="ai-msgs" id="aiMsgs"></div>
+        <div class="ai-chips" id="aiChips"></div>
+        <div class="ai-input-row">
+          <button class="icon-btn ai-mic" id="aiMicBtn" type="button"></button>
+          <input id="aiInput" type="text" autocomplete="off" spellcheck="false">
+          <button class="icon-btn ai-send" id="aiSendBtn" type="button"></button>
+        </div>
+      </aside>
       <div class="palette" id="palette" hidden>
         <div class="palette-box">
           <div class="palette-input-row"><span id="paletteIcon"></span><input id="paletteInput" type="text" placeholder="Type a command, tab or page…" spellcheck="false" autocomplete="off"></div>
