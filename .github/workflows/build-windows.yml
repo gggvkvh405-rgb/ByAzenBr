@@ -67,7 +67,7 @@ jobs:
           prerelease: false
           make_latest: true
           body: |
-            ByAzen 1.0.0 for Windows x64.
+            ByAzen ${{ steps.version.outputs.value }} for Windows x64 — DARK / MINIMAL / FOCUS. BROWSE BEYOND.
 
             * `ByAzen-${{ steps.version.outputs.value }}-portable.exe` — portable, single file, no installation: just run it.
             * `ByAzen Setup ${{ steps.version.outputs.value }}.exe` — classic installer (per-user, desktop shortcut).

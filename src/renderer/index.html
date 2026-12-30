@@ -5,183 +5,128 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' https: http:; frame-src 'self' https: http:; media-src 'self' blob: data: https:;"
+      content="default-src 'self'; img-src 'self' data: blob: https: http: file:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' https: http:; frame-src 'self' https: http:; media-src 'self' blob: data: https:;"
     />
     <title>ByAzen</title>
     <link rel="icon" href="../../assets/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="css/base.css" />
-    <link rel="stylesheet" href="css/newtab.css" />
-    <link rel="stylesheet" href="css/pages.css" />
+    <link rel="stylesheet" href="style.css" />
   </head>
-  <body class="chrome-hidden is-newtab">
-    <div id="sprite"></div>
+  <body>
+    <!-- shared gradients for the ByAzen "A" mark -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="lgL" x1="0" y1="0" x2="0.7" y2="1">
+          <stop offset="0" stop-color="#ffffff" />
+          <stop offset="1" stop-color="#cdcdcd" />
+        </linearGradient>
+        <linearGradient id="lgR" x1="0" y1="0" x2="0.4" y2="1">
+          <stop offset="0" stop-color="#b9b9b9" />
+          <stop offset="1" stop-color="#696969" />
+        </linearGradient>
+        <linearGradient id="lgB" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#e6e6e6" />
+          <stop offset="1" stop-color="#8f8f8f" />
+        </linearGradient>
+      </defs>
+    </svg>
 
     <div class="app" id="app">
-      <!-- ===================================================== chrome -->
-      <header class="chrome" id="chrome">
+      <header class="header" id="header">
+        <!-- title / tabs row -->
         <div class="titlebar" data-drag>
-          <div class="brand brand--mini" data-drag>
-            <span class="brand-mark" data-mark></span>
-            <span class="brand-name">BYAZEN</span>
+          <div class="tabs-wrap">
+            <div class="tabs" id="tabs" role="tablist"></div>
+            <div class="tab-indicator" id="tabIndicator"></div>
           </div>
-
-          <div class="tabs" id="tabs" role="tablist" data-i18n-aria="tab.new.label"></div>
-
-          <button
-            class="tab-new icon-btn"
-            id="tabNew"
-            data-i18n-title="tab.new.title"
-            data-i18n-aria="tab.new.label"
-          ></button>
-
+          <button class="icon-btn tabs-overflow" id="tabsOverflowBtn" hidden title="All tabs" aria-label="All tabs"></button>
+          <button class="icon-btn tab-new" id="btnNewTab" title="New tab (Ctrl+T)" aria-label="New tab"></button>
           <div class="titlebar-fill" data-drag></div>
-          <div class="win-controls" data-win-controls></div>
+          <div class="concept-tag" aria-hidden="true">DARK&nbsp;&nbsp;/&nbsp;&nbsp;MINIMAL&nbsp;&nbsp;/&nbsp;&nbsp;FOCUS</div>
+          <div class="win-controls" id="winControls">
+            <button class="win-btn" id="winMin" title="Minimize" aria-label="Minimize"></button>
+            <button class="win-btn" id="winMax" title="Maximize" aria-label="Maximize"></button>
+            <button class="win-btn win-close" id="winClose" title="Close" aria-label="Close"></button>
+          </div>
         </div>
 
+        <!-- navigation / address row -->
         <div class="toolbar">
           <div class="nav-group">
-            <button class="icon-btn" id="navBack" data-i18n-title="nav.back.title" data-i18n-aria="nav.back"></button>
-            <button class="icon-btn" id="navForward" data-i18n-title="nav.forward.title" data-i18n-aria="nav.forward"></button>
-            <button class="icon-btn" id="navReload" data-i18n-title="nav.reload.title" data-i18n-aria="nav.reload"></button>
-            <button class="icon-btn" id="navHome" data-i18n-title="nav.home" data-i18n-aria="nav.home"></button>
+            <button class="icon-btn" id="navBack" title="Back (Alt+←)" aria-label="Back"></button>
+            <button class="icon-btn" id="navForward" title="Forward (Alt+→)" aria-label="Forward"></button>
+            <button class="icon-btn" id="navReload" title="Reload (Ctrl+R)" aria-label="Reload"></button>
+            <button class="icon-btn" id="navHome" title="Home" aria-label="Home"></button>
           </div>
 
           <form class="omni" id="omniForm" autocomplete="off">
-            <span class="omni-state" id="omniState"></span>
-            <input
-              class="omni-input"
-              id="omniInput"
-              type="text"
-              data-i18n-placeholder="omni.placeholder"
-              spellcheck="false"
-              autocomplete="off"
-              data-i18n-aria="omni.aria"
-            />
-            <button class="omni-action" id="omniStar" type="button" data-i18n-title="omni.bookmark.add"></button>
+            <span class="omni-lock" id="omniLock"></span>
+            <input class="omni-input" id="omniInput" type="text" placeholder="Search or enter a URL"
+              spellcheck="false" autocomplete="off" aria-label="Address bar" />
+            <button class="omni-star" id="omniStar" type="button" title="Bookmark this tab (Ctrl+D)" aria-label="Bookmark"></button>
           </form>
 
           <div class="tool-group">
-            <button class="icon-btn" id="btnDownloads" data-i18n-title="downloads.title" data-i18n-aria="downloads.open"></button>
-            <button class="icon-btn" id="btnMenu" data-i18n-title="menu.title" data-i18n-aria="menu.title"></button>
+            <button class="icon-btn" id="btnReader" title="Reader mode (Ctrl+Shift+R)" aria-label="Reader mode"></button>
+            <button class="icon-btn" id="btnShield" title="Trackers on this page" aria-label="Trackers on this page"></button>
+            <button class="icon-btn" id="btnExtensions" title="Extensions" aria-label="Extensions"></button>
+            <button class="icon-btn" id="btnPanel" title="Toggle sidebar" aria-label="Toggle sidebar"></button>
+            <button class="icon-btn avatar-btn" id="btnAvatar" title="Settings" aria-label="Profile and settings"></button>
+            <button class="icon-btn" id="btnMenu" title="Menu" aria-label="Menu"></button>
           </div>
         </div>
 
         <div class="bookmarks-bar" id="bookmarksBar" hidden></div>
       </header>
 
-      <!-- ====================================================== stage -->
-      <main class="stage" id="stage">
-        <!-- new tab -->
-        <section class="newtab" id="newtab" data-i18n-aria="newtab.aria">
-          <div class="nt-bg" id="ntBg"></div>
-          <div class="nt-aurora" aria-hidden="true"></div>
-          <canvas class="nt-stars" id="ntStars" aria-hidden="true"></canvas>
+      <div class="body-row">
+        <!-- left icon sidebar -->
+        <aside class="sidebar" id="sidebar">
+          <button class="side-logo" id="sideLogo" title="ByAzen — new tab" aria-label="ByAzen home"></button>
+          <nav class="side-nav">
+            <button class="side-btn" id="sideHome" title="New tab" aria-label="New tab"></button>
+            <button class="side-btn" id="sideBookmarks" title="Bookmarks" aria-label="Bookmarks"></button>
+            <button class="side-btn" id="sideHistory" title="History (Ctrl+H)" aria-label="History"></button>
+            <button class="side-btn" id="sideDownloads" title="Downloads (Ctrl+J)" aria-label="Downloads">
+              <span class="side-badge" id="dlBadge" hidden></span>
+            </button>
+          </nav>
+          <div class="side-spacer"></div>
+          <button class="side-btn" id="sideFocus" title="Focus mode" aria-label="Focus mode"></button>
+          <button class="side-btn" id="sideSettings" title="Settings (Ctrl+,)" aria-label="Settings"></button>
+        </aside>
 
-          <div class="nt-girl" id="ntGirl" aria-hidden="true">
-            <div class="nt-girl-sway" id="ntGirlSway">
-              <img class="nt-girl-img is-front" id="girlOpen" src="../../assets/girl.webp" alt="" draggable="false" />
-              <img class="nt-girl-img" id="girlClosed" src="../../assets/girl-closed.webp" alt="" draggable="false" />
-            </div>
+        <!-- stage: tab views -->
+        <main class="stage" id="stage">
+          <div class="views" id="views"></div>
+
+          <div class="findbar" id="findbar" hidden>
+            <span class="findbar-icon" id="findIcon"></span>
+            <input class="findbar-input" id="findInput" type="text" placeholder="Find in page" spellcheck="false" autocomplete="off" />
+            <span class="findbar-count" id="findCount"></span>
+            <button class="icon-btn" id="findPrev" title="Previous (Shift+Enter)" aria-label="Previous match"></button>
+            <button class="icon-btn" id="findNext" title="Next (Enter)" aria-label="Next match"></button>
+            <button class="icon-btn" id="findClose" title="Close (Esc)" aria-label="Close find"></button>
           </div>
+        </main>
+      </div>
 
-          <canvas class="nt-snow" id="ntSnow" aria-hidden="true"></canvas>
-          <div class="nt-veil" id="ntVeil"></div>
-
-          <header class="nt-head" data-drag>
-            <a class="brand brand--hero" id="ntBrand" href="byazen://newtab" data-drag>
-              <span class="brand-mark" data-mark></span>
-              <span class="brand-name">BYAZEN</span>
-            </a>
-
-            <div class="nt-head-right">
-              <button class="nt-menu-btn" id="ntMenu" data-i18n-title="menu.title" data-i18n-aria="menu.title"></button>
-              <div class="clock" id="clock">
-                <div class="clock-time" id="clockTime">15:03</div>
-                <div class="clock-date" id="clockDate">Sun, Dec 27</div>
-              </div>
-              <div class="win-controls win-controls--hero" data-win-controls></div>
-            </div>
-          </header>
-
-          <div class="nt-panel" id="ntPanel">
-            <form class="nt-search" id="ntForm" role="search" autocomplete="off">
-              <span class="nt-search-icon" id="ntSearchIcon"></span>
-              <input
-                class="nt-search-input"
-                id="ntInput"
-                type="text"
-                data-i18n-placeholder="newtab.searchPlaceholder"
-                spellcheck="false"
-                autocomplete="off"
-                data-i18n-aria="omni.aria"
-              />
-              <button class="nt-search-go" type="submit" data-i18n-title="newtab.go" data-i18n-aria="newtab.go" id="ntGo"></button>
-            </form>
-
-            <div class="shortcuts" id="shortcuts"></div>
-          </div>
-
-          <footer class="nt-foot">
-            <button class="ghost-btn" id="btnCustomize"></button>
-            <button class="ghost-btn" id="btnSettings"></button>
-          </footer>
-        </section>
-
-        <!-- tab views (web + internal pages) -->
-        <div class="views" id="views"></div>
-
-        <!-- find in page -->
-        <div class="findbar" id="findbar" hidden>
-          <span class="findbar-icon" id="findIcon"></span>
-          <input
-            class="findbar-input"
-            id="findInput"
-            type="text"
-            data-i18n-placeholder="find.placeholder"
-            data-i18n-aria="find.placeholder"
-            spellcheck="false"
-            autocomplete="off"
-          />
-          <span class="findbar-count" id="findCount"></span>
-          <button class="icon-btn" id="findPrev" data-i18n-title="find.prev"></button>
-          <button class="icon-btn" id="findNext" data-i18n-title="find.next"></button>
-          <button class="icon-btn" id="findClose" data-i18n-title="win.close"></button>
-        </div>
-      </main>
-
-      <!-- suggestions -->
       <div class="suggest" id="suggest" hidden role="listbox"></div>
-
-      <!-- customize drawer -->
-      <div class="scrim" id="scrim" hidden></div>
-      <aside class="drawer" id="drawer" hidden data-i18n-aria="drawer.title">
-        <div class="drawer-head">
-          <div>
-            <h2 data-i18n="drawer.title">Customize</h2>
-            <p data-i18n="drawer.subtitle">Make the new tab yours.</p>
-          </div>
-          <button class="icon-btn" id="drawerClose" data-i18n-aria="drawer.close"></button>
+      <div class="tab-preview" id="tabPreview" hidden><div class="tp-title"></div><div class="tp-url"></div></div>
+      <div class="dl-panel" id="dlPanel" hidden></div>
+      <div class="palette" id="palette" hidden>
+        <div class="palette-box">
+          <div class="palette-input-row"><span id="paletteIcon"></span><input id="paletteInput" type="text" placeholder="Type a command, tab or page…" spellcheck="false" autocomplete="off"></div>
+          <div class="palette-list" id="paletteList"></div>
         </div>
-        <div class="drawer-body" id="drawerBody"></div>
-      </aside>
-
-      <!-- app menu -->
+      </div>
       <div class="menu" id="menu" hidden role="menu"></div>
-
       <div class="toasts" id="toasts"></div>
       <div class="modal" id="modal" hidden></div>
+      <div class="focus-zone focus-zone-top" id="focusZoneTop"></div>
+      <div class="focus-zone focus-zone-left" id="focusZoneLeft"></div>
+      <div class="sidebar-zone" id="sidebarZone"></div>
     </div>
 
-    <script src="js/icons.js"></script>
-    <script src="js/platform.js"></script>
-    <script src="js/state.js"></script>
-    <script src="js/i18n.js"></script>
-    <script src="js/util.js"></script>
-    <script src="js/omnibox.js"></script>
-    <script src="js/pages.js"></script>
-    <script src="js/customize.js"></script>
-    <script src="js/newtab.js"></script>
-    <script src="js/tabs.js"></script>
-    <script src="js/app.js"></script>
+    <script src="app.js"></script>
   </body>
 </html>

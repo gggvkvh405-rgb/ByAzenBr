@@ -9,7 +9,7 @@
  */
 
 const UA =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36 ByAzen/1.0';
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36 ByAzen/2.0';
 
 const ENTITIES = {
   amp: '&',
@@ -165,4 +165,69 @@ async function webSearch(query, language) {
   }
 }
 
-module.exports = { parseDuckDuckGo, webSearch, cleanText, unwrapRedirect, decodeEntities };
+/* ------------------------------------------------------------ image search */
+
+/** DDG's i.js JSON payload → [{ title, url, image, thumbnail, source }]. */
+function parseImageResults(data, limit = 60) {
+  const raw = data && Array.isArray(data.results) ? data.results : [];
+  const out = [];
+  const seen = new Set();
+  for (const r of raw) {
+    const image = String((r && r.image) || '');
+    if (!/^https?:\/\//i.test(image) || seen.has(image)) continue;
+    seen.add(image);
+    out.push({
+      title: String(r.title || ''),
+      url: String(r.url || image),
+      image,
+      thumbnail: String(r.thumbnail || image),
+      source: String(r.source || ''),
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+function extractVqd(html) {
+  const m = String(html || '').match(/vqd=["']?([\d-]+)/) || String(html || '').match(/"vqd"\s*:\s*"([^"]+)"/);
+  return m ? m[1] : '';
+}
+
+async function fetchWithTimeout(net, url, options, ms = 12000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await net.fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * DuckDuckGo image search: fetch the images page to obtain the rotating
+ * `vqd` token, then query the JSON endpoint. No cookies, nothing stored.
+ */
+async function webImages(query, language) {
+  const { net } = require('electron');
+  const locale = language === 'ru' ? 'ru-ru' : 'wt-wt';
+  const pageUrl = `https://duckduckgo.com/?q=${encodeURIComponent(query)}&iax=images&ia=images`;
+  const page = await fetchWithTimeout(net, pageUrl, {
+    headers: { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': language === 'ru' ? 'ru,en;q=0.8' : 'en-US,en;q=0.9' },
+  });
+  if (!page.ok) throw new Error(`image search page responded with ${page.status}`);
+  const vqd = extractVqd(await page.text());
+  if (!vqd) throw new Error('image search token not found');
+  const apiUrl = `https://duckduckgo.com/i.js?l=${locale}&o=json&q=${encodeURIComponent(query)}&vqd=${encodeURIComponent(vqd)}&f=,,,&p=1`;
+  const response = await fetchWithTimeout(net, apiUrl, {
+    headers: {
+      'User-Agent': UA,
+      'Accept': 'application/json',
+      'Referer': 'https://duckduckgo.com/',
+      'x-requested-with': 'XMLHttpRequest',
+    },
+  });
+  if (!response.ok) throw new Error(`image search responded with ${response.status}`);
+  return parseImageResults(JSON.parse(await response.text()));
+}
+
+module.exports = { parseDuckDuckGo, webSearch, webImages, parseImageResults, extractVqd, cleanText, unwrapRedirect, decodeEntities };

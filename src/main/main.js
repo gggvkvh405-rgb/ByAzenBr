@@ -7,13 +7,15 @@ const {
   BrowserWindow,
   Menu,
   clipboard,
+  dialog,
   ipcMain,
+  nativeImage,
   session,
   shell,
   net,
 } = require('electron');
 const Store = require('./store');
-const { webSearch } = require('./search');
+const { webSearch, webImages } = require('./search');
 
 const APP_ID = 'app.byazen.browser';
 const RENDERER = path.join(__dirname, '..', 'renderer', 'index.html');
@@ -23,10 +25,13 @@ const isDev = process.argv.includes('--dev');
 const isMac = process.platform === 'darwin';
 
 app.setName('ByAzen');
+// Do not leak the local IP via WebRTC (works even behind a VPN).
+app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
 let store = null;
 const downloads = new Map();
+const downloadItems = new Map(); // id -> Electron DownloadItem (pause/resume/cancel)
 const windows = new Set();
 
 /* --------------------------------------------------------------- downloads */
@@ -58,9 +63,17 @@ function emitDownloads(immediate = false) {
 }
 
 function uniquePath(directory, filename) {
-  const extension = path.extname(filename);
-  const base = path.basename(filename, extension);
-  let candidate = path.join(directory, filename);
+  // Safe file name: no path separators / Windows-illegal chars, no reserved names.
+  let safe = String(filename || 'download')
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+    .trim()
+    .replace(/\.+$/, '');
+  if (!safe) safe = 'download';
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(safe)) safe = `_${safe}`;
+  const extension = path.extname(safe);
+  const base = path.basename(safe, extension);
+  // Sequential numbering for duplicates: name.ext, name (1).ext, name (2).ext, ...
+  let candidate = path.join(directory, safe);
   let counter = 1;
   while (fs.existsSync(candidate)) {
     candidate = path.join(directory, `${base} (${counter})${extension}`);
@@ -69,12 +82,97 @@ function uniquePath(directory, filename) {
   return candidate;
 }
 
+/** Download an image in memory and put it on the clipboard as pixels. */
+async function copyImageToClipboard(url) {
+  const fail = (error) => ({ ok: false, error: String(error || 'failed') });
+  try {
+    const raw = String(url || '');
+    let buffer = null;
+    if (raw.startsWith('data:image')) {
+      const b64 = raw.split(',')[1] || '';
+      buffer = Buffer.from(b64, 'base64');
+    } else {
+      const parsed = new URL(raw);
+      if (!['http:', 'https:'].includes(parsed.protocol)) return fail('Unsupported image URL');
+      const response = await net.fetch(parsed.toString(), {
+        headers: {
+          'User-Agent': session.defaultSession.getUserAgent(),
+          'Accept': 'image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8',
+          'Referer': `${parsed.origin}/`,
+        },
+        redirect: 'follow',
+      });
+      if (!response.ok && response.status !== 206) return fail(`Server returned ${response.status}`);
+      const ab = await response.arrayBuffer();
+      if (ab.byteLength > 32 * 1024 * 1024) return fail('Image is too large to copy (32 MB+)');
+      buffer = Buffer.from(ab);
+    }
+    if (!buffer || !buffer.length) return fail('Empty image data');
+    let image = nativeImage.createFromBuffer(buffer);
+    if (!image || image.isEmpty()) {
+      const os = require('node:os');
+      const tmp = path.join(os.tmpdir(), `byazen-copy-${process.pid}-${Date.now()}.img`);
+      fs.writeFileSync(tmp, buffer);
+      try { image = nativeImage.createFromPath(tmp); } finally { try { fs.unlinkSync(tmp); } catch {} }
+    }
+    if (!image || image.isEmpty()) return fail('Could not decode this image');
+    if (typeof clipboard.writeImage === 'function') {
+      clipboard.writeImage(image);
+    } else if (typeof clipboard.write === 'function') {
+      clipboard.write({ image }); // newer Electron: generic write API
+    } else {
+      return fail('Clipboard image write is not supported by this Electron build');
+    }
+    return { ok: true };
+  } catch (err) {
+    return fail(err && err.message ? err.message : err);
+  }
+}
+
+function downloadCategory(filename) {
+  const ext = (path.extname(filename || '').slice(1) || '').toLowerCase();
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'bmp', 'ico'].includes(ext)) return 'Images';
+  if (['mp4', 'webm', 'mkv', 'mov', 'avi'].includes(ext)) return 'Videos';
+  if (['mp3', 'wav', 'flac', 'ogg', 'm4a'].includes(ext)) return 'Audio';
+  if (['pdf', 'doc', 'docx', 'txt', 'md', 'rtf', 'odt', 'xls', 'xlsx', 'ppt', 'pptx'].includes(ext)) return 'Documents';
+  if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return 'Archives';
+  if (['exe', 'msi', 'dmg', 'pkg', 'deb', 'appimage'].includes(ext)) return 'Apps';
+  return '';
+}
+
+function applyNameTemplate(filename, url) {
+  const template = String(netSettings.downloadTemplate || '{name}').trim() || '{name}';
+  if (template === '{name}') return filename;
+  const ext = path.extname(filename || '');
+  const base = path.basename(filename || 'download', ext);
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  let domain = '';
+  try { domain = new URL(url).hostname.replace(/^www\./, ''); } catch {}
+  let stem = template
+    .replaceAll('{name}', base)
+    .replaceAll('{ext}', ext.replace(/^\./, ''))
+    .replaceAll('{domain}', domain)
+    .replaceAll('{date}', `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`)
+    .replaceAll('{time}', `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`);
+  if (ext && !stem.toLowerCase().endsWith(ext.toLowerCase())) stem += ext;
+  return stem;
+}
+
 function setupDownloads(targetSession) {
   targetSession.on('will-download', (event, item) => {
     const id = `dl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     let savePath = '';
     try {
-      savePath = uniquePath(app.getPath('downloads'), item.getFilename());
+      let dir = app.getPath('downloads');
+      if (netSettings.downloadOrganize) {
+        const cat = downloadCategory(item.getFilename());
+        if (cat) {
+          dir = path.join(dir, cat);
+          try { fs.mkdirSync(dir, { recursive: true }); } catch {}
+        }
+      }
+      savePath = uniquePath(dir, applyNameTemplate(item.getFilename(), item.getURL()));
       item.setSavePath(savePath);
     } catch {
       savePath = item.getSavePath();
@@ -91,6 +189,7 @@ function setupDownloads(targetSession) {
       startedAt: Date.now(),
     };
     downloads.set(id, record);
+    downloadItems.set(id, item);
     emitDownloads(true);
 
     item.on('updated', (_event, state) => {
@@ -102,6 +201,7 @@ function setupDownloads(targetSession) {
     });
 
     item.once('done', (_event, state) => {
+      downloadItems.delete(id);
       record.state = state;
       record.received = item.getReceivedBytes();
       record.total = item.getTotalBytes() || record.total;
@@ -114,6 +214,55 @@ function setupDownloads(targetSession) {
 
 /* ----------------------------------------------------------------- session */
 
+/* ------------------------------------------------------- network settings */
+// Curated ad/tracker/miner hosts. Suffix-matched. Kept deliberately short so
+// pages keep working — this is a light-weight first line of defence.
+const AD_DOMAINS = [
+  'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'adservice.google.com',
+  'google-analytics.com', 'googletagmanager.com', 'connect.facebook.net', 'analytics.twitter.com',
+  'ads.yahoo.com', 'adsystem.amazon.com', 'amazon-adsystem.com', 'criteo.com', 'criteo.net',
+  'taboola.com', 'outbrain.com', 'smartadserver.com', 'pubmatic.com', 'rubiconproject.com',
+  'openx.net', 'yieldmo.com', 'adnxs.com', 'adsrvr.org', 'buysellads.com', 'servebom.com',
+  'scorecardresearch.com', 'quantserve.com', 'mathtag.com', 'ml314.com', 'agkn.com',
+  'hotjar.com', 'clarity.ms', 'fullstory.com', 'logrocket.io', 'mouseflow.com',
+  'coinhive.com', 'coinimp.com', 'cryptoloot.pro', 'minero.cc', 'webmine.cz',
+  'adshopper.com', 'adtrackers.com', 'trackersim.com',
+];
+let netSettings = { blockAds: true, httpsOnly: false, textOnly: false, downloadOrganize: false, downloadTemplate: '{name}' };
+
+function hostMatches(host, list) {
+  return list.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+let lastNetSig = '';
+function applyNetworkSettings() {
+  const s = (store && store.state && store.state.settings) || {};
+  netSettings = {
+    blockAds: s.blockAds !== false,
+    httpsOnly: !!s.httpsOnly,
+    textOnly: !!s.textOnly,
+    downloadOrganize: !!s.downloadOrganize,
+    downloadTemplate: String(s.downloadTemplate || '{name}'),
+  };
+  // state:write fires often (history/bookmarks) — only re-register the
+  // request filter when a network-relevant setting actually changed.
+  const sig = JSON.stringify(netSettings);
+  if (sig === lastNetSig) return;
+  lastNetSig = sig;
+  try {
+    session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, cb) => {
+      let host = '';
+      try { host = new URL(details.url).hostname; } catch {}
+      if (netSettings.textOnly && ['image', 'media', 'font'].includes(details.resourceType)) return cb({ cancel: true });
+      if (netSettings.httpsOnly && details.url.startsWith('http://') && !/(^localhost$|^127\.|^\[::1\]$)/.test(host)) return cb({ cancel: true });
+      if (netSettings.blockAds && host && hostMatches(host, AD_DOMAINS)) return cb({ cancel: true });
+      return cb({});
+    });
+  } catch {
+    /* webRequest unavailable — browsing continues unfiltered */
+  }
+}
+
 function setupSession() {
   const defaultSession = session.defaultSession;
 
@@ -124,7 +273,7 @@ function setupSession() {
     .replace(/\sByAzen\/[\d.]+/i, '');
   defaultSession.setUserAgent(agent);
 
-  defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+  defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
     const allowed = new Set([
       'fullscreen',
       'notifications',
@@ -134,7 +283,21 @@ function setupSession() {
       'media',
       'display-capture',
     ]);
-    callback(allowed.has(permission));
+    const granted = allowed.has(permission);
+    if (granted) {
+      try {
+        const origin = new URL((details && details.requestingUrl) || '').origin;
+        if (origin && store) {
+          const all = store.data.permissions || {};
+          const set = new Set(Array.isArray(all[origin]) ? all[origin] : []);
+          set.add(permission);
+          all[origin] = [...set];
+          store.data.permissions = all;
+          store.persist(500);
+        }
+      } catch { /* recording is best-effort */ }
+    }
+    callback(granted);
   });
 
   try {
@@ -157,7 +320,7 @@ function urlFromArgs(argv) {
   return (argv || []).find((argument) => /^https?:\/\/[^\s]+$/i.test(argument));
 }
 
-function createWindow() {
+function createWindow(options = {}) {
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -174,8 +337,11 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: false,
       webviewTag: true,
+      ...(options.guest ? { partition: `guest-${Date.now()}`, additionalArguments: ['--byazen-guest'] } : {}),
       spellcheck: true,
-      backgroundThrottling: false,
+      // Throttle timers/rendering of hidden and background tabs so an idle
+      // ByAzen window costs ~0 CPU instead of repainting every tab.
+      backgroundThrottling: true,
     },
   });
 
@@ -247,6 +413,17 @@ function matchShortcut(input) {
   });
 }
 
+function scriptsFolder() {
+  return path.join(app.getPath('home'), 'ByAzenScripts');
+}
+
+function userScriptMatches(code, url) {
+  const m = String(code).match(/\/\/\s*@match\s+(\S+)/);
+  if (!m) return true;
+  const pat = m[1].split('*').map((seg) => seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+  try { return new RegExp(`^${pat}$`).test(url); } catch { return true; }
+}
+
 function attachContentHooks(contents) {
   contents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url) || /^byazen:\/\//i.test(url)) {
@@ -261,23 +438,55 @@ function attachContentHooks(contents) {
   // the ByAzen UI handles its own keyboard events in the renderer.
   if (contents.getType() !== 'webview') return;
 
+  contents.on('dom-ready', () => {
+    try {
+      const s = (store && store.state && store.state.settings) || {};
+      if (!s.userscripts) return;
+      const dir = scriptsFolder();
+      if (!fs.existsSync(dir)) return;
+      const url = contents.getURL();
+      if (!/^https?:/i.test(url)) return;
+      const files = fs.readdirSync(dir).filter((n) => /\.user\.js$|\.js$/i.test(n)).slice(0, 20);
+      for (const name of files) {
+        let code = '';
+        try { code = fs.readFileSync(path.join(dir, name), 'utf8'); } catch { continue; }
+        if (code && userScriptMatches(code, url)) contents.executeJavaScript(code).catch(() => {});
+      }
+    } catch { /* userscripts are best-effort */ }
+  });
+
   contents.on('context-menu', (_event, params) => {
     const host = contents.hostWebContents;
     const owner = host ? BrowserWindow.fromWebContents(host) : BrowserWindow.getFocusedWindow();
     const navigation = contents.navigationHistory;
     const template = [];
 
+    const toastTo = (text) => { if (owner) sendToWindow(owner, 'ui:toast', text); };
+    const guestOpen = (targetUrl) => {
+      const win = createWindow({ guest: true });
+      const wc = win.webContents;
+      wc.once('did-finish-load', () => { try { wc.send('tabs:open-url', targetUrl); } catch {} });
+      setTimeout(() => { try { wc.send('tabs:open-url', targetUrl); } catch {} }, 1500);
+    };
     if (params.linkURL) {
       template.push(
         { label: tr('openLink'), click: () => owner && sendToWindow(owner, 'tabs:open-url', params.linkURL) },
         { label: tr('copyLink'), click: () => clipboard.writeText(params.linkURL) },
+        { label: tr('downloadLink'), click: () => { contents.downloadURL(params.linkURL); toastTo(tr('downloadStarted')); } },
+        { label: tr('openGuest'), click: () => guestOpen(params.linkURL) },
         { type: 'separator' },
       );
     }
     if (params.mediaType === 'image' && params.srcURL) {
       template.push(
         { label: tr('openImage'), click: () => owner && sendToWindow(owner, 'tabs:open-url', params.srcURL) },
-        { label: tr('saveImage'), click: () => contents.downloadURL(params.srcURL) },
+        { label: tr('copyImage'), click: async () => {
+            const res = await copyImageToClipboard(params.srcURL).catch(() => ({ ok: false }));
+            toastTo(res && res.ok ? tr('copiedImageOk') : `${tr('copiedImageFail')}${res && res.error ? `: ${res.error}` : ''}`);
+          } },
+        { label: tr('copyImageAddress'), click: () => clipboard.writeText(params.srcURL) },
+        { label: tr('downloadImage'), click: () => { contents.downloadURL(params.srcURL); toastTo(tr('downloadStarted')); } },
+        { label: tr('openGuest'), click: () => guestOpen(params.srcURL) },
         { type: 'separator' },
       );
     }
@@ -293,6 +502,7 @@ function attachContentHooks(contents) {
         { label: tr('back'), enabled: navigation.canGoBack(), click: () => navigation.goBack() },
         { label: tr('forward'), enabled: navigation.canGoForward(), click: () => navigation.goForward() },
         { label: tr('reload'), click: () => contents.reload() },
+        { label: tr('copyPageUrl'), click: () => clipboard.writeText(contents.getURL()) },
         { type: 'separator' },
       );
     }
@@ -301,7 +511,27 @@ function attachContentHooks(contents) {
       { label: tr('external'), click: () => shell.openExternal(contents.getURL()) },
     );
 
-    Menu.buildFromTemplate(template).popup({ window: owner });
+    const finishMenu = () => Menu.buildFromTemplate(template).popup({ window: owner });
+    if (params.mediaType !== 'image' && typeof params.x === 'number' && typeof params.y === 'number') {
+      const probeScript = `(() => { try { let n = document.elementFromPoint(${Math.round(params.x)}, ${Math.round(params.y)}); for (let i = 0; i < 7 && n; i++) { if (n.tagName === 'IMG') { const s = n.currentSrc || n.src; if (s) return s; } if (n.tagName === 'VIDEO' && n.poster) return n.poster; const bg = getComputedStyle(n).backgroundImage; if (bg && bg.indexOf('url(') === 0) return bg.slice(4, -1).replace(/^["']|["']$/g, ''); n = n.parentElement; } } catch (e) {} return ''; })()`;
+      const probe = contents.executeJavaScript(probeScript).then((v) => (typeof v === 'string' ? v : '')).catch(() => '');
+      Promise.race([probe, new Promise((res) => setTimeout(() => res(''), 450))]).then((found) => {
+        if (found && /^(https?:|data:image)/i.test(found)) {
+          const items = [
+            { label: tr('copyImage'), click: async () => { const res = await copyImageToClipboard(found).catch(() => ({ ok: false })); toastTo(res && res.ok ? tr('copiedImageOk') : `${tr('copiedImageFail')}${res && res.error ? `: ${res.error}` : ''}`); } },
+            { label: tr('copyImageAddress'), click: () => clipboard.writeText(found) },
+            { label: tr('downloadImage'), click: () => { contents.downloadURL(found); toastTo(tr('downloadStarted')); } },
+            { label: tr('openImage'), click: () => owner && sendToWindow(owner, 'tabs:open-url', found) },
+            { type: 'separator' },
+          ];
+          const at = template.findIndex((it) => it.type === 'separator');
+          if (at >= 0) template.splice(at, 0, ...items); else template.push(...items);
+        }
+        finishMenu();
+      });
+      return;
+    }
+    finishMenu();
   });
 
   contents.on('enter-html-full-screen', () => {
@@ -347,32 +577,72 @@ const MENU_TEXT = {
     copyLink: 'Copy link address',
     openImage: 'Open image in new tab',
     saveImage: 'Save image as…',
+    copyImage: 'Copy image',
+    downloadImage: 'Download image',
+    downloadLink: 'Download linked file',
+    copyPageUrl: 'Copy page URL',
     searchSelection: 'Search for selection',
     back: 'Back',
     forward: 'Forward',
     reload: 'Reload',
     find: 'Find in page',
     external: 'Open in default browser',
+    copyImageAddress: 'Copy image address',
+    openGuest: 'Open in guest window',
+    copiedImageOk: 'Image copied to clipboard',
+    copiedImageFail: 'Could not copy image',
+    downloadStarted: 'Download started',
   },
   ru: {
     openLink: 'Открыть ссылку в новой вкладке',
     copyLink: 'Копировать адрес ссылки',
     openImage: 'Открыть изображение в новой вкладке',
     saveImage: 'Сохранить изображение как…',
+    copyImage: 'Копировать изображение',
+    downloadImage: 'Скачать изображение',
+    downloadLink: 'Скачать файл по ссылке',
+    copyPageUrl: 'Копировать URL страницы',
     searchSelection: 'Найти выделенное',
     back: 'Назад',
     forward: 'Вперёд',
     reload: 'Обновить',
     find: 'Найти на странице',
     external: 'Открыть в браузере по умолчанию',
+    copyImageAddress: 'Копировать адрес изображения',
+    openGuest: 'Открыть в гостевом окне',
+    copiedImageOk: 'Изображение скопировано в буфер обмена',
+    copiedImageFail: 'Не удалось скопировать изображение',
+    downloadStarted: 'Загрузка началась',
+  },
+  de: {
+    openLink: 'Link in neuem Tab öffnen',
+    copyLink: 'Linkadresse kopieren',
+    openImage: 'Bild in neuem Tab öffnen',
+    saveImage: 'Bild speichern unter…',
+    copyImage: 'Bild kopieren',
+    downloadImage: 'Bild herunterladen',
+    downloadLink: 'Verknüpfte Datei herunterladen',
+    copyPageUrl: 'Seiten-URL kopieren',
+    searchSelection: 'Auswahl suchen',
+    back: 'Zurück',
+    forward: 'Vorwärts',
+    reload: 'Neu laden',
+    find: 'Auf Seite suchen',
+    external: 'Im Standardbrowser öffnen',
+    copyImageAddress: 'Bildadresse kopieren',
+    openGuest: 'Im Gastfenster öffnen',
+    copiedImageOk: 'Bild in die Zwischenablage kopiert',
+    copiedImageFail: 'Bild konnte nicht kopiert werden',
+    downloadStarted: 'Download gestartet',
   },
 };
 
 function uiLanguage() {
   const setting = (store && store.state && store.state.settings && store.state.settings.language) || 'auto';
-  if (setting === 'ru' || setting === 'en') return setting;
+  if (setting === 'ru' || setting === 'en' || setting === 'de') return setting;
   try {
-    return String(app.getLocale() || '').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+    const loc = String(app.getLocale() || '').toLowerCase();
+    return loc.startsWith('ru') ? 'ru' : loc.startsWith('de') ? 'de' : 'en';
   } catch {
     return 'en';
   }
@@ -408,11 +678,92 @@ function buildMenu() {
 
 /* --------------------------------------------------------------------- IPC */
 
+/* --------------------------------------------------------------- extensions */
+
+const loadedExtensions = new Map(); // id -> { id, name, version, path }
+
+function persistExtensionPaths() {
+  if (!store) return;
+  try {
+    store.data.extensions = [...loadedExtensions.values()].map((e) => ({ path: e.path, enabled: e.enabled !== false }));
+    store.persist(200);
+  } catch {
+    /* ignore */
+  }
+}
+
+function extensionManifestInfo(extensionPath) {
+  const info = { description: '', icon: '' };
+  try {
+    if (!fs.statSync(extensionPath).isDirectory()) return info;
+    const manifest = JSON.parse(fs.readFileSync(path.join(extensionPath, 'manifest.json'), 'utf8'));
+    info.description = String(manifest.description || '').slice(0, 240);
+    const icons = manifest.icons || {};
+    const sizes = Object.keys(icons).map((k) => parseInt(k.replace(/\D/g, ''), 10) || 0);
+    if (sizes.length) {
+      const best = String(Math.max(...sizes));
+      const rel = icons[best] || icons[Object.keys(icons)[0]];
+      if (rel) info.icon = path.join(extensionPath, String(rel).replace(/^\//, ''));
+    }
+  } catch { /* manifest unreadable — card falls back to a letter tile */ }
+  return info;
+}
+
+async function loadExtensionPath(extensionPath) {
+  const ext = await session.defaultSession.loadExtension(extensionPath, { allowFileAccess: true });
+  const meta = extensionManifestInfo(extensionPath);
+  loadedExtensions.set(ext.id, {
+    id: ext.id,
+    name: ext.name || ext.id,
+    version: ext.version || '',
+    description: meta.description,
+    icon: meta.icon,
+    path: extensionPath,
+    enabled: true,
+  });
+  persistExtensionPaths();
+  return ext;
+}
+
+function registerDisabledExtension(extensionPath) {
+  const meta = extensionManifestInfo(extensionPath);
+  let name = '';
+  let version = '';
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(extensionPath, 'manifest.json'), 'utf8'));
+    name = String(manifest.name || '');
+    if (name.startsWith('__MSG_')) name = '';
+    version = String(manifest.version || '');
+  } catch { /* keep fallbacks */ }
+  if (!name) {
+    const parts = String(extensionPath).split(/[\\/]/).filter(Boolean);
+    name = parts[parts.length - 2] || parts[parts.length - 1] || 'Extension';
+  }
+  const id = `off:${extensionPath}`;
+  loadedExtensions.set(id, {
+    id,
+    name,
+    version,
+    description: meta.description,
+    icon: meta.icon,
+    path: extensionPath,
+    enabled: false,
+  });
+  return id;
+}
+
+function isGuestSender(event) {
+  try { return !!(event && event.sender && event.sender.session && event.sender.session !== session.defaultSession); }
+  catch { return false; }
+}
+
 function registerIpc() {
-  ipcMain.handle('state:read', () => store.state);
+  ipcMain.handle('state:read', (event) => (isGuestSender(event) ? null : store.state));
 
   ipcMain.handle('state:write', (event, state) => {
+    if (isGuestSender(event)) return false; // guest windows never persist
     store.setState(state);
+    applyNetworkSettings();
     const sender = event.sender;
     for (const win of BrowserWindow.getAllWindows()) {
       if (!win.isDestroyed() && win.webContents !== sender) {
@@ -443,9 +794,46 @@ function registerIpc() {
     }
   });
 
+  ipcMain.handle('window:guest', () => {
+    const win = createWindow({ guest: true });
+    return win.id;
+  });
+
   ipcMain.handle('win:new', () => {
     const win = createWindow();
     return win.id;
+  });
+
+  ipcMain.handle('search:suggest', async (_event, query) => {
+    const q = String(query || '').trim();
+    if (q.length < 2) return [];
+    const ua = session.defaultSession.getUserAgent();
+    const parseDdg = (data) => {
+      try {
+        const arr = JSON.parse(data);
+        if (Array.isArray(arr) && Array.isArray(arr[1])) return arr[1].map((s) => String(s)).filter(Boolean).slice(0, 6);
+      } catch {}
+      return [];
+    };
+    const parseGoogle = (data) => {
+      try {
+        const arr = JSON.parse(data);
+        if (Array.isArray(arr) && Array.isArray(arr[1])) return arr[1].map((s) => String(s)).filter(Boolean).slice(0, 6);
+      } catch {}
+      return [];
+    };
+    try {
+      const r = await net.fetch(`https://duckduckgo.com/ac/?q=${encodeURIComponent(q)}&type=list`, { headers: { 'User-Agent': ua } });
+      if (r.ok) {
+        const list = parseDdg(await r.text());
+        if (list.length) return list;
+      }
+    } catch { /* fall through */ }
+    try {
+      const r = await net.fetch(`https://suggestqueries.google.com/complete/search?client=firefox&q=${encodeURIComponent(q)}`, { headers: { 'User-Agent': ua } });
+      if (r.ok) return parseGoogle(await r.text());
+    } catch { /* no suggestions */ }
+    return [];
   });
 
   ipcMain.handle('search:web', async (_event, query) => {
@@ -454,6 +842,17 @@ function registerIpc() {
     try {
       const results = await webSearch(cleaned, uiLanguage());
       return { ok: true, results, engine: 'ByAzen Search' };
+    } catch (error) {
+      return { ok: false, results: [], error: String((error && error.message) || error) };
+    }
+  });
+
+  ipcMain.handle('search:images', async (_event, query) => {
+    const cleaned = String(query == null ? '' : query).trim().slice(0, 400);
+    if (!cleaned) return { ok: true, results: [] };
+    try {
+      const results = await webImages(cleaned, uiLanguage());
+      return { ok: true, results, engine: 'ByAzen Images' };
     } catch (error) {
       return { ok: false, results: [], error: String((error && error.message) || error) };
     }
@@ -472,8 +871,8 @@ function registerIpc() {
     return true;
   });
 
-  ipcMain.handle('app:clear-data', async () => {
-    const target = session.defaultSession;
+  ipcMain.handle('app:clear-data', async (event) => {
+    const target = (event && event.sender && event.sender.session) || session.defaultSession;
     await target.clearStorageData();
     await target.clearCache();
     await target.clearAuthCache();
@@ -491,6 +890,166 @@ function registerIpc() {
       /* ignore malformed URLs */
     }
     return false;
+  });
+
+  ipcMain.handle('app:metrics', () => {
+    try {
+      return app.getAppMetrics().map((m) => ({
+        pid: m.pid,
+        name: m.name,
+        type: m.type,
+        cpu: m.cpuPercent != null ? +Number(m.cpuPercent).toFixed(1) : 0,
+        mem: (m.memory && m.memory.workingSetSize) || 0,
+      }));
+    } catch { return []; }
+  });
+
+  ipcMain.handle('app:kill-process', (_event, pid) => {
+    try {
+      const m = app.getAppMetrics().find((x) => x.pid === pid);
+      if (!m || m.type === 'Browser') return false;
+      process.kill(pid);
+      return true;
+    } catch { return false; }
+  });
+
+  ipcMain.handle('app:storage', async () => {
+    let total = 0; let count = 0;
+    const root = app.getPath('userData');
+    const stack = [root];
+    while (stack.length && count < 20000) {
+      const dir = stack.pop();
+      let entries = [];
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+      for (const e of entries) {
+        const fp = path.join(dir, e.name);
+        if (e.isDirectory()) stack.push(fp);
+        else if (e.isFile()) { try { total += fs.statSync(fp).size; count += 1; } catch {} }
+      }
+    }
+    let cache = 0;
+    try { cache = await session.defaultSession.getCacheSize(); } catch {}
+    return { total, cache, downloadsPath: app.getPath('downloads') };
+  });
+
+  ipcMain.handle('links:check', async (_event, urls) => {
+    const list = (Array.isArray(urls) ? urls : []).filter((u) => /^https?:\/\//i.test(u || '')).slice(0, 100);
+    const out = {};
+    const timeout = (ms) => new Promise((res) => setTimeout(() => res(null), ms));
+    await Promise.all(list.map(async (u) => {
+      try {
+        const ua = session.defaultSession.getUserAgent();
+        let r = await Promise.race([
+          net.fetch(u, { method: 'HEAD', headers: { 'User-Agent': ua }, redirect: 'follow' }),
+          timeout(8000),
+        ]);
+        if (!r || r.status === 405) {
+          r = await Promise.race([
+            net.fetch(u, { headers: { 'User-Agent': ua, Range: 'bytes=0-0' }, redirect: 'follow' }),
+            timeout(8000),
+          ]);
+        }
+        out[u] = r ? r.status : 0;
+      } catch { out[u] = 0; }
+    }));
+    return out;
+  });
+
+  ipcMain.handle('permissions:list', () => {
+    const all = (store && store.data.permissions) || {};
+    return Object.entries(all).map(([origin, permissions]) => ({ origin, permissions: Array.isArray(permissions) ? permissions : [] }));
+  });
+
+  ipcMain.handle('permissions:clear', async (_event, origin) => {
+    const clean = String(origin || '');
+    try { await session.defaultSession.clearStorageData({ origin: clean }); } catch {}
+    try {
+      const all = store.data.permissions || {};
+      delete all[clean];
+      store.data.permissions = all;
+      store.persist(200);
+    } catch {}
+    return true;
+  });
+
+  ipcMain.handle('scripts:open-folder', async () => {
+    try {
+      fs.mkdirSync(scriptsFolder(), { recursive: true });
+      const err = await shell.openPath(scriptsFolder());
+      return !err;
+    } catch { return false; }
+  });
+
+  ipcMain.handle('extensions:import-from-chrome', async () => {
+    const home = require('node:os').homedir();
+    const candidates = [];
+    if (process.platform === 'win32') candidates.push(path.join(process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'Google', 'Chrome', 'User Data'));
+    else if (process.platform === 'darwin') candidates.push(path.join(home, 'Library', 'Application Support', 'Google', 'Chrome'));
+    else candidates.push(path.join(home, '.config', 'google-chrome'));
+    const loaded = [];
+    let failed = 0;
+    for (const root of candidates) {
+      if (!fs.existsSync(root)) continue;
+      for (const profile of ['Default', 'Profile 1', 'Profile 2', 'Profile 3']) {
+        const extRoot = path.join(root, profile, 'Extensions');
+        if (!fs.existsSync(extRoot)) continue;
+        let ids = [];
+        try { ids = fs.readdirSync(extRoot); } catch { continue; }
+        for (const id of ids) {
+          const idDir = path.join(extRoot, id);
+          let versions = [];
+          try { versions = fs.readdirSync(idDir); } catch { continue; }
+          for (const v of versions) {
+            const dir = path.join(idDir, v);
+            if (!fs.existsSync(path.join(dir, 'manifest.json'))) continue;
+            try {
+              const ext = await loadExtensionPath(dir);
+              loaded.push(loadedExtensions.get(ext.id));
+            } catch { failed += 1; }
+          }
+        }
+      }
+    }
+    return { ok: true, loaded, failed };
+  });
+
+  ipcMain.handle('downloads:pause', (_event, id) => {
+    const it = downloadItems.get(id);
+    if (it && !it.isPaused()) it.pause();
+    return true;
+  });
+
+  ipcMain.handle('downloads:resume', (_event, id) => {
+    const it = downloadItems.get(id);
+    if (it) {
+      if (it.isPaused()) it.resume();
+      return true;
+    }
+    const r = downloads.get(id); // after a restart the item is gone — download again
+    if (r && r.url) {
+      session.defaultSession.downloadURL(r.url);
+      return true;
+    }
+    return false;
+  });
+
+  ipcMain.handle('downloads:cancel', (_event, id) => {
+    const it = downloadItems.get(id);
+    if (it) it.cancel();
+    return true;
+  });
+
+  ipcMain.handle('downloads:delete-file', async (_event, id) => {
+    const r = downloads.get(id);
+    if (!r || !r.savePath) return false;
+    try { await shell.trashItem(r.savePath); }
+    catch {
+      try { fs.unlinkSync(r.savePath); } catch { return false; }
+    }
+    downloads.delete(id);
+    downloadItems.delete(id);
+    emitDownloads(true);
+    return true;
   });
 
   ipcMain.handle('downloads:list', () => downloadRecords());
@@ -522,6 +1081,105 @@ function registerIpc() {
     emitDownloads(true);
     return true;
   });
+
+  ipcMain.handle('downloads:download', (_event, url) => {
+    try {
+      const parsed = new URL(String(url || ''));
+      if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+      // will-download handler assigns a unique name in the system Downloads
+      // folder (name.ext, name (1).ext, ...) — no folder dialog ever appears.
+      session.defaultSession.downloadURL(parsed.toString());
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  ipcMain.handle('clipboard:image', async (_event, url) => {
+    const res = await copyImageToClipboard(String(url || ''));
+    return res && typeof res === 'object' ? res : { ok: !!res };
+  });
+
+  /* Chrome extensions: load an unpacked folder or a .crx file; the list of
+     paths is persisted so extensions come back after a restart. */
+  ipcMain.handle('extensions:list', () => [...loadedExtensions.values()]);
+
+  ipcMain.handle('extensions:set-enabled', async (_event, id, enabled) => {
+    const key = String(id || '');
+    const rec = loadedExtensions.get(key);
+    if (!rec) return { ok: false, error: 'Extension not found' };
+    const want = !!enabled;
+    try {
+      if (want) {
+        let already = false;
+        try { already = !!(session.defaultSession.extensions.getExtension && session.defaultSession.extensions.getExtension(key)); } catch {}
+        if (already) {
+          rec.enabled = true;
+        } else {
+          const ext = await session.defaultSession.loadExtension(rec.path, { allowFileAccess: true });
+          loadedExtensions.delete(key);
+          loadedExtensions.set(ext.id, {
+            ...rec,
+            id: ext.id,
+            name: ext.name || rec.name,
+            version: ext.version || rec.version,
+            enabled: true,
+          });
+        }
+      } else {
+        try { await session.defaultSession.removeExtension(key); } catch {}
+        rec.enabled = false;
+      }
+      persistExtensionPaths();
+      return { ok: true, enabled: want };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message ? err.message : err) };
+    }
+  });
+
+  ipcMain.handle('extensions:reload', async (_event, id) => {
+    const rec = loadedExtensions.get(id);
+    if (!rec) return { ok: false, error: 'Extension not loaded' };
+    loadedExtensions.delete(String(id));
+    try { await session.defaultSession.removeExtension(String(id)); } catch {}
+    try {
+      const ext = await loadExtensionPath(rec.path);
+      return { ok: true, extension: loadedExtensions.get(ext.id) || null };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message ? err.message : err) };
+    }
+  });
+
+  ipcMain.handle('extensions:load-dialog', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender) || BrowserWindow.getFocusedWindow();
+    const options = {
+      title: 'Load Chrome extension (folder or .crx)',
+      properties: ['openDirectory', 'openFile'],
+      filters: [
+        { name: 'Chrome extension', extensions: ['crx'] },
+        { name: 'All files', extensions: ['*'] },
+      ],
+    };
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    if (result.canceled || !result.filePaths.length) return { ok: false, canceled: true };
+    try {
+      const ext = await loadExtensionPath(result.filePaths[0]);
+      return { ok: true, extension: loadedExtensions.get(ext.id) };
+    } catch (error) {
+      return { ok: false, error: String((error && error.message) || error) };
+    }
+  });
+
+  ipcMain.handle('extensions:remove', async (_event, id) => {
+    try {
+      await session.defaultSession.removeExtension(String(id || ''));
+      loadedExtensions.delete(String(id || ''));
+      persistExtensionPaths();
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /* ------------------------------------------------------------------ startup */
@@ -543,7 +1201,7 @@ if (!gotLock) {
     }
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     store = new Store(path.join(app.getPath('userData'), 'byazen-state.json'));
     for (const record of store.downloads) {
       if (record.state === 'progressing' || record.state === 'started') record.state = 'interrupted';
@@ -551,10 +1209,22 @@ if (!gotLock) {
     }
 
     setupSession();
+    applyNetworkSettings();
     registerIpc();
     buildMenu();
 
     app.on('web-contents-created', (_event, contents) => attachContentHooks(contents));
+
+    const savedExtensions = store && Array.isArray(store.data.extensions) ? store.data.extensions : [];
+    for (const entry of savedExtensions) {
+      const extPath = typeof entry === 'string' ? entry : entry && entry.path;
+      const enabled = typeof entry === 'string' ? true : !entry || entry.enabled !== false;
+      if (!extPath) continue;
+      try {
+        if (enabled) await loadExtensionPath(extPath);
+        else registerDisabledExtension(extPath);
+      } catch { /* extension moved or broken — skip */ }
+    }
 
     const win = createWindow();
     const launchUrl = urlFromArgs(process.argv.slice(1));
