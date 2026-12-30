@@ -179,7 +179,7 @@ function nextRenderMode(mode) {
 /* --------------------------------------------------- renderer self-reporting */
 // The UI measures its own frame rate and visibility; a stuck 1 fps window is
 // the difference between "the site is broken" and "the browser is asleep".
-const uiHealth = { fps: 0, visibility: 'unknown', engine: 'unknown', probe: '', at: '', windowVisible: true };
+const uiHealth = { fps: 0, visibility: 'unknown', engine: 'unknown', probe: '', surface: '', at: '', windowVisible: true };
 let lastThrottleIssue = 0;
 
 // Guests we attached by hand, so the throttling cure above can reach them.
@@ -302,6 +302,7 @@ function diagnosticsReport() {
     `pages: ${guestUnsandboxed() ? 'no Chromium sandbox' : 'sandboxed'} · guest background throttling: off`,
     `tab engine: ${uiHealth.engine} · UI ${uiHealth.fps} fps · document ${uiHealth.visibility} · window ${uiHealth.windowVisible ? 'visible' : 'hidden'}${uiHealth.at ? ` (reported ${uiHealth.at})` : ' (renderer never reported)'}`,
     `webview probe: ${uiHealth.probe || 'not reported'}, webviewTag requested: true`,
+    `page surface size: ${uiHealth.surface || 'no webview on screen'}`,
     `gpu features: ${Object.entries(gpu).map(([key, value]) => `${key}=${value}`).join(', ') || 'n/a'}`,
     `extensions (${extensions.length}, enabled ${enabledExtensionCount()}): ${extensions.join(', ') || 'none'}`,
     `processes: ${(app.getAppMetrics() || [])
@@ -1392,6 +1393,7 @@ function registerIpc() {
     uiHealth.visibility = String(payload.visibility || 'unknown');
     uiHealth.engine = String(payload.engine || 'unknown');
     uiHealth.probe = String(payload.webviewProbe || '');
+    uiHealth.surface = String(payload.surface || '');
     uiHealth.windowVisible = payload.windowVisible !== false;
     uiHealth.at = new Date().toISOString().slice(11, 19);
     const mainWin = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());

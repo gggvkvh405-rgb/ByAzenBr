@@ -658,17 +658,114 @@ function hideWebError(tab) {
   const ov = tab && tab.el && $('.web-error', tab.el);
   if (ov) ov.hidden = true;
 }
-function syncWebviewSize(tab) {
+/*
+ * ---------------------------------------------------------------- guest size
+ *
+ * A <webview> paints into the viewport described by its width/height
+ * *attributes*, and those default to 300x150. The element itself is stretched by
+ * CSS over the whole stage, so when the attributes are stale the page draws into
+ * a small rectangle and the rest of the element is just its white background:
+ * the site looks "cut off" — header painted, everything below blank. That is
+ * exactly what happened as soon as the webview path finally ran for real.
+ *
+ * Rules that keep it honest:
+ *   - one place decides the size, taken from the element's own box
+ *     (getBoundingClientRect), not from the stage and not from the window;
+ *   - CSS owns the box (100%/100%); inline pixels are removed, because they go
+ *     stale the moment the window grows;
+ *   - the size is re-asserted after dom-ready / did-finish-load / activation and
+ *     on a short retry ladder, because the first attempt can arrive before the
+ *     guest has a viewport at all — and Chromium then drops it.
+ */
+function webviewSizeOf(tab) {
   const wv = tab && tab.wv;
-  const stage = $('#stage');
-  if (!wv || !stage) return;
-  const w = stage.clientWidth;
-  const h = stage.clientHeight;
-  if (w > 0 && h > 0) {
-    try { wv.setAttribute('width', String(w)); wv.setAttribute('height', String(h)); } catch {} // guest viewport size comes from these attributes (height defaults to 150!)
-    wv.style.width = `${w}px`;
-    wv.style.height = `${h}px`;
+  if (!wv) return null;
+  let rect = null;
+  try { rect = wv.getBoundingClientRect(); } catch { /* detached */ }
+  let w = Math.round((rect && rect.width) || 0);
+  let h = Math.round((rect && rect.height) || 0);
+  if (!w || !h) {
+    const stage = $('#stage');
+    if (stage) { w = w || stage.clientWidth; h = h || stage.clientHeight; }
   }
+  return w > 0 && h > 0 ? { w, h } : null;
+}
+
+function applyWebviewSize(tab, { force = false } = {}) {
+  const wv = tab && tab.wv;
+  const size = webviewSizeOf(tab);
+  if (!wv || !size) return false;
+  const curW = parseInt(wv.getAttribute('width'), 10) || 0;
+  const curH = parseInt(wv.getAttribute('height'), 10) || 0;
+  if (!force && curW === size.w && curH === size.h) return false;
+  try {
+    wv.setAttribute('width', String(size.w));
+    wv.setAttribute('height', String(size.h));
+  } catch { return false; }
+  try { wv.style.removeProperty('width'); wv.style.removeProperty('height'); } catch {}
+  tab._guestSize = size;
+  return true;
+}
+
+/** Cheap synchronous entry point used all over the renderer. */
+function syncWebviewSize(tab) {
+  return applyWebviewSize(tab);
+}
+
+/** Re-assert the size a few times: an early resize is silently dropped. */
+function scheduleWebviewSize(tab, delays = [0, 120, 400, 1000, 2500]) {
+  if (!tab || !tab.wv) return;
+  if (tab._sizeTimers) tab._sizeTimers.forEach((id) => clearTimeout(id));
+  tab._sizeTimers = [];
+  for (const delay of delays) {
+    if (delay === 0) { applyWebviewSize(tab); continue; }
+    tab._sizeTimers.push(setTimeout(() => {
+      if (!tab.wv) return;
+      if (tab.el && !tab.el.classList.contains('active')) return; // hidden tabs have no box
+      applyWebviewSize(tab);
+    }, delay));
+  }
+}
+
+/**
+ * Is the guest really as big as its box? The attributes are ours, so only the
+ * guest itself can answer — and a guest that kept the default 300x150 viewport
+ * is exactly the "cut off" page: header painted, everything below blank.
+ */
+function verifyGuestViewport(tab) {
+  if (!tab || !tab.wv || tab.kind !== 'web' || typeof tab.wv.executeJavaScript !== 'function') return;
+  const size = webviewSizeOf(tab);
+  if (!size) return;
+  let probe;
+  try { probe = tab.wv.executeJavaScript('[innerWidth, innerHeight]', false); } catch { return; }
+  withTimeout(probe, 2500, null).then((dims) => {
+    if (!Array.isArray(dims) || dims.length < 2) return;
+    const gw = Math.round(Number(dims[0]) || 0);
+    const gh = Math.round(Number(dims[1]) || 0);
+    if (!gw || !gh) return;
+    tab._guestViewport = { w: gw, h: gh };
+    if (gw >= size.w - 4 && gh >= size.h - 4) return;
+    // The guest is smaller than its box. Re-assert the size, and if it was
+    // already reloaded once for this URL, live with it (some pages set their
+    // own viewport maths and must not be reloaded in a loop).
+    applyWebviewSize(tab, { force: true });
+    if (tab._sizeRetriedFor === tab.url) return;
+    tab._sizeRetriedFor = tab.url;
+    setTimeout(() => { if (tab.wv && tab.kind === 'web') { try { tab.wv.reload(); } catch {} } }, 400);
+  }).catch(() => {});
+}
+
+/** The guest size the main process reports in diagnostics. */
+function webviewSizeReport() {
+  const tab = activeTab();
+  if (!tab || !tab.wv) return '';
+  const size = webviewSizeOf(tab);
+  const aw = parseInt(tab.wv.getAttribute('width'), 10) || 0;
+  const ah = parseInt(tab.wv.getAttribute('height'), 10) || 0;
+  const guest = tab._guestViewport || { w: aw, h: ah };
+  const element = size ? `${size.w}x${size.h}` : '?';
+  const clipped = size && (guest.w < size.w - 4 || guest.h < size.h - 4);
+  return `element ${element} · guest ${guest.w}x${guest.h}${clipped ? ' (clipped)' : ''}`;
 }
 /* --------------------------------------------------------------- page health */
 /*
@@ -793,17 +890,18 @@ function assessTabPaint(tab, attempt) {
   });
 }
 
-/** Force the guest to repaint — the compositor sometimes needs a nudge. */
+/** Force the guest to repaint — a real resize cycle, not a no-op attribute write. */
 function nudgeWebview(tab) {
   const wv = tab && tab.wv;
-  if (!wv) return;
+  const size = webviewSizeOf(tab);
+  if (!wv || !size) return;
   try {
-    const w = parseInt(wv.getAttribute('width'), 10) || 0;
-    const h = parseInt(wv.getAttribute('height'), 10) || 0;
-    if (w > 2) wv.setAttribute('width', String(w - 1));
-    if (h > 2) wv.setAttribute('height', String(h - 1));
-  } catch { /* attribute fiddling is best-effort */ }
-  requestAnimationFrame(() => syncWebviewSize(tab));
+    wv.setAttribute('width', String(Math.max(2, size.w - 1)));
+    wv.setAttribute('height', String(Math.max(2, size.h - 1)));
+  } catch { /* best effort */ }
+  // The restore has to be a *later* task: same-tick writes are coalesced and the
+  // guest never sees a resize.
+  setTimeout(() => { if (tab.wv) applyWebviewSize(tab, { force: true }); }, 60);
 }
 
 function showBlankPage(tab, options = {}) {
@@ -915,6 +1013,7 @@ function uiHealthPayload() {
       } catch (error) { return `error: ${error && error.message}`; }
     })(),
     windowVisible: visibility === 'visible',
+    surface: webviewSizeReport(),
   };
 }
 
@@ -952,7 +1051,9 @@ function startWebview(tab) {
   tab._wvStarted = true;
   const load = () => {
     if (!tab.wv || !tab.el || !tab.el.isConnected) return false;
-    syncWebviewSize(tab); // the guest takes its viewport from the width/height attributes
+    // The guest takes its viewport from the width/height attributes, and it is
+    // not there yet — so ask now and again until the layout settles.
+    scheduleWebviewSize(tab);
     tab._didStart = false;
     try { if (tab.wv.loadURL) tab.wv.loadURL(tab.url); else tab.wv.setAttribute('src', tab.url); }
     catch { try { tab.wv.setAttribute('src', tab.url); } catch {} }
@@ -1170,7 +1271,16 @@ function buildTabElement(tab) {
           showWebError(tab, `${e.errorDescription || 'Error'} (${e.errorCode})`);
         }
       });
-      wv.addEventListener('did-finish-load', () => { hideWebError(tab); syncWebviewSize(tab); nudgeWebview(tab); watchBlankPage(tab); });
+      // The guest only lays out once it has a document: size it again here, or the
+      // page keeps the 300x150 viewport it was born with and looks cut off.
+      wv.addEventListener('dom-ready', () => { scheduleWebviewSize(tab); });
+      wv.addEventListener('did-finish-load', () => {
+        hideWebError(tab);
+        scheduleWebviewSize(tab);
+        watchBlankPage(tab);
+        setTimeout(() => verifyGuestViewport(tab), 1200); // the page has laid out by now
+      });
+      wv.addEventListener('did-stop-loading', () => { scheduleWebviewSize(tab); });
       wv.addEventListener('did-start-loading', () => { hideWebError(tab); clearBlankWatch(tab); });
       wv.addEventListener('found-in-page', (e) => {
         const r = e.result || {};
@@ -1180,7 +1290,17 @@ function buildTabElement(tab) {
     }
     const el = document.createElement('div');
     el.className = 'tab-view';
-    el.innerHTML = `<div class="web-frame-wrap"><iframe class="web-frame" title="${esc(tab.title || tab.url)}" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" referrerpolicy="no-referrer"></iframe></div>`;
+    // Never leave the fallback silent: an <iframe> cannot display Steam, YouTube
+    // or Google at all, so say it on the page instead of showing white.
+    el.innerHTML = `<div class="web-frame-wrap">
+      <div class="web-frame-warn"><span>${esc(t('frameFallback'))}</span>
+        <button class="btn" data-frame-external>${esc(t('openInBrowser'))}</button></div>
+      <iframe class="web-frame" title="${esc(tab.title || tab.url)}" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" referrerpolicy="no-referrer"></iframe></div>`;
+    const frameExternal = $('[data-frame-external]', el);
+    if (frameExternal) frameExternal.addEventListener('click', () => {
+      if (api && api.shell && api.shell.openExternal) api.shell.openExternal(tab.url);
+      else window.open(tab.url, '_blank', 'noopener');
+    });
     tab.frame = $('iframe', el);
     tab.frame.addEventListener('load', () => { tab.loading = false; tab._frameLoaded = true; renderTabs(); updateNavButtons(); hideWebError(tab); attachFrameCtxMenu(tab); });
     tab.frame.addEventListener('error', () => showWebError(tab, ''));
@@ -1299,7 +1419,7 @@ function activateTab(id, { focusNewtab = false } = {}) {
   // A frame built before <webview> existed becomes a real page surface here.
   if (tab.kind === 'web' && !tab.wv && HAS_WV) upgradeWebTab(tab);
   if (tab.kind === 'web' && tab.wv) {
-    syncWebviewSize(tab);
+    scheduleWebviewSize(tab);
     if (tab._deferred || tab._discarded) { tab._deferred = false; tab._discarded = false; tab._wvStarted = false; }
     startWebview(tab);
     requestAnimationFrame(() => syncWebviewSize(tab));

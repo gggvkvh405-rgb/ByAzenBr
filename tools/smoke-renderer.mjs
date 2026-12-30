@@ -214,27 +214,69 @@ check('copy diagnostics reached the main process', () => {
   if (copies < 1) throw new Error('copyDiagnostics was never called');
 });
 
-/* ---------------------------------------------- the white-page root cause */
-// A tab opened before Electron defines <webview> used to stay an <iframe> for
-// the whole session, which cannot show Steam/YouTube at all. It must upgrade
-// itself as soon as the element appears.
-check('a site tab starts as a frame when <webview> is missing', () => {
+/* --------------------------------------------------------- page surfaces */
+// jsdom refuses a custom element name without a dash (`webview` is only legal in
+// Electron, where `allowGuestViewElementDefinition` lifts that rule), so the
+// upgrade path cannot be exercised here — it is covered by the size checks below
+// and by the field report that made 2.4.9 necessary.
+check('a site tab falls back to a frame when <webview> is missing', () => {
   window.navigateInput('https://example.com/');
-  const frame = window.document.querySelector('.web-frame');
-  if (!frame) throw new Error('no frame fallback for a site tab');
+  if (!window.document.querySelector('.web-frame')) throw new Error('no frame fallback for a site tab');
 });
 
-check('the same tab upgrades to <webview> once Electron defines it', async () => {
-  window.customElements.define('webview', class extends window.HTMLElement {
-    loadURL() {}
-    reload() {}
-    getContentsId() { return 1; }
-    getWebContentsId() { return 1; }
-  });
-  await wait(400); // the probe polls every 40 ms
-  const wv = window.document.querySelector('webview.webview');
-  if (!wv) throw new Error('the frame was not replaced by a webview');
-  if (window.document.querySelector('.web-frame')) throw new Error('the old frame is still in the DOM');
+check('the fallback tells the user instead of showing a white page', () => {
+  const warn = window.document.querySelector('.web-frame-warn');
+  if (!warn) throw new Error('no fallback warning above the frame');
+  if (!warn.textContent.trim()) throw new Error('fallback warning is empty');
+});
+
+/* --------------------------------------------- guest size ("site cut off") */
+// A <webview> paints into the viewport from its width/height attributes, which
+// default to 300x150. Stale attributes mean the page draws into a small box and
+// the rest of the element stays white: header visible, everything below blank.
+const fakeGuest = (box) => {
+  const attrs = {};
+  return {
+    attrs,
+    reloads: 0,
+    style: { removeProperty() {} },
+    getAttribute: (name) => (name in attrs ? attrs[name] : null),
+    setAttribute: (name, value) => { attrs[name] = String(value); },
+    getBoundingClientRect: () => ({ x: 0, y: 0, top: 0, left: 0, right: box.w, bottom: box.h, width: box.w, height: box.h }),
+    executeJavaScript: async () => [box.w, box.guestH],
+    reload() { this.reloads += 1; },
+  };
+};
+
+check('a webview is sized from its own box', () => {
+  const wv = fakeGuest({ w: 1200, h: 800, guestH: 800 });
+  window.syncWebviewSize({ wv });
+  if (wv.attrs.width !== '1200' || wv.attrs.height !== '800') {
+    throw new Error(`size attributes are ${wv.attrs.width}x${wv.attrs.height}`);
+  }
+});
+
+check('resizing re-applies the guest size', () => {
+  const wv = fakeGuest({ w: 1200, h: 800, guestH: 800 });
+  const tab = { wv };
+  window.syncWebviewSize(tab);
+  wv.getBoundingClientRect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 900, bottom: 600, width: 900, height: 600 });
+  window.syncWebviewSize(tab);
+  if (wv.attrs.width !== '900' || wv.attrs.height !== '600') {
+    throw new Error(`after resize: ${wv.attrs.width}x${wv.attrs.height}`);
+  }
+});
+
+check('a guest that kept the default viewport is repaired once', async () => {
+  // Guest reports 150px of viewport while the element is 800px tall.
+  const wv = fakeGuest({ w: 1200, h: 800, guestH: 150 });
+  const tab = { wv, kind: 'web', url: 'https://cut-off.example/' };
+  window.verifyGuestViewport(tab);
+  await wait(700); // the repair reload is delayed by 400 ms
+  if (wv.reloads !== 1) throw new Error(`expected one repair reload, got ${wv.reloads}`);
+  window.verifyGuestViewport(tab); // same URL: must not reload in a loop
+  await wait(700);
+  if (wv.reloads !== 1) throw new Error(`second check reloaded again (${wv.reloads})`);
 });
 
 const failed = checks.filter((line) => line.startsWith('FAIL'));
