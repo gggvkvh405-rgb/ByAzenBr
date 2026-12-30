@@ -174,17 +174,51 @@ function recordIssue(kind, text, url) {
   return host;
 }
 
-let healOffered = false;
+const offeredHeals = new Set();
 
-/** Three different sites drew nothing → the graphics path itself is broken. */
+function enabledExtensionCount() {
+  return [...loadedExtensions.values()].filter((ext) => ext.enabled !== false).length;
+}
+
+/**
+ * Which cure to offer next. Extensions come first: nineteen of them, several
+ * adware-grade, burn the CPU and can blank every page all by themselves — and
+ * they are the only suspect that costs nothing to rule out.
+ */
+function nextHealAction() {
+  if (enabledExtensionCount() > 0 && !offeredHeals.has('extensions') && !offeredHeals.has('extensions-off')) return 'extensions';
+  const next = nextRenderMode(renderMode);
+  if (next && !offeredHeals.has(next)) return next;
+  if (!safeMode && !offeredHeals.has('safe')) return 'safe';
+  return null;
+}
+
+/** Different sites drew nothing → stop guessing and offer the next cure. */
 function noteBlankPage(url) {
   const host = recordIssue('blank', 'page painted nothing', url);
   if (host) blankHosts.add(host);
-  if (blankHosts.size < 3 || healOffered) return;
-  healOffered = true;
-  const next = nextRenderMode(renderMode);
-  if (next) offerGraphicsFallback(next);
-  else if (!safeMode) offerSafeMode();
+  // Ask once, then again for every additional failed site — never in a loop.
+  if (blankHosts.size < 3 + offeredHeals.size * 2) return;
+  const action = nextHealAction();
+  if (!action) return;
+  offeredHeals.add(action);
+  if (action === 'extensions') offerDisableExtensions();
+  else if (action === 'safe') offerSafeMode();
+  else offerGraphicsFallback(action);
+}
+
+async function offerDisableExtensions() {
+  const count = enabledExtensionCount();
+  const label = tr('gfxDisableExtensions');
+  if (await askRestart(tr('gfxExtensionsTitle'), tr('gfxExtensionsBody').replace('{n}', String(count)), label)) {
+    await disableAllExtensions();
+    broadcast('extensions:changed');
+    const active = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+    if (active) sendToWindow(active, 'ui:toast', tr('gfxExtensionsOff'));
+    offeredHeals.delete('extensions');
+    offeredHeals.add('extensions-off');
+    if (nextHealAction() === null) offeredHeals.add('done');
+  }
 }
 
 async function askRestart(message, detail, actionLabel) {
@@ -232,7 +266,12 @@ function diagnosticsReport() {
     `platform: ${process.platform} ${process.arch} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`,
     `renderMode: ${renderMode} · software rendering: ${softwareRendering} · safe mode: ${safeMode} · GPU crashes: ${gpuCrashes}`,
     `gpu features: ${Object.entries(gpu).map(([key, value]) => `${key}=${value}`).join(', ') || 'n/a'}`,
-    `extensions (${extensions.length}): ${extensions.join(', ') || 'none'}`,
+    `extensions (${extensions.length}, enabled ${enabledExtensionCount()}): ${extensions.join(', ') || 'none'}`,
+    `processes: ${(app.getAppMetrics() || [])
+      .map((metric) => `${metric.type}${metric.name && metric.name !== metric.type ? `/${metric.name}` : ''} cpu=${metric.cpuPercent != null ? metric.cpuPercent.toFixed(0) : '?'}% mem=${Math.round(((metric.memory && metric.memory.workingSetSize) || 0) / 1024)}MB`)
+      .sort()
+      .slice(0, 12)
+      .join(' · ')}`,
     `userscripts: ${userscripts}`,
     `sites that painted nothing: ${[...blankHosts].join(', ') || 'none'}`,
     'recent page issues:',
@@ -702,6 +741,11 @@ function attachContentHooks(contents) {
     }
   });
 
+  contents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) return; // -3 = user aborted, not a failure
+    recordIssue('load', `${errorDescription || 'error'} (${errorCode})`, validatedURL || contents.getURL());
+  });
+
   // Every warning and error a page logs ends up in the diagnostics report —
   // that is the only trace left when a site renders nothing at all.
   contents.on('console-message', (_event, ...args) => {
@@ -894,6 +938,10 @@ const MENU_TEXT = {
     gfxSoftwareRestart: 'Restart without acceleration',
     gfxSafeBody: 'Software rendering is already on, so the pages may be broken by an extension or a userscript. Safe mode starts ByAzen without them — you can turn them back on later in Settings.',
     gfxSafeRestart: 'Restart in safe mode',
+    gfxExtensionsTitle: 'Turn extensions off?',
+    gfxExtensionsBody: 'You have {n} extensions loaded, and they run inside every page. Adware-grade ones (games, cursors, sidebars) can eat the whole CPU and leave pages blank. Turning them all off takes one click, nothing is deleted, and you can switch any of them back on in the extensions library.',
+    gfxDisableExtensions: 'Turn all extensions off',
+    gfxExtensionsOff: 'All extensions are off — reload the page',
   },
   ru: {
     openLink: 'Открыть ссылку в новой вкладке',
@@ -926,6 +974,10 @@ const MENU_TEXT = {
     gfxSoftwareRestart: 'Перезапустить без ускорения',
     gfxSafeBody: 'Программный рендеринг уже включён, значит страницы может ломать расширение или юзерскрипт. Безопасный режим запускает ByAzen без них — включить обратно можно в Настройках.',
     gfxSafeRestart: 'Перезапустить в безопасном режиме',
+    gfxExtensionsTitle: 'Выключить расширения?',
+    gfxExtensionsBody: 'У вас загружено расширений: {n} — и они работают внутри каждой страницы. Мусорные (игры, курсоры, сайдбары) могут съесть весь процессор и оставить страницы пустыми. Выключить все — один клик, ничего не удаляется, любое можно включить обратно в библиотеке расширений.',
+    gfxDisableExtensions: 'Выключить все расширения',
+    gfxExtensionsOff: 'Все расширения выключены — обновите страницу',
   },
   de: {
     openLink: 'Link in neuem Tab öffnen',
@@ -958,6 +1010,10 @@ const MENU_TEXT = {
     gfxSoftwareRestart: 'Ohne Beschleunigung neu starten',
     gfxSafeBody: 'Software-Rendering ist bereits aktiv — dann stören vielleicht eine Erweiterung oder ein Userscript. Der abgesicherte Modus startet ByAzen ohne sie.',
     gfxSafeRestart: 'Im abgesicherten Modus neu starten',
+    gfxExtensionsTitle: 'Erweiterungen ausschalten?',
+    gfxExtensionsBody: 'Es sind {n} Erweiterungen geladen, und sie laufen in jeder Seite mit. Adware-artige (Spiele, Cursor, Sidebars) können die CPU auslasten und Seiten leer lassen. Alle auszuschalten ist ein Klick, nichts wird gelöscht.',
+    gfxDisableExtensions: 'Alle Erweiterungen ausschalten',
+    gfxExtensionsOff: 'Alle Erweiterungen aus — Seite neu laden',
   },
 };
 
@@ -1033,6 +1089,20 @@ function extensionManifestInfo(extensionPath) {
   return info;
 }
 
+/** Turn every extension off for this profile (persisted; reload to re-enable). */
+async function disableAllExtensions() {
+  let count = 0;
+  for (const rec of [...loadedExtensions.values()]) {
+    try {
+      await session.defaultSession.removeExtension(rec.id);
+      rec.enabled = false;
+      count += 1;
+    } catch { /* one broken extension must not stop the rest */ }
+  }
+  persistExtensionPaths();
+  return count;
+}
+
 async function loadExtensionPath(extensionPath) {
   const ext = await session.defaultSession.loadExtension(extensionPath, { allowFileAccess: true });
   const meta = extensionManifestInfo(extensionPath);
@@ -1089,18 +1159,34 @@ function isGuestSender(event) {
  * killed renderer. Sampling the captured frame answers that directly, which no
  * DOM inspection can.
  */
+function withTimeout(promise, ms, onTimeout) {
+  return new Promise((resolve) => {
+    let done = false;
+    const timer = setTimeout(() => { if (!done) { done = true; resolve(onTimeout()); } }, ms);
+    promise.then((value) => { if (!done) { done = true; clearTimeout(timer); resolve(value); } },
+      (error) => { if (!done) { done = true; clearTimeout(timer); resolve(onTimeout(error)); } });
+  });
+}
+
 async function paintLooksBlank(contentsId) {
   const target = webContents.fromId(Number(contentsId));
-  if (!target || target.isDestroyed()) return null;
+  if (!target || target.isDestroyed()) return { error: 'gone' };
   const host = target.hostWebContents;
   const win = host ? BrowserWindow.fromWebContents(host) : null;
-  if (win && (!win.isVisible() || win.isMinimized())) return null; // offscreen frames are black by definition
-  const image = await target.capturePage();
-  if (!image || image.isEmpty()) return null;
+  if (win && (!win.isVisible() || win.isMinimized())) return { error: 'window hidden' }; // offscreen frames are black by definition
+  let url = '';
+  try { url = target.getURL(); } catch { /* gone */ }
+  // A hung page never answers capturePage() — that alone is a diagnosis.
+  const image = await withTimeout(Promise.resolve().then(() => target.capturePage()), 4000, () => null);
+  if (!image) {
+    recordIssue('paint', 'capturePage timed out — the page renderer is not answering', url);
+    return { error: 'timeout' };
+  }
+  if (image.isEmpty()) return { error: 'empty frame' };
   const { width, height } = image.getSize();
-  if (!width || !height) return null;
+  if (!width || !height) return { error: 'no size' };
   const bitmap = image.toBitmap();
-  if (!bitmap || !bitmap.length) return null;
+  if (!bitmap || !bitmap.length) return { error: 'no bitmap' };
   // Sample a grid (at most ~60k pixels) and measure how much of the surface is
   // one single luminance. Real pages — even very dark ones — always differ.
   const step = Math.max(1, Math.ceil(Math.sqrt((width * height) / 60000)));
@@ -1114,17 +1200,19 @@ async function paintLooksBlank(contentsId) {
       samples += 1;
     }
   }
-  if (!samples) return null;
+  if (!samples) return { error: 'no samples' };
   let top = 0;
   for (const count of buckets) top = Math.max(top, count);
   const dominant = top / samples;
-  return {
+  const result = {
     // Nothing but one colour: the page never painted.
     blank: dominant > 0.998,
     // Almost one colour: something painted, but it may be a dead surface.
     suspicious: dominant > 0.85,
     dominant: Number(dominant.toFixed(4)),
   };
+  if (result.blank) recordIssue('paint', `nothing drawn (dominant ${result.dominant}, ${width}×${height})`, url);
+  return result;
 }
 
 function registerIpc() {
@@ -1239,6 +1327,12 @@ function registerIpc() {
   ipcMain.handle('app:relaunch', (_event, options) => {
     relaunchApp(options);
     return true;
+  });
+
+  ipcMain.handle('extensions:disable-all', async () => {
+    const count = await disableAllExtensions();
+    broadcast('extensions:changed');
+    return { ok: true, count, extensions: [...loadedExtensions.values()] };
   });
 
   ipcMain.handle('page:report-blank', (_event, url) => {

@@ -159,10 +159,17 @@ const electron = {
   shell: { openExternal() {} },
   net: { request: () => ({ on() {}, end() {} }) },
   webContents: {
-    fromId: (id) => (id === 4242 ? {
+    fromId: (id) => (id === 5252 ? {
       id,
       hostWebContents: null,
       isDestroyed: () => false,
+      getURL: () => 'https://hang.example/',
+      capturePage: () => new Promise(() => {}), // never answers
+    } : id === 4242 ? {
+      id,
+      hostWebContents: null,
+      isDestroyed: () => false,
+      getURL: () => 'https://paint.example/',
       capturePage: async () => {
         const frame = fakeFrame();
         return { isEmpty: () => false, getSize: () => ({ width: frame.width, height: frame.height }), toBitmap: () => Buffer.from(frame.bitmap) };
@@ -268,8 +275,8 @@ if (paintCheck) {
   });
 
   const missing = await paintCheck({}, 99999);
-  check('unknown contents id returns null', () => {
-    if (missing !== null) throw new Error(`expected null, got ${JSON.stringify(missing)}`);
+  check('an unknown contents id is reported, not guessed', () => {
+    if (!missing || missing.error !== 'gone') throw new Error(`expected {error:'gone'}, got ${JSON.stringify(missing)}`);
   });
 }
 
@@ -282,11 +289,19 @@ check('app:render-info reports the graphics mode', () => {
   if (!('chrome' in info)) throw new Error('no chrome version field');
 });
 
-check('app:relaunch and page:report-blank are registered', () => {
-  for (const channel of ['app:relaunch', 'page:report-blank', 'app:diagnostics', 'app:copy-diagnostics']) {
+check('every graphics IPC channel is registered', () => {
+  for (const channel of ['app:relaunch', 'page:report-blank', 'page:paint-check', 'app:diagnostics', 'app:copy-diagnostics', 'app:render-info', 'extensions:disable-all']) {
     if (typeof state.handlers.get(channel) !== 'function') throw new Error(`missing ${channel}`);
   }
 });
+
+if (renderArg === 'auto' && paintCheck) {
+  const hung = await paintCheck({}, 5252);
+  check('a page that never answers is reported as a timeout', () => {
+    if (!hung || hung.error !== 'timeout') throw new Error(`expected a timeout, got ${JSON.stringify(hung)}`);
+  });
+}
+
 
 const diagnostics = state.handlers.get('app:diagnostics');
 if (diagnostics) {
@@ -294,7 +309,22 @@ if (diagnostics) {
     const report = diagnostics({});
     if (!report.includes(`renderMode: ${renderArg}`)) throw new Error(report.split('\n')[3] || report);
     if (!report.includes('recent page issues:')) throw new Error('no issues section');
+    if (!report.includes('processes:')) throw new Error('no process metrics');
+    if (!report.includes('extensions (')) throw new Error('no extension list');
   });
+  const reportBlank = state.handlers.get('page:report-blank');
+  if (reportBlank) {
+    reportBlank({}, 'https://blank-one.example/');
+    reportBlank({}, 'https://blank-two.example/');
+    reportBlank({}, 'https://blank-three.example/');
+    check('blank pages are counted per site', () => {
+      const report = diagnostics({});
+      for (const host of ['blank-one.example', 'blank-two.example', 'blank-three.example']) {
+        if (!report.includes(host)) throw new Error(`${host} missing from the report`);
+      }
+    });
+  }
+
   check('diagnostics can be copied to the clipboard', () => {
     const ok = state.handlers.get('app:copy-diagnostics')({});
     if (!ok || !String(state.clipboard || '').includes('ByAzen')) throw new Error('clipboard is empty');

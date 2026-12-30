@@ -112,6 +112,8 @@ contextBridge.exposeInMainWorld('byazen', {
     importFromChrome: () => ipcRenderer.invoke('extensions:import-from-chrome'),
     reload: (id) => ipcRenderer.invoke('extensions:reload', id),
     setEnabled: (id, enabled) => ipcRenderer.invoke('extensions:set-enabled', id, enabled),
+    disableAll: () => ipcRenderer.invoke('extensions:disable-all'),
+    onChanged: (callback) => subscribe('extensions:changed', callback),
   },
 
   app: {

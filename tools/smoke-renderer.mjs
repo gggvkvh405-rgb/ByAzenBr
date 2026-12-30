@@ -25,6 +25,8 @@ virtualConsole.on('error', (...args) => errors.push(`console.error: ${args.join(
 const state = { settings: {}, bookmarks: [], history: [], tabs: [], reading: [], searchHistory: [] };
 const relaunches = [];
 let copies = 0;
+let disabledAll = 0;
+state.extensions = Array.from({ length: 19 }, (_unused, index) => ({ id: `ext-${index}`, name: `Extension ${index}`, enabled: true }));
 
 const bridge = new Proxy({}, {
   get(_target, area) {
@@ -39,7 +41,15 @@ const bridge = new Proxy({}, {
         onChanged: () => () => {},
       };
     }
-    if (area === 'page') return { paintCheck: async () => ({ blank: false, dominant: 0.4 }) };
+    if (area === 'page') return { paintCheck: async () => ({ blank: false, dominant: 0.4 }), reportBlank: async () => true };
+    if (area === 'extensions') {
+      return {
+        list: async () => (disabledAll ? state.extensions.map((ext) => ({ ...ext, enabled: false })) : state.extensions),
+        disableAll: async () => { disabledAll += 1; state.extensions = state.extensions.map((ext) => ({ ...ext, enabled: false })); return { ok: true, count: 19 }; },
+        onChanged: () => () => {},
+        setEnabled: async () => ({ ok: true }),
+      };
+    }
     if (area === 'render') return { onRecover: () => () => {} };
     if (area === 'app') {
       return {
@@ -150,6 +160,25 @@ check('restart button asks the main process for the chosen modes', () => {
 
 check('diagnostics can be copied from settings', async () => {
   click('#copyReport');
+});
+
+check('a profile full of extensions raises a warning', () => {
+  const row = window.document.querySelector('#extWarningRow');
+  if (!row) throw new Error('no extension warning row');
+  if (row.hidden) throw new Error('warning row is hidden with 19 extensions');
+  const hint = window.document.querySelector('#extWarningHint').textContent || '';
+  if (!hint.includes('19')) throw new Error(`count missing from hint: "${hint}"`);
+});
+
+await (async () => {
+  click('#disableAllExt');
+  await wait(250);
+})();
+
+check('one click turns every extension off', () => {
+  if (disabledAll < 1) throw new Error('disableAll was never called');
+  const row = window.document.querySelector('#extWarningRow');
+  if (!row.hidden) throw new Error('warning row should disappear once everything is off');
 });
 
 const otherPages = ['#sideBookmarks', '#sideHistory', '#sideDownloads'];

@@ -123,6 +123,9 @@ const STR = {
     sSafeMode: 'Safe mode', sSafeModeHint: 'Starts ByAzen without extensions and userscripts — use it when every page is blank and graphics changes did not help. Settings are kept; turn it off to bring them back.',
     copyReport: 'Copy diagnostics', reportCopied: 'Diagnostics copied to clipboard', copyFailed: 'Could not copy',
     compatRestart: 'Compatibility mode',
+    hungTitle: 'The page is not responding', hungHint: 'The site loaded, but its renderer stopped answering — it draws nothing and no reload helps. The usual culprits are a heavy extension injected into every page, a broken graphics driver, or a page script stuck in a loop.',
+    disableExt: 'Turn all extensions off', extOffDone: 'All extensions are off — reload the page',
+    extWarning: '{n} extensions are loaded and run inside every page. Junk ones (games, cursors, sidebars) can eat the CPU and leave pages blank — turn them all off to check.',
     reportFile: 'Report file',
   },
   ru: {
@@ -177,6 +180,9 @@ const STR = {
     sSafeMode: 'Безопасный режим', sSafeModeHint: 'Запускает ByAzen без расширений и юзерскриптов — для случая, когда все страницы пустые и смена режима графики не помогла. Настройки сохраняются, выключите тумблер, чтобы вернуть всё обратно.',
     copyReport: 'Скопировать диагностику', reportCopied: 'Диагностика скопирована в буфер', copyFailed: 'Не удалось скопировать',
     compatRestart: 'Режим совместимости',
+    hungTitle: 'Страница не отвечает', hungHint: 'Сайт загрузился, но его процесс перестал отвечать: ничего не рисуется и перезагрузка не помогает. Обычные виновники — тяжёлое расширение, которое внедряется в каждую страницу, сломанный драйвер видеокарты или скрипт страницы, зацикленный намертво.',
+    disableExt: 'Выключить все расширения', extOffDone: 'Все расширения выключены — обновите страницу',
+    extWarning: 'Загружено расширений: {n}, и они работают внутри каждой страницы. Мусорные (игры, курсоры, сайдбары) могут съесть процессор и оставить страницы пустыми — выключите все, чтобы проверить.',
     reportFile: 'Файл отчёта',
   },
   de: {
@@ -231,6 +237,9 @@ const STR = {
     sSafeMode: 'Abgesicherter Modus', sSafeModeHint: 'Startet ByAzen ohne Erweiterungen und Userscripts — für den Fall, dass alle Seiten leer bleiben. Die Einstellungen bleiben erhalten.',
     copyReport: 'Diagnose kopieren', reportCopied: 'Diagnose in die Zwischenablage kopiert', copyFailed: 'Kopieren fehlgeschlagen',
     compatRestart: 'Kompatibilitätsmodus',
+    hungTitle: 'Die Seite antwortet nicht', hungHint: 'Die Seite wurde geladen, aber ihr Prozess antwortet nicht mehr: Es wird nichts gezeichnet und Neuladen hilft nicht. Meist sind es eine schwere Erweiterung, ein defekter Grafiktreiber oder eine hängende Seitenscript.',
+    disableExt: 'Alle Erweiterungen ausschalten', extOffDone: 'Alle Erweiterungen aus — Seite neu laden',
+    extWarning: '{n} Erweiterungen laufen in jeder Seite mit. Adware-artige können die CPU auslasten und Seiten leer lassen — alle ausschalten zum Prüfen.',
     reportFile: 'Berichtsdatei',
   },
 };
@@ -586,11 +595,27 @@ const BLANK_PROBE = `(() => {
   }
 })()`;
 
+/** Resolve with `fallback` if the promise takes longer than `ms` — a hung page never answers. */
+function withTimeout(promise, ms, fallback) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => { if (!settled) { settled = true; resolve(fallback); } }, ms);
+    Promise.resolve(promise).then((value) => {
+      if (!settled) { settled = true; clearTimeout(timer); resolve(value); }
+    }, () => {
+      if (!settled) { settled = true; clearTimeout(timer); resolve(fallback); }
+    });
+  });
+}
+
 function probePage(tab) {
   if (!tab || !tab.wv || typeof tab.wv.executeJavaScript !== 'function') return Promise.resolve(null);
   let probe;
   try { probe = tab.wv.executeJavaScript(BLANK_PROBE, false); } catch { return Promise.resolve(null); }
-  return Promise.resolve(probe).then((info) => (info && typeof info === 'object' ? info : null)).catch(() => null);
+  // Two and a half seconds: a page that cannot answer that is itself the problem.
+  return withTimeout(probe, 2500, null)
+    .then((info) => (info && typeof info === 'object' ? info : null))
+    .catch(() => null);
 }
 
 function pageLooksBlank(info) {
@@ -621,19 +646,25 @@ function watchBlankPage(tab) {
 function checkTabDrawn(tab) {
   if (!tab || !tab.wv) return Promise.resolve(null);
   return probePage(tab).then((info) => {
+    const domAnswered = !!info;
     const domBlank = info ? pageLooksBlank(info) : true;
     const bridge = (typeof api !== 'undefined' && api && api.page) || null;
     if (!bridge || !bridge.paintCheck || typeof tab.wv.getWebContentsId !== 'function') {
-      return info ? { blank: domBlank, via: 'dom' } : null;
+      return domAnswered ? { blank: domBlank, via: 'dom' } : null;
     }
     let id = 0;
-    try { id = tab.wv.getWebContentsId(); } catch { return { blank: domBlank, via: 'dom' }; }
-    if (!id) return { blank: domBlank, via: 'dom' };
-    return bridge.paintCheck(id)
-      .then((paint) => (paint && typeof paint.blank === 'boolean'
-        ? { blank: paint.blank, dominant: paint.dominant, via: 'paint' }
-        : { blank: domBlank, via: 'dom' }))
-      .catch(() => ({ blank: domBlank, via: 'dom' }));
+    try { id = tab.wv.getWebContentsId(); } catch { return domAnswered ? { blank: domBlank, via: 'dom' } : null; }
+    if (!id) return domAnswered ? { blank: domBlank, via: 'dom' } : null;
+    return withTimeout(bridge.paintCheck(id), 5000, { error: 'timeout' })
+      .then((paint) => {
+        if (paint && typeof paint.blank === 'boolean') {
+          return { blank: paint.blank, dominant: paint.dominant, via: 'paint' };
+        }
+        // The page could not even be photographed: it is hung, not empty.
+        const hung = (paint && paint.error === 'timeout') || !domAnswered;
+        return { blank: domBlank || hung, via: 'hung', hung };
+      })
+      .catch(() => (domAnswered ? { blank: domBlank, via: 'dom' } : { blank: true, via: 'hung', hung: true }));
   }).catch(() => null);
 }
 
@@ -663,7 +694,7 @@ function assessTabPaint(tab, attempt) {
       setTimeout(() => assessTabPaint(tab, 2), 2600);
       return;
     }
-    showBlankPage(tab);
+    showBlankPage(tab, { hung: !!result.hung });
   });
 }
 
@@ -680,38 +711,68 @@ function nudgeWebview(tab) {
   requestAnimationFrame(() => syncWebviewSize(tab));
 }
 
-function showBlankPage(tab) {
+function showBlankPage(tab, options = {}) {
   if (!tab || !tab.el) return;
   // Let the main process count how many different sites failed to paint.
   try { if (api && api.page && api.page.reportBlank) api.page.reportBlank(tab.url); } catch { /* best-effort */ }
-  let ov = $('.web-error', tab.el);
-  if (!ov) {
-    ov = document.createElement('div');
-    ov.className = 'web-error';
-    tab.el.appendChild(ov);
-  }
-  const textOnly = !!settings.textOnly;
-  ov.innerHTML = `<div class="web-error-box">${I.globe}<h2>${esc(t('blankTitle'))}</h2><p class="web-error-desc">${esc(t('blankHint'))}</p>
-    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-      <button class="btn primary" data-wb="reload">${I.reload} ${esc(t('reload'))}</button>
-      <button class="btn" data-wb="compat">${esc(t('compatRestart'))}</button>
-      <button class="btn" data-wb="safe">${esc(t('safeRestart'))}</button>
-      ${textOnly ? `<button class="btn" data-wb="text">${esc(t('blankTextOnly'))}</button>` : ''}
-      <button class="btn" data-wb="ext">${I.external} ${esc(t('errOpenExt'))}</button>
-    </div></div>`;
-  ov.hidden = false;
-  const bind = (name, handler) => { const b = $(`[data-wb="${name}"]`, ov); if (b) b.addEventListener('click', handler); };
-  bind('reload', () => { hideWebError(tab); tab._blankRetried = true; try { tab.wv.reload(); } catch {} });
-  bind('compat', () => {
-    if (api && api.app && api.app.relaunch) { save(); api.app.relaunch({ renderMode: 'compat' }); }
-    else toast(t('compatRestart'));
-  });
-  bind('safe', () => {
-    if (api && api.app && api.app.relaunch) { save(); api.app.relaunch({ renderMode: 'software' }); }
-    else toast(t('safeRestart'));
-  });
-  bind('text', () => { settings.textOnly = false; save(); hideWebError(tab); try { tab.wv.reload(); } catch {} toast(t('blankTextOnly')); });
-  bind('ext', () => { if (api && api.shell) api.shell.openExternal(tab.url); else window.open(tab.url, '_blank', 'noopener'); });
+  const draw = (extensionCount) => {
+    if (!tab.el) return;
+    let ov = $('.web-error', tab.el);
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.className = 'web-error';
+      tab.el.appendChild(ov);
+    }
+    const textOnly = !!settings.textOnly;
+    const hung = !!options.hung;
+    ov.innerHTML = `<div class="web-error-box">${I.globe}
+      <h2>${esc(hung ? t('hungTitle') : t('blankTitle'))}</h2>
+      <p class="web-error-desc">${esc(hung ? t('hungHint') : t('blankHint'))}</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <button class="btn primary" data-wb="reload">${I.reload} ${esc(t('reload'))}</button>
+        ${extensionCount > 0 ? `<button class="btn" data-wb="noext">${esc(t('disableExt'))}</button>` : ''}
+        <button class="btn" data-wb="safe">${esc(t('safeRestart'))}</button>
+        <button class="btn" data-wb="compat">${esc(t('compatRestart'))}</button>
+        ${textOnly ? `<button class="btn" data-wb="text">${esc(t('blankTextOnly'))}</button>` : ''}
+        <button class="btn" data-wb="ext">${I.external} ${esc(t('errOpenExt'))}</button>
+      </div></div>`;
+    ov.hidden = false;
+    const bind = (name, handler) => { const b = $(`[data-wb="${name}"]`, ov); if (b) b.addEventListener('click', handler); };
+    bind('reload', () => { hideWebError(tab); tab._blankRetried = true; try { tab.wv.reload(); } catch {} });
+    bind('noext', async () => {
+      overlayBusy(tab, true);
+      try {
+        if (api && api.extensions && api.extensions.disableAll) await api.extensions.disableAll();
+      } catch { /* keep going: reload is still useful */ }
+      hideWebError(tab);
+      tab._blankRetried = true;
+      try { tab.wv.reload(); } catch {}
+      toast(t('extOffDone'));
+      refreshExtBadge();
+    });
+    bind('compat', () => {
+      if (api && api.app && api.app.relaunch) { save(); api.app.relaunch({ renderMode: 'compat' }); }
+      else toast(t('compatRestart'));
+    });
+    bind('safe', () => {
+      if (api && api.app && api.app.relaunch) { save(); api.app.relaunch({ renderMode: 'software' }); }
+      else toast(t('safeRestart'));
+    });
+    bind('text', () => { settings.textOnly = false; save(); hideWebError(tab); try { tab.wv.reload(); } catch {} toast(t('blankTextOnly')); });
+    bind('ext', () => { if (api && api.shell) api.shell.openExternal(tab.url); else window.open(tab.url, '_blank', 'noopener'); });
+  };
+  const countExtensions = (api && api.extensions && api.extensions.list)
+    ? api.extensions.list().then((list) => (Array.isArray(list) ? list.filter((ext) => ext && ext.enabled !== false).length : 0)).catch(() => 0)
+    : Promise.resolve(0);
+  withTimeout(countExtensions, 1500, 0).then(draw);
+}
+
+/** Small visual state while the extension teardown runs. */
+function overlayBusy(tab, busy) {
+  const ov = tab && tab.el && $('.web-error', tab.el);
+  if (!ov) return;
+  ov.style.opacity = busy ? '0.65' : '';
+  ov.style.pointerEvents = busy ? 'none' : '';
 }
 
 /** After a GPU restart every guest lost its surface — rebuild what is on screen. */
@@ -2539,6 +2600,8 @@ function renderSettingsPage(tab) {
         </select></div>
       <div class="card-row"><div><div class="label">${t('sSafeMode')}</div><div class="hint">${t('sSafeModeHint')}</div></div>
         <button class="switch ${settings.safeMode ? 'on' : ''}" id="setSafeMode" aria-label="${t('sSafeMode')}"></button></div>
+      <div class="card-row" id="extWarningRow" hidden><div><div class="label">${t('sExtensionsSec')}</div><div class="hint" id="extWarningHint"></div></div>
+        <button class="btn danger" id="disableAllExt">${t('disableExt')}</button></div>
       <div class="card-row"><div><div class="label">${t('sRenderInfo')}</div><div class="hint" id="renderHint">${t('sRenderHint')}</div></div>
         <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" id="copyReport">${t('copyReport')}</button><button class="btn" id="reportFile">${t('reportFile')}</button><button class="btn primary" id="restartApp">${I.reload} ${t('restartNow')}</button></span></div>
     </div>
@@ -2600,6 +2663,28 @@ function renderSettingsPage(tab) {
     if (!api || !api.app || !api.app.copyDiagnostics) { toast(t('copyFailed')); return; }
     const ok = await api.app.copyDiagnostics().catch(() => false);
     toast(ok ? t('reportCopied') : t('copyFailed'));
+  });
+  const extRow = $('#extWarningRow', tab.el);
+  const extHint = $('#extWarningHint', tab.el);
+  const refreshExtWarning = () => {
+    if (!extRow || !api || !api.extensions || !api.extensions.list) return;
+    api.extensions.list().then((list) => {
+      if (!extRow.isConnected) return;
+      const enabled = Array.isArray(list) ? list.filter((ext) => ext && ext.enabled !== false).length : 0;
+      extRow.hidden = enabled < 4;
+      if (extHint) extHint.textContent = t('extWarning').replace('{n}', String(enabled));
+    }).catch(() => {});
+  };
+  refreshExtWarning();
+  if (api && api.extensions && api.extensions.onChanged) api.extensions.onChanged(refreshExtWarning);
+  const disableAllBtn = $('#disableAllExt', tab.el);
+  if (disableAllBtn) disableAllBtn.addEventListener('click', async () => {
+    if (!api || !api.extensions || !api.extensions.disableAll) { toast(t('copyFailed')); return; }
+    const res = await api.extensions.disableAll().catch(() => null);
+    toast(t('extOffDone'));
+    refreshExtWarning();
+    refreshExtBadge();
+    if (res && res.count) console.info(`ByAzen: turned off ${res.count} extensions`);
   });
   const reportFileBtn = $('#reportFile', tab.el);
   if (reportFileBtn) reportFileBtn.addEventListener('click', async () => {
