@@ -81,6 +81,8 @@ const dom = new JSDOM(html, {
 });
 const { window } = dom;
 window.byazen = bridge;
+// Electron is not here, so there is no <webview> to wait for at boot.
+window.__byazenNoWebviewWait = true;
 window.matchMedia = window.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }));
 window.ResizeObserver = window.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} };
 window.requestAnimationFrame = window.requestAnimationFrame || ((fn) => setTimeout(() => fn(Date.now()), 0));
@@ -210,6 +212,29 @@ await wait(150);
 
 check('copy diagnostics reached the main process', () => {
   if (copies < 1) throw new Error('copyDiagnostics was never called');
+});
+
+/* ---------------------------------------------- the white-page root cause */
+// A tab opened before Electron defines <webview> used to stay an <iframe> for
+// the whole session, which cannot show Steam/YouTube at all. It must upgrade
+// itself as soon as the element appears.
+check('a site tab starts as a frame when <webview> is missing', () => {
+  window.navigateInput('https://example.com/');
+  const frame = window.document.querySelector('.web-frame');
+  if (!frame) throw new Error('no frame fallback for a site tab');
+});
+
+check('the same tab upgrades to <webview> once Electron defines it', async () => {
+  window.customElements.define('webview', class extends window.HTMLElement {
+    loadURL() {}
+    reload() {}
+    getContentsId() { return 1; }
+    getWebContentsId() { return 1; }
+  });
+  await wait(400); // the probe polls every 40 ms
+  const wv = window.document.querySelector('webview.webview');
+  if (!wv) throw new Error('the frame was not replaced by a webview');
+  if (window.document.querySelector('.web-frame')) throw new Error('the old frame is still in the DOM');
 });
 
 const failed = checks.filter((line) => line.startsWith('FAIL'));
