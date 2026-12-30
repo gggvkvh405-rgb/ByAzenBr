@@ -300,6 +300,7 @@ function diagnosticsReport() {
     `platform: ${process.platform} ${process.arch} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`,
     `renderMode: ${renderMode} · software rendering: ${softwareRendering} · safe mode: ${safeMode} · GPU crashes: ${gpuCrashes}`,
     `pages: ${guestUnsandboxed() ? 'no Chromium sandbox' : 'sandboxed'} · guest background throttling: off`,
+    `user agent: ${chromeAgent || '(default)'}${googleAgent ? ` · google sign-in: ${googleAgent}` : ''}`,
     `tab engine: ${uiHealth.engine} · UI ${uiHealth.fps} fps · document ${uiHealth.visibility} · window ${uiHealth.windowVisible ? 'visible' : 'hidden'}${uiHealth.at ? ` (reported ${uiHealth.at})` : ' (renderer never reported)'}`,
     `webview probe: ${uiHealth.probe || 'not reported'}, webviewTag requested: true`,
     `page surface size: ${uiHealth.surface || 'no webview on screen'}`,
@@ -575,15 +576,49 @@ function applyNetworkSettings() {
   }
 }
 
+/*
+ * Two identities, deliberately:
+ *
+ *  - everywhere: a clean Chromium UA (no Electron/ByAzen token) — sites such as
+ *    Cloudflare-protected ones behave better when the UA looks like plain Chrome;
+ *  - on Google's sign-in hosts: Electron's own UA (minus our product token).
+ *
+ * Google's risk check rejects a UA that is byte-shaped like stock Chrome while
+ * the client hints / window.chrome still say Chromium — "Не удалось войти в
+ * аккаунт: возможно, этот браузер или приложение небезопасны". Independent
+ * measurements across Electron browsers in late 2026 all point the same way:
+ * the Chrome-shaped UA is rejected, an honest Chromium/Electron UA passes.
+ */
+const GOOGLE_AUTH_HOST = /^(accounts\.google\.com|accounts\.youtube\.com)$/i;
+const isGoogleAuthUrl = (url) => {
+  try { return GOOGLE_AUTH_HOST.test(new URL(String(url)).hostname); } catch { return false; }
+};
+let nativeAgent = '';       // Electron's own UA, untouched
+let googleAgent = '';       // the same, minus our product token
+let chromeAgent = '';       // plain Chrome-shaped UA for everything else
+
 function setupSession() {
   const defaultSession = session.defaultSession;
 
   // Present as a normal Chromium browser: some sites refuse the Electron token.
-  const agent = defaultSession
-    .getUserAgent()
+  nativeAgent = defaultSession.getUserAgent();
+  googleAgent = nativeAgent.replace(/\sByAzen\/[\d.]+/i, '').trim();
+  chromeAgent = nativeAgent
     .replace(/\sElectron\/[\d.]+/i, '')
-    .replace(/\sByAzen\/[\d.]+/i, '');
+    .replace(/\sByAzen\/[\d.]+/i, '')
+    .trim();
+  const agent = chromeAgent;
   defaultSession.setUserAgent(agent);
+
+  // The request header has to agree with navigator.userAgent, and it has to be
+  // right for subresources of a Google page too.
+  try {
+    defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
+      const headers = details.requestHeaders || {};
+      if (googleAgent && isGoogleAuthUrl(details.url)) headers['User-Agent'] = googleAgent;
+      callback({ requestHeaders: headers });
+    });
+  } catch { /* session without webRequest: the per-contents switch still works */ }
 
   defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
     const allowed = new Set([
@@ -697,6 +732,22 @@ function createWindow(options = {}) {
 
   win.webContents.on('did-attach-webview', (_event, guest) => {
     guestContents.add(guest);
+    // navigator.userAgent must follow the host we are on: Electron's honest UA on
+    // Google's sign-in pages, plain Chrome everywhere else.
+    const applyIdentity = (url) => {
+      if (!googleAgent || !chromeAgent) return;
+      const wanted = isGoogleAuthUrl(url) ? googleAgent : chromeAgent;
+      try { if (guest.getUserAgent() !== wanted) guest.setUserAgent(wanted); } catch { /* gone */ }
+    };
+    guest.on('did-start-navigation', (...args) => {
+      const first = args[0];
+      const isDetails = first && typeof first === 'object' && typeof first.url === 'string';
+      const url = isDetails ? first.url : args[1];
+      const isMainFrame = isDetails ? first.isMainFrame !== false : args[3] !== false;
+      if (isMainFrame && typeof url === 'string') applyIdentity(url);
+    });
+    guest.on('did-navigate', (_e, url) => applyIdentity(url));
+    applyIdentity(guest.getURL() || '');
     // A throttled guest never paints. Keep every page awake while it is loaded.
     try { guest.setBackgroundThrottling(false); } catch { /* older Electron */ }
     guest.once('destroyed', () => guestContents.delete(guest));

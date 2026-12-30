@@ -296,6 +296,24 @@ check('a guest that kept the default viewport is repaired once', async () => {
   if (wv.reloads !== 1) throw new Error(`second check reloaded again (${wv.reloads})`);
 });
 
+/* ------------------------------------------- Google sign-in rejection card */
+check('the Google rejection page is recognised, and only it', () => {
+  const yes = [
+    'https://accounts.google.com/v3/signin/rejected?rrk=1',
+    'https://accounts.google.com/signin/rejected',
+    'https://accounts.youtube.com/v3/signin/rejected',
+  ];
+  for (const url of yes) if (!window.isGoogleSignInRejection(url)) throw new Error(`missed ${url}`);
+  const no = [
+    'https://accounts.google.com/v3/signin/identifier',
+    'https://accounts.google.com/',
+    'https://evil.test/v3/signin/rejected',
+    'https://accounts.google.com.evil.test/v3/signin/rejected',
+    'not a url',
+  ];
+  for (const url of no) if (window.isGoogleSignInRejection(url)) throw new Error(`wrongly matched ${url}`);
+});
+
 const failed = checks.filter((line) => line.startsWith('FAIL'));
 console.log(checks.join('\n'));
 if (errors.length) {

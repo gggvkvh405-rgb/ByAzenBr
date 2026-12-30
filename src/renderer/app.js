@@ -125,6 +125,9 @@ const STR = {
     sPageSandboxBtnOn: 'Turn the page sandbox back on',
     sSurfaces: 'page surface', sUiFps: 'UI fps', sPageSandboxState: 'page sandbox',
     noWebviewEngine: 'The built-in page surface (webview) is unavailable, so ByAzen fell back to frames: sites that forbid embedding — Steam, YouTube, Google — will stay blank. Copy the diagnostics report and send it.',
+    googleBlockedTitle: 'Google refused to sign in here',
+    googleBlockedHint: 'Google\'s security check does not always accept embedded browser windows — that is Google\'s decision, not a broken page. Signing in from your usual browser usually works; you can also retry here, because ByAzen now presents Chromium\'s real identity on Google sign-in pages.',
+    googleBlockedOpen: 'Sign in in my browser',
     frameFallback: 'Fallback mode: sites that forbid embedding (Steam, YouTube, Google) cannot be shown here.',
     openInBrowser: 'Open in browser',
     sSafeMode: 'Safe mode', sSafeModeHint: 'Starts ByAzen without extensions and userscripts — use it when every page is blank and graphics changes did not help. Settings are kept; turn it off to bring them back.',
@@ -190,6 +193,9 @@ const STR = {
     sPageSandboxBtnOn: 'Включить песочницу страниц обратно',
     sSurfaces: 'поверхность страниц', sUiFps: 'кадров/с интерфейса', sPageSandboxState: 'песочница страниц',
     noWebviewEngine: 'Встроенная поверхность страниц (webview) недоступна, ByAzen перешёл на фреймы: сайты, запрещающие встраивание — Steam, YouTube, Google — останутся белыми. Скопируйте отчёт диагностики и пришлите его.',
+    googleBlockedTitle: 'Google отказал во входе в этом окне',
+    googleBlockedHint: 'Проверка безопасности Google иногда не принимает встроенные окна браузера — это решение Google, а не сломанная страница. Вход из обычного браузера обычно срабатывает; можно попробовать и здесь — на страницах входа Google ByAzen представляется честным Chromium.',
+    googleBlockedOpen: 'Войти в моём браузере',
     frameFallback: 'Резервный режим: сайты, запрещающие встраивание (Steam, YouTube, Google), здесь не откроются.',
     openInBrowser: 'Открыть в браузере',
     sSafeMode: 'Безопасный режим', sSafeModeHint: 'Запускает ByAzen без расширений и юзерскриптов — для случая, когда все страницы пустые и смена режима графики не помогла. Настройки сохраняются, выключите тумблер, чтобы вернуть всё обратно.',
@@ -255,6 +261,9 @@ const STR = {
     sPageSandboxBtnOn: 'Seiten-Sandbox wieder einschalten',
     sSurfaces: 'Seitenfläche', sUiFps: 'UI-fps', sPageSandboxState: 'Seiten-Sandbox',
     noWebviewEngine: 'Die eingebaute Seitenfläche (webview) ist nicht verfügbar, ByAzen nutzt Frames: Seiten, die Einbetten verbieten — Steam, YouTube, Google — bleiben leer. Diagnosebericht kopieren und senden.',
+    googleBlockedTitle: 'Google verweigert die Anmeldung in diesem Fenster',
+    googleBlockedHint: 'Googles Sicherheitsprüfung akzeptiert eingebettete Browserfenster nicht immer — das ist Googles Entscheidung, keine kaputte Seite. Die Anmeldung im normalen Browser funktioniert meist; ein erneuter Versuch hier ist auch möglich, da ByAzen auf Googles Anmeldeseiten die echte Chromium-Identität zeigt.',
+    googleBlockedOpen: 'In meinem Browser anmelden',
     frameFallback: 'Ersatzmodus: Seiten, die Einbetten verbieten (Steam, YouTube, Google), können hier nicht angezeigt werden.',
     openInBrowser: 'Im Browser öffnen',
     sSafeMode: 'Abgesicherter Modus', sSafeModeHint: 'Startet ByAzen ohne Erweiterungen und Userscripts — für den Fall, dass alle Seiten leer bleiben. Die Einstellungen bleiben erhalten.',
@@ -637,6 +646,48 @@ function loadFrame(tab) {
     }
   } catch {}
 }
+/*
+ * Google's sign-in risk check can still refuse the client; when it does, the page
+ * is a dead end ("Не удалось войти в аккаунт. Возможно, этот браузер или
+ * приложение небезопасны"). Say what happened and give a way forward instead of
+ * leaving the user staring at an error page they cannot influence.
+ */
+function isGoogleSignInRejection(url) {
+  try {
+    const u = new URL(String(url || ''));
+    const host = u.hostname.toLowerCase();
+    // accounts.youtube.com is Google's sign-in host for YouTube too.
+    if (!/(^|\.)google\.com$/.test(host) && host !== 'accounts.youtube.com') return false;
+    return /\/signin\/rejected/i.test(u.pathname);
+  } catch { return false; }
+}
+
+function showGoogleBlockCard(tab) {
+  if (!tab || !tab.el) return;
+  let ov = $('.web-error', tab.el);
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'web-error';
+    tab.el.appendChild(ov);
+  }
+  ov.innerHTML = `<div class="web-error-box">${I.globe}
+    <h2>${esc(t('googleBlockedTitle'))}</h2>
+    <p class="web-error-desc">${esc(t('googleBlockedHint'))}</p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <button class="btn primary" data-gb="browser">${I.external} ${esc(t('googleBlockedOpen'))}</button>
+      <button class="btn" data-gb="retry">${I.reload} ${esc(t('reload'))}</button>
+    </div></div>`;
+  ov.hidden = false;
+  const b = $('[data-gb="browser"]', ov);
+  if (b) b.addEventListener('click', () => {
+    const target = 'https://accounts.google.com/';
+    if (api && api.shell && api.shell.openExternal) api.shell.openExternal(target);
+    else window.open(target, '_blank', 'noopener');
+  });
+  const r = $('[data-gb="retry"]', ov);
+  if (r) r.addEventListener('click', () => { hideWebError(tab); wvNavigate(tab, tab.url); });
+}
+
 function showWebError(tab, desc) {
   if (!tab || !tab.el) return;
   let ov = $('.web-error', tab.el);
@@ -1425,6 +1476,7 @@ function createWebviewElement(tab) {
     hideWebError(tab);
     scheduleWebviewSize(tab);
     watchBlankPage(tab);
+    if (isGoogleSignInRejection(tab.url)) showGoogleBlockCard(tab);
     setTimeout(() => verifyGuestViewport(tab), 1200); // the page has laid out by now
   });
   wv.addEventListener('did-stop-loading', () => { scheduleWebviewSize(tab); });

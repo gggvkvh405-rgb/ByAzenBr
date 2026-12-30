@@ -39,8 +39,9 @@ if (!isChild) {
 const state = { handlers: new Map(), switches: [], disabled: false, softwareRendering: false, windows: [] };
 
 const fakeSession = {
-  setUserAgent() {},
-  getUserAgent: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36 Electron/45.0.0',
+  // Mirrors Electron's own default: app token + Electron token + Chrome.
+  setUserAgent(ua) { state.sessionUserAgent = ua; },
+  getUserAgent: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ByAzen/2.4.12 Chrome/156.0.8078.159 Electron/45.8.2 Safari/537.36',
   setPermissionRequestHandler() {},
   setSpellCheckerLanguages() {},
   on() {},
@@ -249,6 +250,21 @@ if (renderArg === 'software') {
     if (switchNames.includes('disable-gpu-compositing')) throw new Error('unexpected GPU switch');
   });
 }
+
+check('google sign-in gets an honest Chromium user agent', () => {
+  const chrome = String(state.sessionUserAgent || '');
+  if (!chrome) throw new Error('session user agent was never set');
+  if (/Electron\/|ByAzen\//i.test(chrome)) throw new Error(`chrome identity still advertises the app: ${chrome}`);
+  if (!/Chrome\/\d+/.test(chrome)) throw new Error(`not Chrome shaped: ${chrome}`);
+  const diagnostics = state.handlers.get('app:diagnostics');
+  if (typeof diagnostics !== 'function') throw new Error('no diagnostics handler');
+  const report = String(diagnostics({}) || '');
+  const line = report.split('\n').find((l) => l.startsWith('user agent:')) || '';
+  const google = (line.split('google sign-in:')[1] || '').trim();
+  if (!google) throw new Error(`no google identity in the report: ${line || '(no line)'}`);
+  if (!/Electron\//.test(google)) throw new Error(`google identity is not Electron's own: ${google}`);
+  if (/ByAzen\//.test(google)) throw new Error(`google identity still carries the app token: ${google}`);
+});
 
 check('the browser window is never background-throttled', () => {
   for (const name of ['disable-backgrounding-occluded-windows', 'disable-renderer-backgrounding', 'disable-background-timer-throttling']) {
