@@ -13,6 +13,7 @@ const {
   session,
   shell,
   net,
+  webContents,
 } = require('electron');
 const Store = require('./store');
 const { webSearch, webImages } = require('./search');
@@ -28,6 +29,40 @@ app.setName('ByAzen');
 // Do not leak the local IP via WebRTC (works even behind a VPN).
 app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
+
+/* ------------------------------------------------------ rendering wellbeing */
+/*
+ * "Black / empty page" bugs in an Electron browser almost always come from the
+ * compositor, not from the site: the GPU process died, Chromium thinks the
+ * window is occluded, or the graphics driver cannot rasterise the guest view.
+ * The site is loaded (its title and favicon arrive), the pixels never do, and
+ * no amount of reloading helps. The three guards below cover that ground.
+ */
+
+/** Settings must be known before the GPU process starts, so read the state file early. */
+function readBootSettings() {
+  try {
+    const file = path.join(app.getPath('userData'), 'byazen-state.json');
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const settings = parsed && parsed.state && parsed.state.settings;
+    return settings && typeof settings === 'object' ? settings : {};
+  } catch {
+    return {};
+  }
+}
+const bootSettings = readBootSettings();
+
+// Chromium's native window occlusion tracking on Windows frequently decides a
+// visible window is hidden, stops compositing and leaves every <webview> black
+// until the process is restarted. The documented workaround is to disable it.
+if (process.platform === 'win32') {
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+}
+
+// Software rendering, chosen in Settings → Rendering or forced with --disable-gpu.
+// This is the cure for broken GPU drivers and hybrid-graphics laptops.
+const softwareRendering = bootSettings.hardwareAcceleration === false || process.argv.includes('--disable-gpu');
+if (softwareRendering) app.disableHardwareAcceleration();
 
 let store = null;
 const downloads = new Map();
@@ -45,6 +80,72 @@ function broadcast(channel, payload) {
     if (!win.isDestroyed()) win.webContents.send(channel, payload);
   }
 }
+
+/* --------------------------------------------------------- graphics health */
+
+/** Merge a patch into the persisted settings (used before a restart). */
+function patchSettings(patch) {
+  if (!store) return;
+  const state = store.state && typeof store.state === 'object' ? store.state : {};
+  state.settings = Object.assign({}, state.settings || {}, patch);
+  store.setState(state);
+  store.persistNow();
+}
+
+/**
+ * Relaunch ByAzen, optionally switching the renderer mode first.
+ * `mode` is 'software' (no GPU), 'hardware' (default) or undefined (plain restart).
+ */
+function relaunchApp(mode) {
+  if (mode === 'software') patchSettings({ hardwareAcceleration: false });
+  else if (mode === 'hardware') patchSettings({ hardwareAcceleration: true });
+  const extraArgs = mode === 'software' ? ['--disable-gpu'] : [];
+  try {
+    if (store) store.persistNow();
+  } catch { /* state is already on disk in the common case */ }
+  app.relaunch({ args: process.argv.slice(1).concat(extraArgs) });
+  app.exit(0);
+}
+
+let gpuCrashes = 0;
+let gpuCrashStreakStart = 0;
+let gpuFallbackOffered = false;
+
+/** GPU process died: guests lost their surface — repair them, then offer a safe mode. */
+function noteGpuCrash() {
+  const now = Date.now();
+  if (!gpuCrashStreakStart || now - gpuCrashStreakStart > 120000) {
+    gpuCrashStreakStart = now;
+    gpuCrashes = 0;
+  }
+  gpuCrashes += 1;
+  broadcast('render:recover', { reason: 'gpu', crashes: gpuCrashes });
+  if (gpuCrashes >= 2 && !gpuFallbackOffered && !softwareRendering) {
+    gpuFallbackOffered = true;
+    offerSoftwareRendering();
+  }
+}
+
+async function offerSoftwareRendering() {
+  const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+  try {
+    const { response } = await dialog.showMessageBox(win || undefined, {
+      type: 'warning',
+      buttons: [tr('gpuSafeRestart'), tr('gpuLater')],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+      message: tr('gpuTroubleTitle'),
+      detail: tr('gpuTroubleBody'),
+    });
+    if (response === 0) relaunchApp('software');
+  } catch { /* a missing dialog must never break browsing */ }
+}
+
+app.on('child-process-gone', (_event, details) => {
+  if (!details || details.type !== 'GPU') return;
+  noteGpuCrash();
+});
 
 let downloadBroadcastTimer = null;
 function emitDownloads(immediate = false) {
@@ -353,6 +454,16 @@ function createWindow(options = {}) {
     if (isDev) win.webContents.openDevTools({ mode: 'detach' });
   });
 
+  // Faulty drivers occasionally never report a first paint, and "show: false"
+  // then leaves the user staring at a white rectangle. Show the window anyway.
+  const showFallback = setTimeout(() => {
+    if (!win.isDestroyed() && !win.isVisible()) win.show();
+  }, 3500);
+  win.on('closed', () => clearTimeout(showFallback));
+  win.webContents.once('did-finish-load', () => {
+    if (!win.isDestroyed() && !win.isVisible()) win.show();
+  });
+
   win.on('maximize', () => sendToWindow(win, 'win:state', { maximized: true }));
   win.on('unmaximize', () => sendToWindow(win, 'win:state', { maximized: false }));
   win.on('enter-full-screen', () => sendToWindow(win, 'win:state', { maximized: true }));
@@ -437,6 +548,24 @@ function attachContentHooks(contents) {
   // Only pages inside webviews need the main process to translate shortcuts;
   // the ByAzen UI handles its own keyboard events in the renderer.
   if (contents.getType() !== 'webview') return;
+
+  // A crashed guest renderer looks exactly like a black page, and reloading it
+  // from the tab strip does nothing — Electron has to reload the contents.
+  let crashRecord = { url: '', count: 0 };
+  contents.on('render-process-gone', (_event, details) => {
+    if (contents.isDestroyed()) return;
+    const reason = (details && details.reason) || 'crashed';
+    if (reason === 'clean-exit') return;
+    let url = '';
+    try { url = contents.getURL(); } catch { /* gone already */ }
+    crashRecord = crashRecord.url === url ? { url, count: crashRecord.count + 1 } : { url, count: 1 };
+    const host = contents.hostWebContents;
+    const owner = host ? BrowserWindow.fromWebContents(host) : BrowserWindow.getFocusedWindow();
+    if (owner) sendToWindow(owner, 'ui:toast', tr('rendererCrashed'));
+    if (crashRecord.count <= 2) {
+      setTimeout(() => { if (!contents.isDestroyed()) contents.reload(); }, 400);
+    }
+  });
 
   contents.on('dom-ready', () => {
     try {
@@ -547,7 +676,9 @@ function attachContentHooks(contents) {
 
   contents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
-    if (input.key === 'F12' && isDev) {
+    // F12 / Ctrl+Shift+I always opens the page inspector: when a site draws
+    // nothing, the console is the only way to tell why.
+    if (input.key === 'F12' || ((input.control || input.meta) && input.shift && String(input.key).toLowerCase() === 'i')) {
       contents.toggleDevTools();
       event.preventDefault();
       return;
@@ -592,6 +723,11 @@ const MENU_TEXT = {
     copiedImageOk: 'Image copied to clipboard',
     copiedImageFail: 'Could not copy image',
     downloadStarted: 'Download started',
+    gpuTroubleTitle: 'Graphics trouble',
+    gpuTroubleBody: 'The graphics process restarted more than once, which is what makes pages stay black or empty. Restarting ByAzen without hardware acceleration usually fixes it — you can switch it back on in Settings → Rendering.',
+    gpuSafeRestart: 'Restart without acceleration',
+    gpuLater: 'Later',
+    rendererCrashed: 'This page crashed — reloading it',
   },
   ru: {
     openLink: 'Открыть ссылку в новой вкладке',
@@ -613,6 +749,11 @@ const MENU_TEXT = {
     copiedImageOk: 'Изображение скопировано в буфер обмена',
     copiedImageFail: 'Не удалось скопировать изображение',
     downloadStarted: 'Загрузка началась',
+    gpuTroubleTitle: 'Проблема с графикой',
+    gpuTroubleBody: 'Графический процесс перезапустился несколько раз — из-за этого страницы остаются чёрными или пустыми. Обычно помогает перезапуск ByAzen без аппаратного ускорения; вернуть его можно в Настройках → Рендеринг.',
+    gpuSafeRestart: 'Перезапустить без ускорения',
+    gpuLater: 'Позже',
+    rendererCrashed: 'Страница упала — перезагружаю',
   },
   de: {
     openLink: 'Link in neuem Tab öffnen',
@@ -634,6 +775,11 @@ const MENU_TEXT = {
     copiedImageOk: 'Bild in die Zwischenablage kopiert',
     copiedImageFail: 'Bild konnte nicht kopiert werden',
     downloadStarted: 'Download gestartet',
+    gpuTroubleTitle: 'Grafikproblem',
+    gpuTroubleBody: 'Der Grafikprozess wurde mehrfach neu gestartet — deshalb bleiben Seiten schwarz oder leer. Ein Neustart von ByAzen ohne Hardwarebeschleunigung hilft meist; einschalten kannst du sie unter Einstellungen → Rendering.',
+    gpuSafeRestart: 'Ohne Beschleunigung neu starten',
+    gpuLater: 'Später',
+    rendererCrashed: 'Seite abgestürzt — wird neu geladen',
   },
 };
 
@@ -757,6 +903,52 @@ function isGuestSender(event) {
   catch { return false; }
 }
 
+/**
+ * Is the guest actually drawing anything?
+ *
+ * A page can finish loading, keep its full DOM and still composite to a single
+ * colour — dead GPU process, driver that cannot rasterise the guest surface,
+ * killed renderer. Sampling the captured frame answers that directly, which no
+ * DOM inspection can.
+ */
+async function paintLooksBlank(contentsId) {
+  const target = webContents.fromId(Number(contentsId));
+  if (!target || target.isDestroyed()) return null;
+  const host = target.hostWebContents;
+  const win = host ? BrowserWindow.fromWebContents(host) : null;
+  if (win && (!win.isVisible() || win.isMinimized())) return null; // offscreen frames are black by definition
+  const image = await target.capturePage();
+  if (!image || image.isEmpty()) return null;
+  const { width, height } = image.getSize();
+  if (!width || !height) return null;
+  const bitmap = image.toBitmap();
+  if (!bitmap || !bitmap.length) return null;
+  // Sample a grid (at most ~60k pixels) and measure how much of the surface is
+  // one single luminance. Real pages — even very dark ones — always differ.
+  const step = Math.max(1, Math.ceil(Math.sqrt((width * height) / 60000)));
+  const buckets = new Uint32Array(256);
+  let samples = 0;
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      const index = (y * width + x) * 4;
+      const luma = (bitmap[index] * 29 + bitmap[index + 1] * 150 + bitmap[index + 2] * 77) >> 8;
+      buckets[luma] += 1;
+      samples += 1;
+    }
+  }
+  if (!samples) return null;
+  let top = 0;
+  for (const count of buckets) top = Math.max(top, count);
+  const dominant = top / samples;
+  return {
+    // Nothing but one colour: the page never painted.
+    blank: dominant > 0.998,
+    // Almost one colour: something painted, but it may be a dead surface.
+    suspicious: dominant > 0.85,
+    dominant: Number(dominant.toFixed(4)),
+  };
+}
+
 function registerIpc() {
   ipcMain.handle('state:read', (event) => (isGuestSender(event) ? null : store.state));
 
@@ -865,6 +1057,30 @@ function registerIpc() {
     electron: process.versions.electron,
     chrome: process.versions.chrome,
   }));
+
+  ipcMain.handle('app:relaunch', (_event, mode) => {
+    relaunchApp(mode === 'software' ? 'software' : mode === 'hardware' ? 'hardware' : undefined);
+    return true;
+  });
+
+  ipcMain.handle('page:paint-check', async (_event, contentsId) => {
+    try {
+      return await paintLooksBlank(contentsId);
+    } catch {
+      return null;
+    }
+  });
+
+  ipcMain.handle('app:render-info', () => {
+    let gpu = {};
+    try { gpu = app.getGPUFeatureStatus() || {}; } catch { /* not ready yet */ }
+    return {
+      softwareRendering,
+      hardwareAcceleration: !softwareRendering,
+      chrome: process.versions.chrome,
+      gpu,
+    };
+  });
 
   ipcMain.handle('app:quit', () => {
     app.quit();
