@@ -17,6 +17,7 @@ const {
 } = require('electron');
 const Store = require('./store');
 const { webSearch, webImages } = require('./search');
+const AI = require('./ai');
 
 const APP_ID = 'app.byazen.browser';
 const RENDERER = path.join(__dirname, '..', 'renderer', 'index.html');
@@ -179,7 +180,7 @@ function nextRenderMode(mode) {
 /* --------------------------------------------------- renderer self-reporting */
 // The UI measures its own frame rate and visibility; a stuck 1 fps window is
 // the difference between "the site is broken" and "the browser is asleep".
-const uiHealth = { fps: 0, visibility: 'unknown', engine: 'unknown', probe: '', surface: '', at: '', windowVisible: true };
+const uiHealth = { fps: 0, visibility: 'unknown', engine: 'unknown', probe: '', surface: '', ai: '', at: '', windowVisible: true };
 let lastThrottleIssue = 0;
 
 // Guests we attached by hand, so the throttling cure above can reach them.
@@ -304,6 +305,7 @@ function diagnosticsReport() {
     `tab engine: ${uiHealth.engine} · UI ${uiHealth.fps} fps · document ${uiHealth.visibility} · window ${uiHealth.windowVisible ? 'visible' : 'hidden'}${uiHealth.at ? ` (reported ${uiHealth.at})` : ' (renderer never reported)'}`,
     `webview probe: ${uiHealth.probe || 'not reported'}, webviewTag requested: true`,
     `page surface size: ${uiHealth.surface || 'no webview on screen'}`,
+    `assistant: ${uiHealth.ai || 'not configured'}`,
     `gpu features: ${Object.entries(gpu).map(([key, value]) => `${key}=${value}`).join(', ') || 'n/a'}`,
     `extensions (${extensions.length}, enabled ${enabledExtensionCount()}): ${extensions.join(', ') || 'none'}`,
     `processes: ${(app.getAppMetrics() || [])
@@ -620,6 +622,13 @@ function setupSession() {
     });
   } catch { /* session without webRequest: the per-contents switch still works */ }
 
+  // getUserMedia asks the check handler first; without this Chromium refuses the
+  // microphone before the request handler above ever runs.
+  if (typeof defaultSession.setPermissionCheckHandler === 'function') {
+    defaultSession.setPermissionCheckHandler((_webContents, permission) => {
+      return permission === 'media' || permission === 'clipboard-sanitized-write' || permission === 'fullscreen';
+    });
+  }
   defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
     const allowed = new Set([
       'fullscreen',
@@ -776,6 +785,7 @@ const SHORTCUTS = [
   { key: 'ArrowRight', alt: true, action: 'nav:forward' },
   { key: 'F5', action: 'nav:reload' },
   { key: 'b', mod: true, shift: true, action: 'bookmarks-bar:toggle' },
+  { key: 'a', mod: true, shift: true, action: 'assistant:toggle' },
   ...Array.from({ length: 9 }, (_unused, index) => ({
     key: String(index + 1),
     mod: true,
@@ -1448,6 +1458,7 @@ function registerIpc() {
     uiHealth.engine = String(payload.engine || 'unknown');
     uiHealth.probe = String(payload.webviewProbe || '');
     uiHealth.surface = String(payload.surface || '');
+    if (payload.ai) uiHealth.ai = String(payload.ai);
     uiHealth.windowVisible = payload.windowVisible !== false;
     uiHealth.at = new Date().toISOString().slice(11, 19);
     const mainWin = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
@@ -1503,6 +1514,54 @@ function registerIpc() {
       return null;
     }
   });
+
+  /* ------------------------------------------------------------------ AI */
+  // Everything the assistant needs goes through the main process: fetch() there
+  // is not subject to page CORS, and the model server stays reachable even when
+  // the current page is a strict-CSP site.
+  const aiBase = (value) => {
+    const base = AI.normaliseBase(value);
+    if (!base || !/^https?:\/\//i.test(base)) return '';
+    return base;
+  };
+
+  ipcMain.handle('ai:detect', async (_event, payload) => {
+    const base = aiBase(payload && payload.base);
+    const result = await AI.detectEndpoints(base);
+    return { ...result, local: result.best ? AI.isLocalUrl(result.best.base) : true };
+  });
+
+  ipcMain.handle('ai:models', async (_event, payload) => {
+    const base = aiBase(payload && payload.base);
+    if (!base) return { ok: false, error: 'no endpoint configured', models: [] };
+    return AI.listModels(base);
+  });
+
+  ipcMain.handle('ai:chat', async (_event, payload = {}) => {
+    const base = aiBase(payload.base);
+    if (!base) return { ok: false, error: 'no endpoint configured' };
+    const messages = Array.isArray(payload.messages) ? payload.messages.slice(-40) : [];
+    const tools = Array.isArray(payload.tools) && payload.tools.length ? payload.tools : undefined;
+    const result = await AI.chat({ base, model: payload.model, messages, tools, temperature: payload.temperature });
+    if (!result.ok) recordIssue('ai', `chat failed: ${result.error}`);
+    return { ...result, local: AI.isLocalUrl(base) };
+  });
+
+  ipcMain.handle('ai:transcribe', async (_event, payload = {}) => {
+    const endpoint = String(payload.endpoint || '').trim();
+    if (!/^https?:\/\//i.test(endpoint)) return { ok: false, error: 'no speech-to-text endpoint configured' };
+    const result = await AI.transcribe({
+      endpoint,
+      model: payload.model,
+      audioBase64: payload.audio,
+      mime: payload.mime || 'audio/wav',
+      language: payload.language || '',
+    });
+    if (!result.ok) recordIssue('ai', `speech-to-text failed: ${result.error}`);
+    return result;
+  });
+
+  ipcMain.handle('ai:endpoints', () => ({ chat: AI.KNOWN_ENDPOINTS, stt: AI.KNOWN_STT }));
 
   ipcMain.handle('app:render-info', () => {
     let gpu = {};

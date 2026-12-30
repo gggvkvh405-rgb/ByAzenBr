@@ -1,7 +1,7 @@
 {
   "name": "byazen",
   "productName": "ByAzen",
-  "version": "2.4.12",
+  "version": "2.5.0",
   "description": "ByAzen \u2014 a dark, minimal web browser. Browse beyond.",
   "license": "MIT",
   "author": {
@@ -15,7 +15,8 @@
     "dev": "electron . --dev",
     "icons": "python3 tools/make_icons.py",
     "preview": "node tools/preview.mjs",
-    "smoke": "node tools/smoke-main.mjs",
+    "smoke": "node tools/smoke-main.mjs && node tools/smoke-ai.mjs",
+    "smoke:ai": "node tools/smoke-ai.mjs",
     "smoke:ui": "node tools/smoke-renderer.mjs",
     "pack": "electron-builder --dir",
     "dist": "electron-builder",

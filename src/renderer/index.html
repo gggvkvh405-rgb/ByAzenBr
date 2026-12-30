@@ -89,6 +89,7 @@
             <button class="side-btn" id="sideDownloads" title="Downloads (Ctrl+J)" aria-label="Downloads">
               <span class="side-badge" id="dlBadge" hidden></span>
             </button>
+            <button class="side-btn" id="sideAssistant" title="AI assistant — Ctrl+Shift+A" aria-label="AI assistant"></button>
           </nav>
           <div class="side-spacer"></div>
           <button class="side-btn" id="sideFocus" title="Focus mode" aria-label="Focus mode"></button>
@@ -108,6 +109,22 @@
             <button class="icon-btn" id="findClose" title="Close (Esc)" aria-label="Close find"></button>
           </div>
         </main>
+        <aside class="ai-panel" id="aiPanel" hidden aria-label="AI assistant">
+          <header class="ai-head">
+            <span class="ai-title" id="aiTitle">Assistant</span>
+            <span class="ai-status" id="aiStatus">—</span>
+            <button class="icon-btn" id="aiNewChat" title="New chat" aria-label="New chat"></button>
+            <button class="icon-btn" id="aiClose" title="Close" aria-label="Close"></button>
+          </header>
+          <div class="ai-log" id="aiLog" role="log" aria-live="polite"></div>
+          <div class="ai-actions" id="aiActions" hidden></div>
+          <form class="ai-composer" id="aiForm">
+            <button class="ai-mic" id="aiMic" type="button" title="Speak (hold or click)" aria-label="Speak"></button>
+            <textarea class="ai-input" id="aiInput" rows="1" placeholder="Ask, or tell it what to do…" spellcheck="false"></textarea>
+            <button class="ai-send" id="aiSend" type="submit" title="Send (Enter)" aria-label="Send"></button>
+          </form>
+          <div class="ai-hint" id="aiHint"></div>
+        </aside>
       </div>
 
       <div class="suggest" id="suggest" hidden role="listbox"></div>
