@@ -116,7 +116,13 @@ async function copyImageToClipboard(url) {
       try { image = nativeImage.createFromPath(tmp); } finally { try { fs.unlinkSync(tmp); } catch {} }
     }
     if (!image || image.isEmpty()) return fail('Could not decode this image');
-    clipboard.writeImage(image);
+    if (typeof clipboard.writeImage === 'function') {
+      clipboard.writeImage(image);
+    } else if (typeof clipboard.write === 'function') {
+      clipboard.write({ image }); // newer Electron: generic write API
+    } else {
+      return fail('Clipboard image write is not supported by this Electron build');
+    }
     return { ok: true };
   } catch (err) {
     return fail(err && err.message ? err.message : err);

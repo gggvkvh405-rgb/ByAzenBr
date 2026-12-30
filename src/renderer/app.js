@@ -515,11 +515,39 @@ function hideWebError(tab) {
   const ov = tab && tab.el && $('.web-error', tab.el);
   if (ov) ov.hidden = true;
 }
+function syncWebviewSize(tab) {
+  const wv = tab && tab.wv;
+  const stage = $('#stage');
+  if (!wv || !stage) return;
+  const w = stage.clientWidth;
+  const h = stage.clientHeight;
+  if (w > 0 && h > 0) { wv.style.width = `${w}px`; wv.style.height = `${h}px`; }
+}
+function startWebview(tab) {
+  if (!tab || tab.kind !== 'web' || !tab.wv || tab._wvStarted) return;
+  tab._wvStarted = true;
+  requestAnimationFrame(() => {
+    if (!tab.wv || !tab.el || !tab.el.isConnected || !tab.el.classList.contains('active')) { tab._wvStarted = false; return; } // switched away before paint: start on activation instead
+    syncWebviewSize(tab);
+    try { if (tab.wv.loadURL) tab.wv.loadURL(tab.url); else tab.wv.setAttribute('src', tab.url); }
+    catch { try { tab.wv.setAttribute('src', tab.url); } catch {} }
+  });
+}
+function syncActiveWebviewSize() {
+  const t = tabs.find((x) => x.id === activeId);
+  if (t && t.wv) syncWebviewSize(t);
+}
+window.addEventListener('resize', syncActiveWebviewSize);
+if ('ResizeObserver' in window) {
+  const stageEl = $('#stage');
+  if (stageEl) new ResizeObserver(syncActiveWebviewSize).observe(stageEl);
+}
 function wvNavigate(tab, url) {
   tab.url = url;
   if (/^xn--/i.test(hostOf(url))) toast('Internationalized domain — double-check the address');
   if (tab.frame) { loadFrame(tab); return; }
   if (!tab.wv) return;
+  if (!tab._wvStarted) { startWebview(tab); return; }
   try { if (tab.wv.loadURL) tab.wv.loadURL(url); else tab.wv.setAttribute('src', url); }
   catch { try { tab.wv.setAttribute('src', url); } catch {} }
 }
@@ -684,7 +712,7 @@ function buildTabElement(tab) {
     if (HAS_WV) {
       const wv = document.createElement('webview');
       wv.classList.add('tab-view', 'webview');
-      if (!tab._deferred) wv.setAttribute('src', tab.url); // lazy restore: background tabs load on first activation
+      tab._wvStarted = false; // src is set only once the tab is visible — a webview started while hidden locks in the default 300x150 guest size
       wv.setAttribute('allowpopups', '');
       tab.wv = wv;
       wv.addEventListener('did-start-loading', () => { tab.loading = true; renderTabs(); showLoadbar(true, tab); });
@@ -704,7 +732,7 @@ function buildTabElement(tab) {
           showWebError(tab, `${e.errorDescription || 'Error'} (${e.errorCode})`);
         }
       });
-      wv.addEventListener('did-finish-load', () => hideWebError(tab));
+      wv.addEventListener('did-finish-load', () => { hideWebError(tab); syncWebviewSize(tab); });
       wv.addEventListener('did-start-loading', () => hideWebError(tab));
       wv.addEventListener('found-in-page', (e) => {
         const r = e.result || {};
@@ -786,12 +814,11 @@ function convertTab(tab, seedInput) {
   loadFrame(tab);
   hideTabPreview();
   tab._lastActive = Date.now();
-  if (tab.kind === 'web' && tab.wv && tab._discarded) {
+  if (tab.kind === 'web' && tab.wv) {
     tab._discarded = false;
-    wvNavigate(tab, tab.url); // reload a discarded tab
-  } else if (tab.kind === 'web' && tab.wv && tab._deferred) {
     tab._deferred = false;
-    wvNavigate(tab, tab.url); // lazy restore on first activation
+    tab._wvStarted = false;
+    startWebview(tab); // load only now that the tab is visible (correct guest size)
   } // preview iframe loads only once its tab is visible (saves CPU/network)
   renderTabs(); renderChrome(); save();
   if (seed.kind === 'web' && HAS_WV) setTimeout(() => updateNavButtons(), 50);
@@ -831,6 +858,11 @@ function activateTab(id, { focusNewtab = false } = {}) {
   if (!tab) return;
   activeId = id;
   tabs.forEach((t) => t.el && t.el.classList.toggle('active', t.id === id));
+  if (tab.kind === 'web' && tab.wv) {
+    if (tab._deferred || tab._discarded) { tab._deferred = false; tab._discarded = false; tab._wvStarted = false; }
+    startWebview(tab);
+    requestAnimationFrame(() => syncWebviewSize(tab));
+  }
   loadFrame(tab);
   if (tab.kind !== 'newtab' && tab.kind !== 'web' && tab.kind !== 'image') renderPage(tab);
   renderTabs(); renderChrome(); save();
