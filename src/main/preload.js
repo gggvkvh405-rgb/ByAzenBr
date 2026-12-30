@@ -63,6 +63,17 @@ contextBridge.exposeInMainWorld('byazen', {
     onToast: (callback) => subscribe('ui:toast', callback),
   },
 
+  page: {
+    // Returns { blank, dominant } — whether the guest composited anything at all.
+    paintCheck: (contentsId) => ipcRenderer.invoke('page:paint-check', contentsId),
+  },
+
+  render: {
+    // Fired when the GPU process died: every guest lost its surface, so the UI
+    // repairs the visible tab instead of leaving a black rectangle on screen.
+    onRecover: (callback) => subscribe('render:recover', callback),
+  },
+
   tabs: {
     onOpenUrl: (callback) => subscribe('tabs:open-url', callback),
     onSearch: (callback) => subscribe('tabs:search', callback),
@@ -108,5 +119,7 @@ contextBridge.exposeInMainWorld('byazen', {
     metrics: () => ipcRenderer.invoke('app:metrics'),
     killProcess: (pid) => ipcRenderer.invoke('app:kill-process', pid),
     storage: () => ipcRenderer.invoke('app:storage'),
+    relaunch: (mode) => ipcRenderer.invoke('app:relaunch', mode),
+    renderInfo: () => ipcRenderer.invoke('app:render-info'),
   },
 });

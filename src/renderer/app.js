@@ -111,6 +111,13 @@ const STR = {
     readerSave: 'Reading list', readerOriginal: 'Original',
     extPageSub: 'Your extensions, in ByAzen style. Add unpacked folders or .crx files, import from Chrome, or browse the Chrome Web Store.',
     extHowTo: 'How to add: open the Chrome Web Store, enable Developer mode on the Extensions page there, download an unpacked build — or use “Add extension” here. Import from Chrome pulls everything from your Chrome profile.',
+    sRendering: 'Rendering', sHwAccel: 'Hardware acceleration', sRenderInfo: 'Renderer',
+    sHwAccelHint: 'Draws pages with the GPU. Turn it off if sites stay black or empty, or if ByAzen flickers — then restart. On a healthy machine leave it on: pages scroll and play video much smoother.',
+    sRenderHint: 'Chrome engine version and graphics status on this device.',
+    restartNow: 'Restart ByAzen', restartNeeded: 'Restart ByAzen to apply the rendering change',
+    blankTitle: 'The page rendered empty', blankHint: 'The site loaded, but the engine drew nothing — usually a graphics hiccup, a crashed page process, or a filter blocking its resources. Reload first, and if it keeps happening restart ByAzen without hardware acceleration.',
+    blankTextOnly: 'Turn off text-only mode', safeRestart: 'Restart without acceleration',
+    gpuRecovered: 'Graphics restarted — repairing the page', rendererRecovered: 'Page crashed — reloaded automatically',
   },
   ru: {
     back: 'Назад', forward: 'Вперёд', reload: 'Обновить', home: 'Домой', newTab: 'Новая вкладка',
@@ -152,6 +159,13 @@ const STR = {
     readerSave: 'Список чтения', readerOriginal: 'Оригинал',
     extPageSub: 'Ваши расширения в стиле ByAzen. Добавляйте unpacked-папки и .crx, импортируйте из Chrome или заходите в Chrome Web Store.',
     extHowTo: 'Как добавить: откройте Chrome Web Store, включите режим разработчика на странице расширений там и скачайте unpacked-сборку — или нажмите «Добавить расширение» здесь. Импорт из Chrome подтянет всё из вашего профиля Chrome.',
+    sRendering: 'Рендеринг', sHwAccel: 'Аппаратное ускорение', sRenderInfo: 'Движок',
+    sHwAccelHint: 'Рисует страницы на видеокарте. Выключите, если сайты остаются чёрными или пустыми и ByAzen мерцает, — и перезапустите. На исправном компьютере лучше держать включённым: прокрутка и видео работают заметно плавнее.',
+    sRenderHint: 'Версия движка Chrome и состояние графики на этом устройстве.',
+    restartNow: 'Перезапустить ByAzen', restartNeeded: 'Перезапустите ByAzen, чтобы применить настройку рендеринга',
+    blankTitle: 'Страница отрисовалась пустой', blankHint: 'Сайт загрузился, но движок ничего не нарисовал — обычно это сбой графики, упавший процесс страницы или фильтр, который режет ресурсы сайта. Сначала обновите страницу; если повторяется — перезапустите ByAzen без аппаратного ускорения.',
+    blankTextOnly: 'Выключить режим «только текст»', safeRestart: 'Перезапустить без ускорения',
+    gpuRecovered: 'Графика перезапустилась — восстанавливаю страницу', rendererRecovered: 'Страница упала — перезагружена автоматически',
   },
   de: {
     back: 'Zurück', forward: 'Vorwärts', reload: 'Neu laden', home: 'Start', newTab: 'Neuer Tab',
@@ -193,6 +207,13 @@ const STR = {
     readerSave: 'Leseliste', readerOriginal: 'Original',
     extPageSub: 'Ihre Erweiterungen im ByAzen-Stil. Entpackte Ordner oder .crx hinzufügen, aus Chrome importieren oder den Chrome Web Store besuchen.',
     extHowTo: 'So geht’s: Chrome Web Store öffnen, Entwicklermodus auf der Erweiterungsseite dort aktivieren und einen entpackten Build laden — oder hier „Erweiterung hinzufügen“ nutzen. Der Chrome-Import zieht alles aus Ihrem Chrome-Profil.',
+    sRendering: 'Rendering', sHwAccel: 'Hardwarebeschleunigung', sRenderInfo: 'Engine',
+    sHwAccelHint: 'Zeichnet Seiten mit der GPU. Ausschalten, wenn Seiten schwarz oder leer bleiben oder ByAzen flackert — dann neu starten. Auf einem intakten Rechner eingeschaltet lassen: Scrollen und Video laufen deutlich flüssiger.',
+    sRenderHint: 'Chrome-Engine-Version und Grafikstatus auf diesem Gerät.',
+    restartNow: 'ByAzen neu starten', restartNeeded: 'ByAzen neu starten, um die Rendering-Einstellung zu übernehmen',
+    blankTitle: 'Die Seite blieb leer', blankHint: 'Die Seite wurde geladen, aber die Engine hat nichts gezeichnet — meist ein Grafikfehler, ein abgestürzter Seitenprozess oder ein Filter, der Ressourcen blockiert. Erst neu laden; wenn es bleibt, ByAzen ohne Hardwarebeschleunigung neu starten.',
+    blankTextOnly: 'Nur-Text-Modus ausschalten', safeRestart: 'Ohne Beschleunigung neu starten',
+    gpuRecovered: 'Grafik neu gestartet — Seite wird repariert', rendererRecovered: 'Seite abgestürzt — automatisch neu geladen',
   },
 };
 function curLang() {
@@ -221,7 +242,7 @@ function applyStaticI18n() {
   document.documentElement.lang = curLang();
 }
 
-const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto' };
+const DEFAULT_SETTINGS = { engine: 'byazen', homepage: 'byazen://newtab', showBookmarksBar: false, focusMode: false, autoHideSidebar: true, theme: 'dark', uiZoom: '1', animations: true, hideTabs: false, clockMode: 'digital', showQuote: true, wallpaperMode: 'none', wallpaperUrl: '', tiles: null, blockAds: true, httpsOnly: false, textOnly: false, historyRetentionDays: '0', downloadOrganize: false, downloadTemplate: '{name}', discardTabs: false, userscripts: false, language: 'auto', hardwareAcceleration: true };
 const ENGINES = ['byazen', 'duckduckgo', 'google', 'bing'];
 
 let bookmarks = [];
@@ -527,6 +548,164 @@ function syncWebviewSize(tab) {
     wv.style.height = `${h}px`;
   }
 }
+/* --------------------------------------------------------------- page health */
+/*
+ * A webview can finish loading and still draw nothing: the GPU process had a
+ * hiccup, the page renderer crashed, an aggressive filter ate the resources or
+ * a driver cannot rasterise the guest surface. The tab keeps a black/white
+ * rectangle and reloading changes nothing. Detect that state, repair it once,
+ * then explain what happened and offer a way out.
+ */
+const BLANK_PROBE = `(() => {
+  try {
+    const body = document.body;
+    if (!body) return { text: 0, media: 0, ready: String(document.readyState) };
+    const text = (body.innerText || '').replace(/\\s+/g, ' ').trim();
+    const media = document.querySelectorAll('img, video, canvas, svg, picture, iframe, object, embed, button, input, a[href]').length;
+    return { text: text.length, media, ready: String(document.readyState) };
+  } catch (error) {
+    return { text: 0, media: 0, ready: 'error' };
+  }
+})()`;
+
+function probePage(tab) {
+  if (!tab || !tab.wv || typeof tab.wv.executeJavaScript !== 'function') return Promise.resolve(null);
+  let probe;
+  try { probe = tab.wv.executeJavaScript(BLANK_PROBE, false); } catch { return Promise.resolve(null); }
+  return Promise.resolve(probe).then((info) => (info && typeof info === 'object' ? info : null)).catch(() => null);
+}
+
+function pageLooksBlank(info) {
+  return !!info && info.ready === 'complete' && info.text < 40 && (info.media || 0) < 2;
+}
+
+function clearBlankWatch(tab) {
+  if (tab && tab._blankTimer) { clearTimeout(tab._blankTimer); tab._blankTimer = null; }
+}
+
+function watchBlankPage(tab) {
+  if (!tab || tab.kind !== 'web' || !tab.wv) return;
+  clearBlankWatch(tab);
+  tab._blankTimer = setTimeout(() => {
+    tab._blankTimer = null;
+    if (!tab.wv || tab.kind !== 'web' || !/^https?:/i.test(tab.url || '')) return;
+    if (tab._blankUrl !== tab.url) { tab._blankUrl = tab.url; tab._blankRetried = false; tab._blankDismissed = false; }
+    if (tab._blankDismissed) return;
+    assessTabPaint(tab, 0);
+  }, 1500);
+}
+
+/**
+ * Is anything actually drawn on the page? The DOM probe explains most cases, but
+ * a page can be fully parsed and still show nothing — that is what the main
+ * process paint check is for (it looks at the composited pixels).
+ */
+function checkTabDrawn(tab) {
+  if (!tab || !tab.wv) return Promise.resolve(null);
+  return probePage(tab).then((info) => {
+    const domBlank = info ? pageLooksBlank(info) : true;
+    const bridge = (typeof api !== 'undefined' && api && api.page) || null;
+    if (!bridge || !bridge.paintCheck || typeof tab.wv.getWebContentsId !== 'function') {
+      return info ? { blank: domBlank, via: 'dom' } : null;
+    }
+    let id = 0;
+    try { id = tab.wv.getWebContentsId(); } catch { return { blank: domBlank, via: 'dom' }; }
+    if (!id) return { blank: domBlank, via: 'dom' };
+    return bridge.paintCheck(id)
+      .then((paint) => (paint && typeof paint.blank === 'boolean'
+        ? { blank: paint.blank, dominant: paint.dominant, via: 'paint' }
+        : { blank: domBlank, via: 'dom' }))
+      .catch(() => ({ blank: domBlank, via: 'dom' }));
+  }).catch(() => null);
+}
+
+/** Repair ladder: nudge the compositor, then reload once, then tell the user. */
+function assessTabPaint(tab, attempt) {
+  if (!tab || !tab.wv || tab.kind !== 'web' || tab.id !== activeId) return;
+  checkTabDrawn(tab).then((result) => {
+    if (!result) return; // cannot tell — leave the page alone
+    if (!tab.el || !tab.el.classList.contains('active')) return;
+    const measured = result.via === 'paint' && typeof result.dominant === 'number';
+    // A frame that is one single colour never painted; a frame that is almost
+    // one colour may be a dead surface or a page with very little on it, so it
+    // only earns a harmless repaint nudge.
+    const flat = measured ? result.dominant > 0.85 : result.blank;
+    const definitelyBlank = measured ? result.dominant > 0.998 : result.blank;
+    if (!flat) { hideWebError(tab); return; }
+    if (attempt === 0) {
+      // The classic "resize the window and it appears" cure, done properly.
+      nudgeWebview(tab);
+      setTimeout(() => assessTabPaint(tab, 1), 600);
+      return;
+    }
+    if (!definitelyBlank) return; // painted something — leave it alone
+    if (attempt === 1 && !tab._blankRetried) {
+      tab._blankRetried = true;
+      try { tab.wv.reload(); } catch {}
+      setTimeout(() => assessTabPaint(tab, 2), 2600);
+      return;
+    }
+    showBlankPage(tab);
+  });
+}
+
+/** Force the guest to repaint — the compositor sometimes needs a nudge. */
+function nudgeWebview(tab) {
+  const wv = tab && tab.wv;
+  if (!wv) return;
+  try {
+    const w = parseInt(wv.getAttribute('width'), 10) || 0;
+    const h = parseInt(wv.getAttribute('height'), 10) || 0;
+    if (w > 2) wv.setAttribute('width', String(w - 1));
+    if (h > 2) wv.setAttribute('height', String(h - 1));
+  } catch { /* attribute fiddling is best-effort */ }
+  requestAnimationFrame(() => syncWebviewSize(tab));
+}
+
+function showBlankPage(tab) {
+  if (!tab || !tab.el) return;
+  let ov = $('.web-error', tab.el);
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'web-error';
+    tab.el.appendChild(ov);
+  }
+  const textOnly = !!settings.textOnly;
+  ov.innerHTML = `<div class="web-error-box">${I.globe}<h2>${esc(t('blankTitle'))}</h2><p class="web-error-desc">${esc(t('blankHint'))}</p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <button class="btn primary" data-wb="reload">${I.reload} ${esc(t('reload'))}</button>
+      <button class="btn" data-wb="safe">${esc(t('safeRestart'))}</button>
+      ${textOnly ? `<button class="btn" data-wb="text">${esc(t('blankTextOnly'))}</button>` : ''}
+      <button class="btn" data-wb="ext">${I.external} ${esc(t('errOpenExt'))}</button>
+    </div></div>`;
+  ov.hidden = false;
+  const bind = (name, handler) => { const b = $(`[data-wb="${name}"]`, ov); if (b) b.addEventListener('click', handler); };
+  bind('reload', () => { hideWebError(tab); tab._blankRetried = true; try { tab.wv.reload(); } catch {} });
+  bind('safe', () => {
+    if (api && api.app && api.app.relaunch) { save(); api.app.relaunch('software'); }
+    else toast(t('safeRestart'));
+  });
+  bind('text', () => { settings.textOnly = false; save(); hideWebError(tab); try { tab.wv.reload(); } catch {} toast(t('blankTextOnly')); });
+  bind('ext', () => { if (api && api.shell) api.shell.openExternal(tab.url); else window.open(tab.url, '_blank', 'noopener'); });
+}
+
+/** After a GPU restart every guest lost its surface — rebuild what is on screen. */
+function recoverFromGpuRestart() {
+  toast(t('gpuRecovered'));
+  tabs.forEach((tab) => {
+    if (tab.kind !== 'web' || !tab.wv) return;
+    if (tab.id !== activeId) return;
+    nudgeWebview(tab);
+    setTimeout(() => {
+      checkTabDrawn(tab).then((result) => {
+        if (!result || !result.blank) return;
+        tab._blankRetried = true;
+        try { tab.wv.reload(); } catch {}
+      });
+    }, 500);
+  });
+}
+
 function startWebview(tab) {
   if (!tab || tab.kind !== 'web' || !tab.wv || tab._wvStarted) return;
   tab._wvStarted = true;
@@ -736,8 +915,8 @@ function buildTabElement(tab) {
           showWebError(tab, `${e.errorDescription || 'Error'} (${e.errorCode})`);
         }
       });
-      wv.addEventListener('did-finish-load', () => { hideWebError(tab); syncWebviewSize(tab); });
-      wv.addEventListener('did-start-loading', () => hideWebError(tab));
+      wv.addEventListener('did-finish-load', () => { hideWebError(tab); syncWebviewSize(tab); nudgeWebview(tab); watchBlankPage(tab); });
+      wv.addEventListener('did-start-loading', () => { hideWebError(tab); clearBlankWatch(tab); });
       wv.addEventListener('found-in-page', (e) => {
         const r = e.result || {};
         $('#findCount').textContent = findInput.value ? (r.matches ? `${r.activeMatchOrdinal || 0} / ${r.matches}` : 'Not found') : '';
@@ -866,6 +1045,7 @@ function activateTab(id, { focusNewtab = false } = {}) {
     if (tab._deferred || tab._discarded) { tab._deferred = false; tab._discarded = false; tab._wvStarted = false; }
     startWebview(tab);
     requestAnimationFrame(() => syncWebviewSize(tab));
+    requestAnimationFrame(() => nudgeWebview(tab)); // waking a tab sometimes needs a repaint
   }
   loadFrame(tab);
   if (tab.kind !== 'newtab' && tab.kind !== 'web' && tab.kind !== 'image') renderPage(tab);
@@ -2324,6 +2504,13 @@ function renderSettingsPage(tab) {
         <button class="btn" id="extOpenLib">${I.puzzle} ${t('extOpenLibrary')}</button></div>
       <div id="extList"><div class="card-row"><div><div class="hint">Loading…</div></div></div></div>
     </div>
+    <div class="section-title">${t('sRendering')}</div>
+    <div class="card">
+      <div class="card-row"><div><div class="label">${t('sHwAccel')}</div><div class="hint">${t('sHwAccelHint')}</div></div>
+        <button class="switch ${settings.hardwareAcceleration === false ? '' : 'on'}" id="setHwAccel" aria-label="${t('sHwAccel')}"></button></div>
+      <div class="card-row"><div><div class="label">${t('sRenderInfo')}</div><div class="hint" id="renderHint">${t('sRenderHint')}</div></div>
+        <button class="btn" id="restartApp">${I.reload} ${t('restartNow')}</button></div>
+    </div>
     <div class="section-title">About</div>
     <div class="card">
       <div class="card-row"><div><div class="label">ByAzen</div><div class="hint" id="aboutVersionLine">BROWSE BEYOND. — dark, minimal, focused.</div></div>
@@ -2353,6 +2540,30 @@ function renderSettingsPage(tab) {
   bindSwitch('#setDiscard', 'discardTabs');
   bindSwitch('#setDlOrganize', 'downloadOrganize');
   bindSwitch('#setUserscripts', 'userscripts');
+  const hwSwitch = $('#setHwAccel', tab.el);
+  if (hwSwitch) hwSwitch.addEventListener('click', () => {
+    const on = settings.hardwareAcceleration === false; // the switch is "off" while software rendering is on
+    settings.hardwareAcceleration = on;
+    save();
+    hwSwitch.classList.toggle('on', on);
+    toast(t('restartNeeded'));
+  });
+  const restartBtn = $('#restartApp', tab.el);
+  if (restartBtn) restartBtn.addEventListener('click', () => {
+    save();
+    if (api && api.app && api.app.relaunch) api.app.relaunch(settings.hardwareAcceleration === false ? 'software' : 'hardware');
+    else toast(t('restartNow'));
+  });
+  const renderHint = $('#renderHint', tab.el);
+  if (renderHint && api && api.app && api.app.renderInfo) {
+    api.app.renderInfo().then((info) => {
+      if (!info || !renderHint.isConnected) return;
+      const compositing = (info.gpu && info.gpu.gpu_compositing) || '';
+      const parts = [`Chromium ${info.chrome || '?'}`, info.softwareRendering ? t('sHwAccel') + ': off' : t('sHwAccel') + ': on'];
+      if (compositing) parts.push(`compositing: ${compositing}`);
+      renderHint.textContent = `${t('sRenderHint')} ${parts.join(' · ')}`;
+    }).catch(() => {});
+  }
   const themeSel = $('#setTheme', tab.el);
   if (themeSel) themeSel.addEventListener('change', () => { settings.theme = themeSel.value; save(); applyTheme(); toast(`Theme: ${themeSel.value}`); });
   const zoomSel = $('#setZoom', tab.el);
@@ -3223,5 +3434,6 @@ window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').addEvent
     refreshExtBadge();
     api.tabs.onSearch((text) => { const t = activeTab(); if (t) navigateInput(text, t); else openInputInNewTab(text); });
     api.tabs.onShortcut((action) => doAction(action));
+    if (api.render && api.render.onRecover) api.render.onRecover(() => recoverFromGpuRestart());
   }
 })();
