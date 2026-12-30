@@ -272,9 +272,13 @@ check('a guest that kept the default viewport is repaired once', async () => {
   const wv = fakeGuest({ w: 1200, h: 800, guestH: 150 });
   const tab = { wv, kind: 'web', url: 'https://cut-off.example/' };
   window.verifyGuestViewport(tab);
-  await wait(700); // the repair reload is delayed by 400 ms
+  await wait(700); // the repair is delayed by 300 ms
+  // No tab element here, so the rebuild falls back to a plain reload.
   if (wv.reloads !== 1) throw new Error(`expected one repair reload, got ${wv.reloads}`);
-  window.verifyGuestViewport(tab); // same URL: must not reload in a loop
+  const hud = window.document.querySelector('#surfaceHud');
+  if (!hud || hud.hidden) throw new Error('the cut-off surface was not reported on screen');
+  if (!/guest 1200x150/.test(hud.textContent)) throw new Error(`badge says "${hud.textContent}"`);
+  window.verifyGuestViewport(tab); // same URL: must not repair in a loop
   await wait(700);
   if (wv.reloads !== 1) throw new Error(`second check reloaded again (${wv.reloads})`);
 });

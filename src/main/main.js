@@ -1257,6 +1257,9 @@ async function paintLooksBlank(contentsId) {
   for (const count of buckets) top = Math.max(top, count);
   const dominant = top / samples;
   const result = {
+    // The size of the composited guest surface: if it is smaller than the
+    // element, the page is drawn into a smaller viewport — "site is cut off".
+    size: { width, height },
     // Nothing but one colour: the page never painted.
     blank: dominant > 0.998,
     // Almost one colour: something painted, but it may be a dead surface.

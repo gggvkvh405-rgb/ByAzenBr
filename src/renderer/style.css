@@ -167,6 +167,16 @@ body.no-sidebar .sidebar { display: none; }
 .tab-view.active { display: block; }
 webview.tab-view.active { display: block; }
 .webview { width: 100%; height: 100%; border: 0; background: #fff; }
+/* Live "element box vs guest viewport" badge: only visible while a page surface
+   is smaller than its box, i.e. while a site is cut off. */
+.surface-hud {
+  position: fixed; top: 52px; right: 10px; z-index: 9999;
+  padding: 3px 8px; border-radius: 6px; font-size: 11px; line-height: 16px;
+  font-variant-numeric: tabular-nums; color: #ffd9a0; background: rgba(48,32,16,.92);
+  border: 1px solid #6b4a22; box-shadow: 0 6px 18px rgba(0,0,0,.45); pointer-events: none;
+}
+.surface-hud[hidden] { display: none; }
+
 .web-frame-warn {
   display: flex; align-items: center; gap: 10px; justify-content: space-between;
   padding: 8px 12px; font-size: 12px; color: #e8e8ea; background: #30251a;
