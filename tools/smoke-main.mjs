@@ -284,6 +284,11 @@ if (paintCheck) {
     if (!painted || painted.blank !== false) throw new Error(`expected painted, got ${JSON.stringify(painted)}`);
   });
 
+  check('the captured surface size is reported (cut-off diagnosis)', () => {
+    if (!painted || !painted.size) throw new Error('paint check returned no size');
+    if (painted.size.width !== 200 || painted.size.height !== 120) throw new Error(`size ${JSON.stringify(painted.size)}`);
+  });
+
   currentFrame = { width: 200, height: 120, kind: 'lecture' };
   const sparse = await paintCheck({}, 4242);
   check('a page with a little text is not called blank', () => {

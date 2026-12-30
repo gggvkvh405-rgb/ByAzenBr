@@ -728,10 +728,92 @@ function scheduleWebviewSize(tab, delays = [0, 120, 400, 1000, 2500]) {
 }
 
 /**
+ * Rebuild the page surface from scratch with the right size baked in.
+ *
+ * Reloading a guest whose viewport is wrong does not re-run the page's layout
+ * with a new viewport in every Chromium build; replacing the element does, and
+ * it is the only cure that cannot be ignored.
+ */
+function rebuildWebview(tab) {
+  if (!tab || tab.kind !== 'web' || !tab.el || !tab.wv) return false;
+  const old = tab.el; // for web tabs the tab element *is* the webview
+  const wasActive = old.classList.contains('active');
+  const stage = $('#stage');
+  const size = webviewSizeOf(tab) || (stage ? { w: stage.clientWidth, h: stage.clientHeight } : null);
+  const fresh = createWebviewElement(tab); // presets width/height before it is attached
+  if (size) {
+    try { fresh.setAttribute('width', String(size.w)); fresh.setAttribute('height', String(size.h)); } catch {}
+  }
+  fresh.classList.toggle('active', wasActive);
+  try {
+    if (old.parentNode) old.parentNode.replaceChild(fresh, old);
+    else viewsEl.appendChild(fresh);
+  } catch { return false; }
+  tab.el = fresh;
+  if (wasActive) startWebview(tab);
+  return true;
+}
+
+/**
+ * A small, always-visible badge with the real numbers. Overlays inside the stage
+ * are composited *under* the guest surface, so the badge lives in the header —
+ * one screenshot then says whether the guest is smaller than its box.
+ */
+function showSurfaceHud(text) {
+  const header = $('.header');
+  if (!header) return;
+  let hud = $('#surfaceHud');
+  if (!hud) {
+    hud = document.createElement('div');
+    hud.id = 'surfaceHud';
+    hud.className = 'surface-hud';
+    header.appendChild(hud);
+  }
+  hud.textContent = text;
+  hud.hidden = !text;
+  hud.title = 'page surface: element box vs guest viewport (2.4.10 diagnostics)';
+}
+function hideSurfaceHud() { showSurfaceHud(''); }
+
+/**
  * Is the guest really as big as its box? The attributes are ours, so only the
  * guest itself can answer — and a guest that kept the default 300x150 viewport
  * is exactly the "cut off" page: header painted, everything below blank.
  */
+/**
+ * One repair path for every clipped-surface signal — the guest's own viewport
+ * report and the size of the captured pixels agree on what "cut off" means.
+ */
+function repairClippedSurface(tab) {
+  if (!tab || !tab.wv) return;
+  applyWebviewSize(tab, { force: true });
+  if (tab._sizeRetriedFor === tab.url) return; // one repair per URL, never a loop
+  tab._sizeRetriedFor = tab.url;
+  setTimeout(() => {
+    if (!tab.wv || tab.kind !== 'web') return;
+    // Replacing the surface re-runs the page's layout with the correct
+    // viewport; reloading alone can keep the page laid out at 300x150.
+    if (!rebuildWebview(tab)) { try { tab.wv.reload(); } catch {} }
+  }, 300);
+}
+
+/** The captured guest surface is smaller than the element: the page is clipped. */
+function noteSurfaceSize(tab, captured) {
+  if (!tab || !captured) return;
+  const cw = Math.round(Number(captured.width) || 0);
+  const ch = Math.round(Number(captured.height) || 0);
+  if (!cw || !ch) return;
+  tab._paintSurface = { w: cw, h: ch };
+  const size = webviewSizeOf(tab);
+  if (!size) return;
+  const clippedPixels = cw < size.w - 4 || ch < size.h - 4;
+  const guest = tab._guestViewport;
+  const clippedGuest = guest && (guest.w < size.w - 4 || guest.h < size.h - 4);
+  if (!clippedPixels && !clippedGuest) { hideSurfaceHud(); return; }
+  showSurfaceHud(`surface ${size.w}x${size.h} · guest ${guest ? `${guest.w}x${guest.h}` : '?'} · pixels ${cw}x${ch}`);
+  repairClippedSurface(tab);
+}
+
 function verifyGuestViewport(tab) {
   if (!tab || !tab.wv || tab.kind !== 'web' || typeof tab.wv.executeJavaScript !== 'function') return;
   const size = webviewSizeOf(tab);
@@ -744,14 +826,15 @@ function verifyGuestViewport(tab) {
     const gh = Math.round(Number(dims[1]) || 0);
     if (!gw || !gh) return;
     tab._guestViewport = { w: gw, h: gh };
-    if (gw >= size.w - 4 && gh >= size.h - 4) return;
-    // The guest is smaller than its box. Re-assert the size, and if it was
-    // already reloaded once for this URL, live with it (some pages set their
-    // own viewport maths and must not be reloaded in a loop).
-    applyWebviewSize(tab, { force: true });
-    if (tab._sizeRetriedFor === tab.url) return;
-    tab._sizeRetriedFor = tab.url;
-    setTimeout(() => { if (tab.wv && tab.kind === 'web') { try { tab.wv.reload(); } catch {} } }, 400);
+    if (gw >= size.w - 4 && gh >= size.h - 4) {
+      // Correct viewport — but the pixels may still be clipped, so only clear the
+      // badge when the captured surface agrees.
+      const px = tab._paintSurface;
+      if (!px || (px.w >= size.w - 4 && px.h >= size.h - 4)) hideSurfaceHud();
+      return;
+    }
+    showSurfaceHud(`surface ${size.w}x${size.h} · guest ${gw}x${gh}`);
+    repairClippedSurface(tab);
   }).catch(() => {});
 }
 
@@ -764,8 +847,9 @@ function webviewSizeReport() {
   const ah = parseInt(tab.wv.getAttribute('height'), 10) || 0;
   const guest = tab._guestViewport || { w: aw, h: ah };
   const element = size ? `${size.w}x${size.h}` : '?';
-  const clipped = size && (guest.w < size.w - 4 || guest.h < size.h - 4);
-  return `element ${element} · guest ${guest.w}x${guest.h}${clipped ? ' (clipped)' : ''}`;
+  const px = tab._paintSurface;
+  const clipped = size && (guest.w < size.w - 4 || guest.h < size.h - 4 || (px && (px.w < size.w - 4 || px.h < size.h - 4)));
+  return `element ${element} · guest ${guest.w}x${guest.h}${px ? ` · pixels ${px.w}x${px.h}` : ''}${clipped ? ' (clipped)' : ''}`;
 }
 /* --------------------------------------------------------------- page health */
 /*
@@ -850,6 +934,7 @@ function checkTabDrawn(tab) {
     return withTimeout(bridge.paintCheck(id), 5000, { error: 'timeout' })
       .then((paint) => {
         if (paint && typeof paint.blank === 'boolean') {
+          if (paint.size) noteSurfaceSize(tab, paint.size);
           return { blank: paint.blank, dominant: paint.dominant, via: 'paint' };
         }
         // The page could not even be photographed: it is hung, not empty.
@@ -1246,49 +1331,67 @@ function newtabHTML() {
   </section>`;
 }
 
+/*
+ * Build (or rebuild) the page surface for a web tab.
+ *
+ * The element is given its final width/height *before* it is inserted into the
+ * document. A <webview> attached without size attributes creates its guest at
+ * the 300x150 default, and that birth size is what the page lays out with — the
+ * resize afterwards arrives too late for the page, which is how a site ends up
+ * "cut off": the header (100vw wide, no height dependency) is painted and
+ * everything below the 150px line is blank white. Building it right the first
+ * time removes that failure mode.
+ */
+function createWebviewElement(tab) {
+  const wv = document.createElement('webview');
+  wv.classList.add('tab-view', 'webview');
+  tab._wvStarted = false; // src is set only once the tab is visible — a webview started while hidden locks in the default 300x150 guest size
+  wv.setAttribute('allowpopups', '');
+  const stage = $('#stage');
+  if (stage && stage.clientWidth > 0 && stage.clientHeight > 0) {
+    try { wv.setAttribute('width', String(stage.clientWidth)); wv.setAttribute('height', String(stage.clientHeight)); } catch {}
+  }
+  tab.wv = wv;
+  wv.addEventListener('did-start-loading', () => { tab._didStart = true; tab.loading = true; renderTabs(); showLoadbar(true, tab); });
+  wv.addEventListener('did-stop-loading', () => { tab.loading = false; renderTabs(); showLoadbar(false, tab); updateNavButtons(); });
+  wv.addEventListener('did-navigate', (e) => onWebNavigate(tab, e.url));
+  wv.addEventListener('did-navigate-in-page', (e) => { if (e.isMainFrame) onWebNavigate(tab, e.url); });
+  wv.addEventListener('page-title-updated', (e) => {
+    tab.title = e.title || tab.title;
+    if (tab.id === activeId) { renderTabs(); document.title = `${tab.title} — ByAzen`; }
+    updateLastHistoryTitle(tab.url, tab.title);
+  });
+  wv.addEventListener('page-favicon-updated', (e) => { tab.favicon = (e.favicons && e.favicons[0]) || ''; renderTabs(); });
+  wv.addEventListener('did-fail-load', (e) => {
+    if (e.isMainFrame && e.errorCode && e.errorCode !== -3) {
+      tab.loading = false;
+      renderTabs();
+      showWebError(tab, `${e.errorDescription || 'Error'} (${e.errorCode})`);
+    }
+  });
+  // The guest only lays out once it has a document: size it again here, or the
+  // page keeps the 300x150 viewport it was born with and looks cut off.
+  wv.addEventListener('dom-ready', () => { scheduleWebviewSize(tab); });
+  wv.addEventListener('did-finish-load', () => {
+    hideWebError(tab);
+    scheduleWebviewSize(tab);
+    watchBlankPage(tab);
+    setTimeout(() => verifyGuestViewport(tab), 1200); // the page has laid out by now
+  });
+  wv.addEventListener('did-stop-loading', () => { scheduleWebviewSize(tab); });
+  wv.addEventListener('did-start-loading', () => { hideWebError(tab); clearBlankWatch(tab); });
+  wv.addEventListener('found-in-page', (e) => {
+    const r = e.result || {};
+    $('#findCount').textContent = findInput.value ? (r.matches ? `${r.activeMatchOrdinal || 0} / ${r.matches}` : 'Not found') : '';
+  });
+  return wv;
+}
+
 function buildTabElement(tab) {
   if (tab.kind === 'web') {
-    if (HAS_WV) {
-      const wv = document.createElement('webview');
-      wv.classList.add('tab-view', 'webview');
-      tab._wvStarted = false; // src is set only once the tab is visible — a webview started while hidden locks in the default 300x150 guest size
-      wv.setAttribute('allowpopups', '');
-      tab.wv = wv;
-      wv.addEventListener('did-start-loading', () => { tab._didStart = true; tab.loading = true; renderTabs(); showLoadbar(true, tab); });
-      wv.addEventListener('did-stop-loading', () => { tab.loading = false; renderTabs(); showLoadbar(false, tab); updateNavButtons(); });
-      wv.addEventListener('did-navigate', (e) => onWebNavigate(tab, e.url));
-      wv.addEventListener('did-navigate-in-page', (e) => { if (e.isMainFrame) onWebNavigate(tab, e.url); });
-      wv.addEventListener('page-title-updated', (e) => {
-        tab.title = e.title || tab.title;
-        if (tab.id === activeId) { renderTabs(); document.title = `${tab.title} — ByAzen`; }
-        updateLastHistoryTitle(tab.url, tab.title);
-      });
-      wv.addEventListener('page-favicon-updated', (e) => { tab.favicon = (e.favicons && e.favicons[0]) || ''; renderTabs(); });
-      wv.addEventListener('did-fail-load', (e) => {
-        if (e.isMainFrame && e.errorCode && e.errorCode !== -3) {
-          tab.loading = false;
-          renderTabs();
-          showWebError(tab, `${e.errorDescription || 'Error'} (${e.errorCode})`);
-        }
-      });
-      // The guest only lays out once it has a document: size it again here, or the
-      // page keeps the 300x150 viewport it was born with and looks cut off.
-      wv.addEventListener('dom-ready', () => { scheduleWebviewSize(tab); });
-      wv.addEventListener('did-finish-load', () => {
-        hideWebError(tab);
-        scheduleWebviewSize(tab);
-        watchBlankPage(tab);
-        setTimeout(() => verifyGuestViewport(tab), 1200); // the page has laid out by now
-      });
-      wv.addEventListener('did-stop-loading', () => { scheduleWebviewSize(tab); });
-      wv.addEventListener('did-start-loading', () => { hideWebError(tab); clearBlankWatch(tab); });
-      wv.addEventListener('found-in-page', (e) => {
-        const r = e.result || {};
-        $('#findCount').textContent = findInput.value ? (r.matches ? `${r.activeMatchOrdinal || 0} / ${r.matches}` : 'Not found') : '';
-      });
-      return wv;
-    }
+    if (HAS_WV) return createWebviewElement(tab);
     const el = document.createElement('div');
+
     el.className = 'tab-view';
     // Never leave the fallback silent: an <iframe> cannot display Steam, YouTube
     // or Google at all, so say it on the page instead of showing white.
