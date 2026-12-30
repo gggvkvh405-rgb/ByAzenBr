@@ -585,6 +585,31 @@ function setupSession() {
     .replace(/\sByAzen\/[\d.]+/i, '');
   defaultSession.setUserAgent(agent);
 
+  // Google sign-in ("this browser or app may not be secure") also inspects
+  // Sec-CH-UA client hints: Electron sends Chromium without the
+  // "Google Chrome" brand. Present consistent Chrome hints on requests.
+  if (!setupSession._uaHintsInstalled) {
+    setupSession._uaHintsInstalled = true;
+    const chromeMajor = String(process.versions.chrome || '140').split('.')[0];
+    const chPlatform = process.platform === 'darwin' ? '"macOS"' : process.platform === 'win32' ? '"Windows"' : '"Linux"';
+    const cleanAgent = defaultSession.getUserAgent();
+    try {
+      defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://*/*', 'http://*/*'] }, (details, callback) => {
+        const h = details.requestHeaders;
+        const setH = (name, value) => {
+          const k = Object.keys(h).find((x) => x.toLowerCase() === name.toLowerCase()) || name;
+          h[k] = value;
+        };
+        setH('User-Agent', cleanAgent);
+        setH('sec-ch-ua', `"Google Chrome";v="${chromeMajor}", "Chromium";v="${chromeMajor}", "Not_A Brand";v="99"`);
+        setH('sec-ch-ua-mobile', '?0');
+        setH('sec-ch-ua-platform', chPlatform);
+        for (const k of Object.keys(h)) if (k.toLowerCase() === 'x-requested-with') delete h[k];
+        callback({ requestHeaders: h });
+      });
+    } catch {}
+  }
+
   defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
     const allowed = new Set([
       'fullscreen',
