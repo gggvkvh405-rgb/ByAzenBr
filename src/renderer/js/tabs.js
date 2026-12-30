@@ -141,7 +141,29 @@
     }
   }
 
+  function syncWebviewSize(tab = active()) {
+    const webview = tab && tab.webview;
+    if (!webview || !tab.view) return;
+    const width = tab.view.clientWidth;
+    const height = tab.view.clientHeight;
+    if (width > 0 && height > 0) {
+      webview.style.width = `${width}px`;
+      webview.style.height = `${height}px`;
+    }
+  }
+
+  function observeWebviewSize(tab) {
+    if (tab.resizeObserver) tab.resizeObserver.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
+    tab.resizeObserver = new ResizeObserver(() => syncWebviewSize(tab));
+    tab.resizeObserver.observe(tab.view);
+  }
+
   function createWebContent(tab, url) {
+    if (tab.resizeObserver) {
+      tab.resizeObserver.disconnect();
+      tab.resizeObserver = null;
+    }
     if (isElectron) {
       const webview = document.createElement('webview');
       webview.className = 'webview';
@@ -150,6 +172,8 @@
       tab.webview = webview;
       tab.view.appendChild(webview);
       attachWebviewEvents(tab, webview);
+      observeWebviewSize(tab);
+      syncWebviewSize(tab);
       return;
     }
 
@@ -183,6 +207,11 @@
 
   function teardown(tab) {
     clearError(tab);
+    if (tab.resizeObserver) {
+      tab.resizeObserver.disconnect();
+      tab.resizeObserver = null;
+    }
+    tab.pendingUrl = '';
     tab.view.classList.remove('view--embed');
     if (tab.webview) {
       try {
@@ -230,8 +259,18 @@
       tab.title = prettyUrl(route.url);
       tab.favicon = '';
       tab.embedBar = null;
-      createWebContent(tab, route.url);
-      BZ.store.addHistory({ url: tab.url, title: tab.title, favicon: '' });
+      // A <webview> created in a display:none tab can keep Electron's
+      // default 150px-high guest size after the tab is shown, leaving a
+      // blank strip at the top and an unpainted page below. Create it
+      // only once this tab is active; activate() picks up pendingUrl.
+      // Navigating the already-active tab still loads immediately.
+      if (tab.id === activeId) {
+        tab.pendingUrl = '';
+        createWebContent(tab, route.url);
+        BZ.store.addHistory({ url: tab.url, title: tab.title, favicon: '' });
+      } else {
+        tab.pendingUrl = route.url;
+      }
     }
 
     if (tab.id === activeId) {
@@ -333,6 +372,13 @@
       return;
     }
     clearError(tab);
+    if (tab.pendingUrl) {
+      const pendingUrl = tab.pendingUrl;
+      tab.pendingUrl = '';
+      createWebContent(tab, pendingUrl);
+      render();
+      return;
+    }
     tab.failed = false;
     tab.loading = true;
     if (tab.webview) {
@@ -416,6 +462,16 @@
     activeId = id;
     render();
     const current = active();
+    if (current && current.pendingUrl) {
+      const pendingUrl = current.pendingUrl;
+      current.pendingUrl = '';
+      createWebContent(current, pendingUrl);
+      BZ.store.addHistory({ url: pendingUrl, title: current.title, favicon: '' });
+    }
+    if (current && current.webview) {
+      syncWebviewSize(current);
+      requestAnimationFrame(() => syncWebviewSize(current));
+    }
     if (current && current.frame) current.frame.focus();
     BZ.omnibox.suggest.close();
   }
@@ -445,6 +501,8 @@
       loading: false,
       failed: false,
       view: document.createElement('div'),
+      pendingUrl: '',
+      resizeObserver: null,
       webview: null,
       frame: null,
       entry: null,
