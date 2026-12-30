@@ -551,6 +551,41 @@ check('a normal answered turn does not report a failure', () => {
   if (errors !== errorsBefore) throw new Error(`${errors - errorsBefore} new error line(s)`);
 });
 
+/* ------------------- a broken page is described, not ordered about --------------- */
+check('what the model reads and what the user sees are different lines', () => {
+  const result = { forModel: 'page_state: site-error', forLog: 'сайт показал ошибку' };
+  if (window.toolForModel(result) !== 'page_state: site-error') throw new Error(window.toolForModel(result));
+  if (window.toolForLog(result) !== 'сайт показал ошибку') throw new Error(window.toolForLog(result));
+  if (window.toolForModel('plain string') !== 'plain string') throw new Error('plain results broke');
+  if (window.toolForLog('plain string') !== '') throw new Error('plain results must not override the log');
+});
+
+const realActive = window.aiActiveTab;
+window.aiActiveTab = () => ({
+  url: 'https://arena.ai/chat/1',
+  wv: { executeJavaScript: async () => ({ text: 'Something went wrong. Refresh or try again later.', broken: true, title: 'arena.ai' }) },
+});
+const brokenTool = await window.aiExecuteTool('read_page', { max_chars: 100 }).catch((error) => ({ forModel: `threw: ${error.message}`, forLog: '' }));
+window.aiActiveTab = realActive;
+
+check('a broken page gives the model facts, not an order', () => {
+  const model = window.toolForModel(brokenTool);
+  if (!/site-error/.test(model)) throw new Error(model);
+  if (/(Tell the user|suggest reloading)/i.test(model)) throw new Error(model);
+});
+
+check('the user sees one localised line about the broken page', () => {
+  const line = window.toolForLog(brokenTool);
+  if (!line) throw new Error('no display line');
+  if (/Tell the user|site-error/i.test(line)) throw new Error(line);
+  if (!/arena\.ai/.test(line)) throw new Error(line);
+});
+
+check('a broken page offers one-click fixes', () => {
+  const buttons = [...window.document.querySelectorAll('#aiActions button')].map((el) => el.textContent.trim());
+  if (buttons.length < 2) throw new Error(`actions: ${buttons.join(', ') || 'none'}`);
+});
+
 /* ------------------------------- the chat log stays readable, and never lies ---- */
 check('a long tool result collapses to one line', () => {
   const line = window.aiToolLine('read_page', { max_chars: '4000' }, 'x'.repeat(2000));
@@ -590,6 +625,21 @@ check('a model that acts but never answers says so instead of dumping text', () 
   const last = messages[messages.length - 1];
   if (!last || !last.classList.contains('system')) throw new Error(`${last ? last.className : 'empty log'} :: ${last ? last.textContent : ''}`);
   if (!/не написала|never wrote|keine Antwort/i.test(last.textContent)) throw new Error(last.textContent);
+});
+
+/* ------------------------------------------- the model answers in one language ---- */
+window.aiMessage('user', 'привет, что на странице?');
+const historyRu = window.aiHistory();
+check('a Russian message tells the model to answer in Russian', () => {
+  const system = (historyRu[0] && String(historyRu[0].content)) || '';
+  if (historyRu[0].role !== 'system') throw new Error('no system message');
+  if (!/answer in Russian/i.test(system)) throw new Error(system.slice(-160));
+});
+
+check('the prompt forbids mixing languages and repeating tool text', () => {
+  const system = String(historyRu[0].content || '');
+  if (!/never mix two languages/i.test(system)) throw new Error('no language rule');
+  if (!/never repeat or quote them/i.test(system)) throw new Error('no tool-text rule');
 });
 
 const failed = checks.filter((line) => line.startsWith('FAIL'));
